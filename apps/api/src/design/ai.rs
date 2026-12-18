@@ -1,6 +1,7 @@
-//! Generate a draft on explicit request. No document, account or project data
-//! goes to a provider, and a draft does not mutate the design file.
+//! Only the explicit brief, its optional reference image and a user-supplied
+//! app definition go to the provider. Generating a draft never mutates a file.
 mod layout;
+mod make;
 mod motion;
 mod provider;
 #[cfg(test)]
@@ -31,6 +32,7 @@ pub(super) fn routes() -> Router<App> {
         .route("/api/design/ai", get(available))
         .route("/api/design/files/{id}/generate", post(generate))
         .route("/api/design/files/{id}/motion", post(keyframes))
+        .route("/api/design/files/{id}/make", post(make::generate))
 }
 
 pub(crate) struct Ai {
@@ -137,20 +139,22 @@ impl Brief {
         if !(240..=1920).contains(&self.width) {
             return Err(ApiError::invalid("Choose a width from 240 to 1,920 px."));
         }
-        if let Some(image) = &self.image {
-            let valid = image
-                .strip_prefix("data:image/jpeg;base64,")
-                .filter(|_| image.len() <= 180_000)
-                .and_then(|data| STANDARD.decode(data).ok())
-                .is_some_and(|data| {
-                    data.starts_with(b"\xff\xd8\xff") && data.ends_with(b"\xff\xd9")
-                });
-            if !valid {
-                return Err(ApiError::invalid("Choose a smaller JPEG screenshot."));
-            }
-        }
-        Ok(())
+        check_reference(self.image.as_deref())
     }
+}
+
+fn check_reference(image: Option<&str>) -> Result<()> {
+    if let Some(image) = image {
+        let valid = image
+            .strip_prefix("data:image/jpeg;base64,")
+            .filter(|_| image.len() <= 180_000)
+            .and_then(|data| STANDARD.decode(data).ok())
+            .is_some_and(|data| data.starts_with(b"\xff\xd8\xff") && data.ends_with(b"\xff\xd9"));
+        if !valid {
+            return Err(ApiError::invalid("Choose a smaller JPEG screenshot."));
+        }
+    }
+    Ok(())
 }
 
 async fn available(State(app): State<App>, actor: Actor) -> Result<Json<Value>> {

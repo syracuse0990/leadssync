@@ -11,6 +11,7 @@ import { starter } from './starters'
 import { fetchImages, preview } from './render'
 
 const Editor = lazy(() => import('./Editor'))
+const Viewer = lazy(() => import('./Viewer'))
 interface Props {
   data: Snapshot
   demo: boolean
@@ -116,6 +117,20 @@ export default function DesignPage({ data, demo, guard, path, navigate }: Props)
     </div>
   )
   if (!library) return loading
+  if (fileId && path?.preview && opened?.file.id === fileId && current)
+    return (
+      <Suspense fallback={loading}>
+        <Viewer
+          key={fileId + JSON.stringify(path.preview)}
+          storage={storage}
+          guard={guard}
+          initial={opened.file}
+          doc={opened.doc}
+          preview={path.preview}
+          close={() => openFile(fileId)}
+        />
+      </Suspense>
+    )
   if (fileId)
     return opened?.file.id === fileId && current ? (
       <Suspense fallback={loading}>

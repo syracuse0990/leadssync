@@ -543,43 +543,66 @@
   bottom: 95px;
   max-width: 90vw;
 }
-.ds-present[open] {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  background: #1a1b22;
-  color: #fff;
-  width: 100vw;
-  max-width: none;
-  height: 100dvh;
-  max-height: none;
-  display: flex;
-  flex-direction: column;
-}
-.ds-present > div {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 12px 18px;
-  font-size: 13px;
-}
-.ds-present strong {
-  flex: 1;
-  font-weight: 560;
-  white-space: nowrap;
+.ds-wires {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  pointer-events: none;
 }
-.ds-present button {
+.ds-wire-handle,
+.ds-start-flag {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  background: #2563eb;
   color: white;
+  border: 1.5px solid white;
+  box-shadow: 0 1px 6px #1e3f8c30;
 }
-.ds-present button:hover {
-  background: #333845;
+.ds-start-flag {
+  width: 17px;
+  height: 17px;
+  font-size: 9px;
+  border-radius: 5px;
 }
-.ds-present canvas {
+.ds-wire-handle {
+  touch-action: none;
+  pointer-events: auto;
+  width: 19px;
+  height: 19px;
+  transform: translate(-50%, -50%);
+  cursor: crosshair;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 580;
+}
+.ds-wire-handle:hover {
+  width: 22px;
+  height: 22px;
+}
+.ds-editor .ds-proto-settings label {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  color: #616782;
+}
+.ds-editor .ds-proto-settings :is(select, input) {
   width: 100%;
-  min-height: 0;
-  flex: 1;
+  min-width: 0;
+  background: #f5f6fa;
+  border: 1px solid #e5e7ef;
+  color: var(--ink);
+  border-radius: 7px;
+  font-size: 12px;
+  height: 33px;
+  padding: 4px 8px;
+}
+.ds-clear-proto {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #a1304d;
+  font-size: 11.5px;
 }
 @media (max-width: 1100px) {
   .ds-left {

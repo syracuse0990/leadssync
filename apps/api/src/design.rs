@@ -1,6 +1,7 @@
 //! Private design documents. The API checks authorization on every fetch and
 //! stores snapshots with compare-and-swap so concurrent editors can rebase.
 mod ai;
+mod mirror;
 mod presence;
 pub(crate) use ai::Ai;
 use axum::{
@@ -27,6 +28,7 @@ pub fn routes() -> Router<App> {
         .route("/api/design/files/{id}", patch(edit_file))
         .merge(ai::routes())
         .merge(presence::routes())
+        .merge(mirror::routes())
         .layer(DefaultBodyLimit::max(256 * 1024))
         .merge(
             Router::new()

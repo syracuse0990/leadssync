@@ -21,8 +21,6 @@ Start with **Blank canvas** or an editable **Mobile app**, **Dashboard** or **La
 
 Select related layers and press **Shift A** to arrange them in a frame. Adjust the direction, padding, spacing and alignment. For a repeated control, group its parts and choose **Create component**. Insert an instance from Assets. Edit the original to update linked instances or detach a copy to customize it independently.
 
-Select a layer, open **Prototype** and choose a destination frame on the same page. Start **Present** to test the connection. To make a return path, link a control on the destination screen back to the first frame.
-
 | Action | Shortcut |
 | --- | --- |
 | Move or pan | V or hold Space and drag |
@@ -37,6 +35,29 @@ Select a layer, open **Prototype** and choose a destination frame on the same pa
 | Undo or redo | Ctrl Z or Ctrl Shift Z |
 
 On Mac use Command in place of Ctrl. On narrow screens open the floating Layers or Properties buttons for the side panels.
+
+## Prototype and present
+
+1. Select a button, text layer or frame and open **Prototype**. Drag the blue **+** to another visible top-level frame on the page, or choose it in **Navigate to**.
+2. Choose **Click or tap**, **Hover** or **After delay**. Use click or tap for touch devices. Give each layer one interaction. Add **Go back** to a return button or use **Open overlay** for a dialog and **Close overlay** on its dismiss control.
+3. Pick **Instant**, **Dissolve**, **Slide** or **Push**. Adjust the duration for animated transitions. Set **Starting frame** and **Device** to save a default for the page. Leaving the start unset uses the selection or first frame.
+4. Open **Present**. Try the links, show hotspots to discover them, use the arrows to step through frames or press **R** to restart. The player supports phone, tablet, laptop and browser frames. Choose **No frame** to view the artwork alone. Rotate a phone or tablet, switch zoom to fit the width of a long page, or hide controls with **U**. Use full screen where the browser allows it.
+
+## Mirror on a phone
+
+Open **Mirror** in the editor or presentation. Scan the QR code with a phone camera or open the copied link. Sign in with a LeadsSync account that already has access to this file. The preview runs in the phone browser. For a full-screen phone design on an actual phone, choose **No frame** and hide the controls.
+
+Keep the desktop file open. Select different frames or navigate in Present. **Following** tracks the presenter's page and main frame. Overlays and scroll position stay local. Tap **Following** to explore independently and **Follow** to reconnect. Changes to the design arrive after autosave. If the presenter disconnects, **Waiting** appears and the last frame remains usable. Open **Mirror → Stop broadcasting** to end live updates. The link still opens the saved prototype for authorized teammates.
+
+Signed-out demo files live in this browser. Use **Open preview** for a second tab in the same browser profile. Cross-device preview requires a workspace file.
+
+## Build an interactive app with Make
+
+1. Select **Make** in the editor. Start with **Tracker**, **Form** or **Calculator**. Try moving a sample project through the board, submitting feedback or editing hours in a quote.
+2. For AI generation, describe what should work, optionally choose a **Reference frame**, then select a provider and press **Generate**. For example, try “Create a QA tracker with a bug title, severity, owner, due date and status. Show three sample bugs.” Choosing only a frame also works. The layout uses built-in controls.
+3. Use **Refine the current app** for follow-up requests. **Generate** sends the prompt, any chosen frame screenshot and, when refining, the definition and sample records to the selected provider. Leave private data out. [AI usage limits and configuration](design-ai.md) apply. The signed-out demo supports manual templates.
+4. **Customize** the title, colors, button, fields and choices. Calculators use numeric field IDs in a formula like `hours * rate + expenses`. Choose **Apply changes** to try a revision. Use undo, redo or the session history to compare versions. Check both phone and desktop previews.
+5. **Save app** stores one definition and its sample data on this design page. Add a page to keep a second app. When saved, choose **Preview app** for a private link and QR code, or **Open app** in Present. **Reset** restores the examples. Inputs and responses are temporary for each preview. No external submissions, production records, generated scripts or public hosting are involved.
 
 ## Collaborate and review
 

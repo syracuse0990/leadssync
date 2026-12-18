@@ -20,12 +20,12 @@ import {
   Smartphone,
   Tablet,
   Monitor,
-  Play,
   Type,
 } from 'lucide-react'
 import type { Layer, Scene, Tool, Apply } from './types'
 import { bounds, clamp, container, locked, move, resizeTo, roots } from './scene'
 import { fontNames } from './render'
+import { PrototypeSettings } from './PrototypeSettings'
 
 export const presets = [
   ['Phone', 390, 844, Smartphone],
@@ -43,6 +43,9 @@ type Props = {
   command: (cmd: string) => void
   download: (scale: number) => void
   present: () => void
+  mirror: () => void
+  proto: boolean
+  tab: (value: boolean) => void
 }
 
 function Num({
@@ -171,8 +174,10 @@ export default function Inspector({
   command,
   download,
   present,
+  mirror,
+  proto,
+  tab,
 }: Props) {
-  const [proto, tab] = useState(false)
   const [scale, choose] = useState(1)
   const rows = scene.layers.filter((l) => l.page === page)
   const selected = roots(rows, ids)
@@ -212,36 +217,9 @@ export default function Inspector({
         </button>
       </div>
       {proto ? (
-        <section>
-          <h3>On click</h3>
-          {single ? (
-            <>
-              <p>Choose a frame to open when someone clicks this layer during preview.</p>
-              <label>
-                Navigate to
-                <select
-                  disabled={readonly}
-                  value={row.link}
-                  onChange={(e) => patch({ link: e.target.value })}
-                >
-                  <option value="">None</option>
-                  {rows
-                    .filter((l) => l.kind === 'frame' && !l.parent && l.id !== row.id && !l.hidden)
-                    .map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            </>
-          ) : (
-            <p>Select a button, text or shape to connect it to another frame on this page.</p>
-          )}
-          <button className="secondary" onClick={present}>
-            <Play /> Preview prototype
-          </button>
-        </section>
+        <PrototypeSettings
+          {...{ rows, current, row: single ? row : undefined, readonly, patch, apply, present, mirror }}
+        />
       ) : (
         <>
           {(!row || tool === 'frame') && (

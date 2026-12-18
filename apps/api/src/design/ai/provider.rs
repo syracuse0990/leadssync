@@ -49,15 +49,18 @@ pub(super) fn payload(brief: &Brief) -> Value {
         }
     };
     let instruction = format!("{INSTRUCTIONS}\n{style} Width: {} px.", brief.width);
-    let prompt = brief.prompt.trim();
-    let user = match &brief.image {
+    let user = reference(brief.prompt.trim(), brief.image.as_deref());
+    chat(brief.provider, &instruction, user, 3600)
+}
+
+pub(super) fn reference(prompt: &str, image: Option<&str>) -> Value {
+    match image {
         Some(image) => json!([
             {"type":"text","text":prompt},
             {"type":"image_url","image_url":{"url":image}}
         ]),
         None => json!(prompt),
-    };
-    chat(brief.provider, &instruction, user, 3600)
+    }
 }
 
 pub(super) fn chat(provider: Provider, instruction: &str, user: Value, tokens: u16) -> Value {

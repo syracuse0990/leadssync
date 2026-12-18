@@ -1,10 +1,94 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react'
-import { branch, inside, paintOrder } from './scene'
-import { hit } from './engine'
-import { fit, paint, world, type Images } from './render'
-import type { Layer } from './types'
-import { END, layerTracks, transformLayer } from './plugins/motion/timeline'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type CSSProperties,
+} from 'react'
+import {
+  ArrowLeft,
+  AppWindow,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  EyeOff,
+  Eye,
+  Expand,
+  Laptop,
+  Maximize,
+  Minimize,
+  Monitor,
+  MousePointerClick,
+  QrCode,
+  Radio,
+  RotateCcw,
+  RotateCw,
+  Smartphone,
+  Tablet,
+  TabletSmartphone,
+  X,
+  Zap,
+} from 'lucide-react'
+import { devices, type Layer, type Device } from './types'
+import type { Images } from './render'
+import { begin, next, presets, screen, type Action, type Zoom } from './presentation/player'
+import { Surface } from './presentation/Surface'
+import { animate, snapshot } from './presentation/transition'
+import './presentation/player.css'
+
+export interface PresentProps {
+  layers: Layer[]
+  frames: Layer[]
+  images: Images
+  start: string
+  duration?: number
+  close: () => void
+  device?: Device
+  onFrame?: (id: string) => void
+  mirror?: boolean
+  share?: (frame: string, device: Device) => void
+  follow?: boolean
+  live?: boolean
+  toggleFollow?: () => void
+  make?: () => void
+}
+
+function Control({
+  label,
+  hint = label,
+  run,
+  disabled,
+  pressed,
+  children,
+  className = '',
+}: {
+  label: string
+  hint?: string
+  run: () => void
+  disabled?: boolean
+  pressed?: boolean
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <button
+      className={'dspv-btn ' + className}
+      type="button"
+      aria-label={label}
+      title={hint}
+      onClick={run}
+      disabled={disabled}
+      aria-pressed={pressed}
+    >
+      {children}
+    </button>
+  )
+}
+
+const icons = { none: Monitor, phone: Smartphone, tablet: Tablet, laptop: Laptop, browser: AppWindow }
 
 export function Present({
   layers,
@@ -13,158 +97,449 @@ export function Present({
   start,
   duration = 2000,
   close,
-}: {
-  layers: Layer[]
-  frames: Layer[]
-  images: Images
-  start: string
-  duration?: number
-  close: () => void
-}) {
-  const [at, jump] = useState(
-    Math.max(
-      0,
-      frames.findIndex((f) => f.id === start),
-    ),
-  )
-  const frame = frames[at] ?? frames[0]
+  device = 'none',
+  onFrame,
+  mirror = false,
+  share,
+  follow,
+  live,
+  toggleFollow,
+  make,
+}: PresentProps) {
+  const initial = frames.find((f) => f.id === start) ?? frames[0]
+  const [nav, jump] = useState(() => begin(initial?.id ?? ''))
+  const [lastFollowed, sync] = useState(follow ? start : '')
+  const [shell, setShell] = useState<Device>(device)
+  const [rotated, rotate] = useState(false)
+  const [zoom, scale] = useState<Zoom>('fit')
+  const [hints, highlight] = useState(false)
+  const [hidden, hide] = useState(false)
+  const [fullscreen, maximize] = useState(false)
   const [replay, restart] = useState(0)
-  const playback = useRef({ frame: '', replay: 0, start: 0 })
-  const visible = useMemo(
-    () => (frame ? paintOrder([frame, ...branch(layers, frame.id)]) : []),
-    [frame, layers],
-  )
-  const tracks = useMemo(() => layerTracks(visible), [visible])
-  const canvas = useRef<HTMLCanvasElement>(null)
+  const [notice, tell] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const cover = useRef<HTMLCanvasElement>(null)
+  const viewport = useRef<HTMLDivElement>(null)
+  const base = useRef<HTMLDivElement>(null)
+  const modal = useRef<HTMLDivElement>(null)
+  const pending = useRef<ReturnType<typeof snapshot>>(undefined)
+  const owned = useRef(false)
+  const frame = frames.find((f) => f.id === nav.frame) ?? initial
+  const above = frames.find((f) => f.id === nav.overlay)
+  const current = above ?? frame
+  const idx = frames.indexOf(frame)
+  const content = useMemo(() => frame && screen(frame, layers, frames), [frame, layers, frames])
+  const overlay = useMemo(() => above && screen(above, layers, frames), [above, layers, frames])
+  const active = overlay ?? content
+  const progress = active?.timer
+  const option = presets[shell]
+  const Icon = icons[shell]
+  const naked = shell === 'none'
+  const margin = naked && !mirror && !hidden ? 24 : 0
+  const ratio = rotated ? option.h / option.w : option.w / option.h
+  const mobile = shell === 'phone' || shell === 'tablet'
+  const mayGoBack = !!above || nav.previous.some((p) => frames.some((f) => f.id === p.frame))
+  const followed = follow ? start : ''
+  const waiting = follow && live === false
+  if (followed !== lastFollowed) {
+    sync(followed)
+    if (followed && initial) jump(begin(initial.id))
+  } else if (frame && nav.frame !== frame.id) jump(begin(frame.id))
+  else if (nav.overlay && !above) jump({ ...nav, overlay: undefined })
+
+  function leaveFullscreen() {
+    if (owned.current && document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    owned.current = false
+  }
+  function dismiss() {
+    leaveFullscreen()
+    close()
+  }
+  const notify = useEffectEvent((id?: string) => {
+    if (id) onFrame?.(id)
+    else close()
+  })
+  useEffect(() => notify(frame?.id), [frame?.id])
   useLayoutEffect(() => {
-    const el = dialog.current!
+    const el = dialog.current
+    if (!el) return
     el.showModal()
-    return () => el.close()
+    const change = () => {
+      maximize(!!document.fullscreenElement)
+      if (!document.fullscreenElement) owned.current = false
+    }
+    document.addEventListener('fullscreenchange', change)
+    return () => {
+      document.removeEventListener('fullscreenchange', change)
+      leaveFullscreen()
+      el.close()
+    }
   }, [])
-  useLayoutEffect(() => {
-    if (!frame) {
-      close()
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else {
+        await document.documentElement.requestFullscreen()
+        owned.current = true
+      }
+    } catch {
+      tell('Full screen is unavailable. Try Hide controls.')
+    }
+  }
+  useEffect(() => {
+    if (!notice) return
+    const id = setTimeout(() => tell(''), 3200)
+    return () => clearTimeout(id)
+  }, [notice])
+  function move(action: Action) {
+    const result = next(nav, action, frames)
+    if (result === nav) {
+      if (action.interaction === 'back')
+        tell('No earlier screen. Use Restart to return to the beginning.')
+      if (action.interaction === 'close') tell('No open overlay.')
       return
     }
-    const c = canvas.current!
-    const items = visible.filter((l) => l.link).reverse()
-    const inverse = new Map<string, DOMMatrix>()
-    const previous = playback.current
-    // A remote save or a cursor update can re-render the editor. Only a frame
-    // change or an explicit replay should restart the clock.
-    if (previous.frame !== frame.id || previous.replay !== replay) {
-      const reduced =
-        matchMedia('(prefers-reduced-motion: reduce)').matches && previous.replay === replay
-      playback.current = { frame: frame.id, replay, start: reduced ? -Infinity : performance.now() }
+    if (result.paused) {
+      tell('Automatic navigation paused. Choose a link or restart.')
+    } else {
+      pending.current = snapshot(canvas.current, action)
     }
-    let request = 0
-    function transform() {
-      return fit(frame, c.clientWidth, c.clientHeight, 24, 2)
+    jump(result)
+  }
+  function go(id: string) {
+    if (id) move({ id: 'manual', link: id })
+  }
+  function back() {
+    move({ id: 'manual', interaction: 'back', link: '' })
+  }
+  function rewind() {
+    jump({ ...begin(initial.id), turn: nav.turn + 1 })
+    restart((v) => v + 1)
+  }
+  function toggleDevice(nextDevice: Device) {
+    setShell(nextDevice)
+    rotate(false)
+    scale('fit')
+  }
+  const delayed = useEffectEvent(() => {
+    if (progress && !nav.paused && !document.hidden && dialog.current?.matches(':modal')) move(progress)
+  })
+  useEffect(() => {
+    if (!progress?.id || nav.paused) return
+    const duration = Math.max(100, Math.min(60000, progress.delayMs ?? 1000))
+    let id = setTimeout(delayed, duration)
+    const visibility = () => {
+      clearTimeout(id)
+      if (!document.hidden) id = setTimeout(delayed, duration)
     }
-    function draw() {
-      cancelAnimationFrame(request)
-      const t = tracks.size
-        ? Math.min(END, ((performance.now() - playback.current.start) / duration) * END)
-        : END
-      const d = Math.min(devicePixelRatio, 2)
-      const w = Math.round(c.clientWidth * d),
-        h = Math.round(c.clientHeight * d)
-      if (c.width !== w || c.height !== h) {
-        c.width = w
-        c.height = h
-      }
-      const ctx = c.getContext('2d')!
-      const v = transform()
-      ctx.clearRect(0, 0, c.width, c.height)
-      ctx.save()
-      ctx.setTransform(v.zoom * d, 0, 0, v.zoom * d, v.x * d, v.y * d)
-      ctx.beginPath()
-      ctx.rect(frame.x, frame.y, frame.w, frame.h)
-      ctx.clip()
-      inverse.clear()
-      paint(ctx, layers, [frame], images, undefined, (surface, l) => {
-        transformLayer(surface, l, tracks.get(l.id), t)
-        // Pointer targets move with the object, including animated ancestors.
-        if (l.link && surface.globalAlpha > 0 && l.opacity > 0)
-          inverse.set(l.id, surface.getTransform().inverse())
-      })
-      ctx.restore()
-      if (t < END) request = requestAnimationFrame(draw)
-    }
-    const target = (e: MouseEvent) => {
-      const p = world(transform(), { x: e.offsetX, y: e.offsetY })
-      if (!inside(frame, p)) return -1
-      const d = Math.min(devicePixelRatio, 2)
-      const link = items.find((l) => {
-        const mapped = inverse.get(l.id)?.transformPoint({ x: e.offsetX * d, y: e.offsetY * d })
-        return mapped && hit(l, l.kind, l.angle, mapped, 3, l.flip)
-      })?.link
-      return frames.findIndex((f) => f.id === link)
-    }
-    c.onmousemove = (e) => {
-      c.style.cursor = target(e) >= 0 ? 'pointer' : 'default'
-    }
-    c.onclick = (e) => {
-      const i = target(e)
-      if (i >= 0) jump(i)
-    }
-    const observer = new ResizeObserver(draw)
-    observer.observe(c)
-    draw()
+    document.addEventListener('visibilitychange', visibility)
     return () => {
-      observer.disconnect()
-      cancelAnimationFrame(request)
-      c.onclick = null
-      c.onmousemove = null
+      clearTimeout(id)
+      document.removeEventListener('visibilitychange', visibility)
     }
-  }, [frame, layers, frames, images, close, visible, tracks, replay, duration])
+  }, [progress?.id, progress?.delayMs, nav.turn, nav.paused])
+  useLayoutEffect(() => {
+    const change = pending.current
+    pending.current = undefined
+    if (change && viewport.current && base.current)
+      return animate(viewport.current, base.current, modal.current, change)
+  }, [nav.turn])
+  function escape() {
+    if (above) back()
+    else if (hidden) hide(false)
+    else dismiss()
+  }
+  if (!frame) return null
+  const size = above ? Math.min(0.88, above.w / frame.w) : 1
+  const dismissCover = () => {
+    if (above) back()
+  }
+  const player = { layers, images, duration, hints, replay, activate: move }
   return (
     <dialog
-      className="ds-present"
       ref={dialog}
+      className="ds-player"
+      data-mirror={mirror}
+      data-chrome={!hidden}
       aria-label="Prototype preview"
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault()
+        escape()
+      }}
       onKeyDown={(e) => {
-        if (e.key === 'ArrowLeft') jump(Math.max(0, at - 1))
-        if (e.key === 'ArrowRight') jump(Math.min(at + 1, frames.length - 1))
+        if (e.target instanceof HTMLSelectElement || e.ctrlKey || e.metaKey || e.altKey) return
+        switch (e.key.toLowerCase()) {
+          case 'arrowleft':
+            go(frames[idx - 1]?.id)
+            break
+          case 'arrowright':
+            go(frames[idx + 1]?.id)
+            break
+          case 'backspace':
+            if (mayGoBack) back()
+            break
+          case 'r':
+            rewind()
+            break
+          case 'h':
+            highlight((v) => !v)
+            break
+          case 'f':
+            if (document.fullscreenEnabled) void toggleFullscreen()
+            break
+          case 'u':
+            hide(!hidden)
+            break
+          default:
+            return
+        }
+        e.preventDefault()
       }}
     >
-      <div>
-        <strong>{frame?.name}</strong>
-        {tracks.size > 0 && (
-          <button
-            type="button"
-            className="icon-btn"
-            title="Replay motion"
-            aria-label="Replay motion"
-            onClick={() => restart((n) => n + 1)}
-          >
-            <RotateCcw size={16} />
-          </button>
-        )}
-        <button
-          className="icon-btn"
-          aria-label="Previous frame"
-          disabled={at === 0}
-          onClick={() => jump(at - 1)}
-        >
-          <ChevronLeft />
-        </button>
-        {at + 1} / {frames.length}
-        <button
-          className="icon-btn"
-          aria-label="Next frame"
-          disabled={at >= frames.length - 1}
-          onClick={() => jump(at + 1)}
-        >
-          <ChevronRight />
-        </button>
-        <button className="icon-btn" aria-label="Close preview" onClick={close}>
-          <X />
-        </button>
-      </div>
-      <canvas ref={canvas} aria-label="Interactive frame" />
+      {current && content && active && (
+        <>
+          <header className="dspv-bar dspv-top">
+            <div className="dspv-group dspv-left">
+              <Control label="Go back" hint="Go back (Backspace)" run={back} disabled={!mayGoBack}>
+                <ArrowLeft />
+              </Control>
+              <Control label="Restart prototype" hint="Restart prototype (R)" run={rewind}>
+                <RotateCcw />
+              </Control>
+              <span className="dspv-separator" />
+              <label className="dspv-picker dspv-title">
+                <strong aria-live="polite">{current.name}</strong>
+                <ChevronDown />
+                <select aria-label="Jump to frame" value={frame.id} onChange={(e) => go(e.target.value)}>
+                  {frames.map((f, i) => (
+                    <option key={f.id} value={f.id}>
+                      {i + 1}. {f.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="dspv-group dspv-count">
+              <Control
+                label="Previous frame"
+                hint="Previous frame (←)"
+                run={() => go(frames[idx - 1]?.id)}
+                disabled={idx <= 0}
+              >
+                <ChevronLeft />
+              </Control>
+              <span>
+                {idx + 1}
+                <b> / </b>
+                {frames.length}
+              </span>
+              <Control
+                label="Next frame"
+                hint="Next frame (→)"
+                run={() => go(frames[idx + 1]?.id)}
+                disabled={idx >= frames.length - 1}
+              >
+                <ChevronRight />
+              </Control>
+            </div>
+            <div className="dspv-group dspv-right">
+              {make && (
+                <Control
+                  label="Open interactive app"
+                  className="dspv-action"
+                  run={() => {
+                    leaveFullscreen()
+                    make()
+                  }}
+                >
+                  <Zap />
+                  <span>Open app</span>
+                </Control>
+              )}
+              {share && (
+                <Control
+                  label="Mirror on phone"
+                  className="dspv-action dspv-accent"
+                  run={() => {
+                    leaveFullscreen()
+                    share(frame.id, shell)
+                  }}
+                >
+                  <QrCode />
+                  <span>Mirror</span>
+                </Control>
+              )}
+              {toggleFollow && (
+                <Control
+                  label="Follow editor"
+                  hint={
+                    waiting
+                      ? 'Waiting for presenter'
+                      : follow
+                        ? 'Following editor · click to pause'
+                        : 'Follow editor'
+                  }
+                  className={'dspv-action dspv-follow' + (waiting ? ' dspv-waiting' : '')}
+                  run={toggleFollow}
+                  pressed={!!follow}
+                >
+                  <Radio />
+                  <span aria-live="polite">{waiting ? 'Waiting' : follow ? 'Following' : 'Follow'}</span>
+                </Control>
+              )}
+              <Control label="Close preview" hint="Close preview (Esc)" run={dismiss}>
+                <X />
+              </Control>
+            </div>
+          </header>
+          <main className="dspv-studio">
+            <div
+              className="dspv-shell"
+              data-shell={shell}
+              data-landscape={rotated}
+              style={{ '--ratio': naked ? 1 : ratio } as CSSProperties}
+            >
+              {shell === 'browser' && (
+                <div className="dspv-browser" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                  <span>{frame.name}</span>
+                </div>
+              )}
+              <div className="dspv-screen" ref={viewport}>
+                <div className="dspv-base" ref={base}>
+                  <Surface
+                    key={frame.id}
+                    {...player}
+                    model={content}
+                    viewport={canvas}
+                    zoom={zoom}
+                    margin={margin}
+                    obstructed={!!above}
+                  />
+                </div>
+                {above && overlay && (
+                  <div
+                    className="dspv-backdrop"
+                    onClick={(e) => {
+                      if (e.target === e.currentTarget) dismissCover()
+                    }}
+                  >
+                    <div
+                      className="dspv-overlay"
+                      ref={modal}
+                      style={
+                        {
+                          '--ow': size,
+                          '--or': above.w / above.h,
+                          '--fw': frame.w,
+                          '--fh': frame.h,
+                          '--om': margin * 2 + 'px',
+                        } as CSSProperties
+                      }
+                    >
+                      <Surface
+                        key={above.id}
+                        {...player}
+                        overlay
+                        model={overlay}
+                        viewport={cover}
+                        zoom="fit"
+                        margin={0}
+                      />
+                      <Control label="Dismiss overlay" className="dspv-dismiss" run={back}>
+                        <X />
+                      </Control>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            {notice && (
+              <div className="dspv-status" role="status">
+                {notice}
+              </div>
+            )}
+          </main>
+          <footer className="dspv-footer">
+            <div className="dspv-dock">
+              <label className="dspv-picker">
+                <Icon />
+                <span>{option.label}</span>
+                <ChevronDown />
+                <select
+                  aria-label="Device frame"
+                  value={shell}
+                  onChange={(e) => toggleDevice(e.target.value as Device)}
+                >
+                  {devices.map((k) => (
+                    <option key={k} value={k}>
+                      {presets[k].label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {mobile && (
+                <Control label="Rotate device" run={() => rotate(!rotated)} pressed={rotated}>
+                  <TabletSmartphone />
+                </Control>
+              )}
+              <span className="dspv-separator" />
+              <label className="dspv-picker">
+                <Expand />
+                <span>{zoom === 'fit' ? 'Fit' : zoom === 'width' ? 'Width' : '100%'}</span>
+                <ChevronDown />
+                <select
+                  aria-label="Zoom mode"
+                  value={zoom}
+                  onChange={(e) => scale(e.target.value as Zoom)}
+                >
+                  <option value="fit">Fit to screen</option>
+                  <option value="width">Fit width</option>
+                  <option value="actual">Actual size (100%)</option>
+                </select>
+              </label>
+              <span className="dspv-separator" />
+              <Control
+                label="Show hotspots"
+                hint="Show hotspots (H)"
+                run={() => highlight((v) => !v)}
+                pressed={hints}
+              >
+                <MousePointerClick />
+              </Control>
+              {active.tracks.size > 0 && (
+                <Control label="Replay motion" run={() => restart((n) => n + 1)}>
+                  <RotateCw />
+                </Control>
+              )}
+              <Control label="Hide controls" hint="Hide controls (U)" run={() => hide(true)}>
+                <EyeOff />
+              </Control>
+              {document.fullscreenEnabled && (
+                <Control
+                  label={fullscreen ? 'Exit full screen' : 'Full screen'}
+                  run={() => void toggleFullscreen()}
+                >
+                  {fullscreen ? <Minimize /> : <Maximize />}
+                </Control>
+              )}
+            </div>
+          </footer>
+          {hidden && (
+            <Control
+              label="Show controls"
+              hint="Show controls (U)"
+              className="dspv-reveal"
+              run={() => hide(false)}
+            >
+              <Eye />
+            </Control>
+          )}
+        </>
+      )}
     </dialog>
   )
 }

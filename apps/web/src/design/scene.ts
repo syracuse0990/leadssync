@@ -1,5 +1,6 @@
 import { layout, type Box, type Point } from './engine'
 import type { Layer, Kind, Scene, Sheet } from './types'
+import { devices } from './types'
 
 export const uid = (): string => crypto.randomUUID()
 export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
@@ -280,6 +281,9 @@ export function sanitize(s: Scene) {
   const pages = new Set(s.pages.map((p) => p.id))
   check(pages.size > 0 && pages.size === s.pages.length)
   for (const p of s.pages) {
+    if (p.device !== undefined) check(devices.includes(p.device))
+    if (p.startFrame !== undefined) check(p.startFrame === '' || id(p.startFrame))
+    if (p.make !== undefined) check(typeof p.make === 'string' && p.make.length <= 96000)
     check(id(p.id) && string(p.name) && num(p.order) && color(p.background))
     if (p.motionMs !== undefined)
       check(Number.isInteger(p.motionMs) && p.motionMs >= 500 && p.motionMs <= 12000)
@@ -290,6 +294,14 @@ export function sanitize(s: Scene) {
   check(nodes.size === s.layers.length)
   const shape = layer('rect', '', { x: 0, y: 0, w: 1, h: 1 })
   for (const l of s.layers) {
+    if (l.trigger !== undefined) check(['click', 'hover', 'delay'].includes(l.trigger))
+    if (l.interaction !== undefined)
+      check(['navigate', 'back', 'overlay', 'close'].includes(l.interaction))
+    if (l.transition !== undefined)
+      check(['instant', 'dissolve', 'slide', 'push'].includes(l.transition))
+    if (l.delayMs !== undefined) check(num(l.delayMs) && l.delayMs >= 100 && l.delayMs <= 60000)
+    if (l.transitionMs !== undefined)
+      check(num(l.transitionMs) && l.transitionMs >= 50 && l.transitionMs <= 3000)
     if (l.path !== undefined)
       check(string(l.path) && /^[MmLlHhVvCcSsQqTtAaZz0-9Ee+.,\s-]*$/.test(l.path))
     if (l.motion !== undefined) check(string(l.motion))
@@ -358,6 +370,12 @@ export function sanitize(s: Scene) {
         typeof n.resolved === 'boolean',
     )
   s.layers.sort(orderBy)
+  for (const sheet of s.pages)
+    if (sheet.startFrame) {
+      const frame = nodes.get(sheet.startFrame)
+      if (!frame || frame.page !== sheet.id || frame.kind !== 'frame' || frame.parent)
+        sheet.startFrame = ''
+    }
   s.layers.forEach((l, i) => (l.order = i))
   organize(s.layers)
   return s

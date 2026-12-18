@@ -40,7 +40,7 @@ export function useAppRoute(authenticated: boolean) {
     const start = position()
     const path = routePath(route.page, route.taskId, route.scope, route.design)
     // Keep one-time credentials in memory only, never in history.state.
-    if (location.pathname !== path || location.hash || location.search) {
+    if (location.pathname + location.search !== path || location.hash) {
       history.replaceState(history.state, '', path)
     }
     function pop() {
@@ -51,7 +51,8 @@ export function useAppRoute(authenticated: boolean) {
         return
       }
       confirmed.current = false
-      if (delta || location.pathname !== path || location.hash) setRoute(currentRoute())
+      if (delta || location.pathname + location.search !== path || location.hash)
+        setRoute(currentRoute())
     }
     function legacyLink() {
       if (location.hash) pop()

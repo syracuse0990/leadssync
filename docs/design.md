@@ -36,10 +36,20 @@ The [TypeScript contract](../apps/web/src/design/types.ts) defines three respons
 | PATCH `/design/files/{id}` | `{name, archived, version}` | Updated `FileInfo` |
 | PUT `/design/files/{id}` | `{version, content, thumbnail}` | Updated `FileInfo` |
 | POST `/design/files/{id}/presence` | `{page, x, y}` | Array of other active cursors for this file |
+| PUT `/design/files/{id}/mirror/{room}` | `{page, frame}` | Publish a screen for the current presenter |
+| GET `/design/files/{id}/mirror/{room}` | None | `{screen: {page, frame} \| null}` |
+| DELETE `/design/files/{id}/mirror/{room}` | None | Stop broadcasting |
+| POST `/design/files/{id}/make` | [AI draft request](design-ai.md) | Validated interactive app definition |
 | POST `/design/projects/{id}/images?name=FILENAME` | URL-encoded filename and raw image bytes with the matching content type | `{id}` |
 | GET `/design/projects/{id}/images/{imageId}` | None | Private image bytes. A single valid byte range returns 206. |
 
 Project and file names are trimmed, 1–100 characters each. Names may repeat. Only IDs establish identity. Archiving a project preserves each file's individual archive flag. A read of an active file in an archived project returns 409. Restore the project before editing any file inside it. To restore an archived item, send its existing name and `archived: false`. There is no permanent deletion or project reassignment endpoint.
+
+## Presentation and app previews
+
+Preview links use the existing design file route with `preview=mirror` or `preview=make` and a page ID. Every read, heartbeat and stop checks current file access. The room UUID identifies a broadcast and grants no additional permissions. Only the presenter can change or stop an active broadcast. The single API process keeps page and frame IDs in memory for 25 seconds after the last heartbeat, with limits of 12 active rooms per presenter and 4,096 overall. Use shared storage with atomic owner and expiry checks before running multiple API replicas.
+
+Layer interactions and the page's device, start frame and optional Make app travel with the design. Each app definition is one JSON string in Loro, so edits to different definitions cannot combine into an invalid schema. Concurrent edits to the same definition use the document's conflict resolution. The builder detects incoming changes before saving and offers to load the new version. The player validates each definition again and holds test entries only in browser memory.
 
 ## Document updates
 

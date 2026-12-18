@@ -25,6 +25,8 @@ import {
   Puzzle,
   Redo2,
   SlidersHorizontal,
+  Smartphone,
+  Sparkles,
   Square,
   Trash2,
   Type,
@@ -59,8 +61,14 @@ import Layers from './Layers'
 import Inspector from './Inspector'
 import { Present } from './Present'
 import './editor.css'
+import './mirror.css'
+import { useBroadcast } from './mirror'
+import type { PreviewLink } from '../routes'
+import { devices } from './types'
 
 const Plugins = lazy(() => import('./plugins/Plugins'))
+const SharePreview = lazy(() => import('./SharePreview'))
+const MakeBuilder = lazy(() => import('./make/MakeBuilder'))
 
 interface Props {
   project: StudioProject
@@ -111,7 +119,11 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
   const [hand, hold] = useState(false)
   const [zoom, scale] = useState(1)
   const [panel, openPanel] = useState<'layers' | 'properties'>()
-  const [dialog, show] = useState<'help' | 'prototype' | 'comments' | 'plugins'>()
+  const [dialog, show] = useState<'help' | 'prototype' | 'comments' | 'plugins' | 'make'>()
+  const [proto, tab] = useState(false)
+  const [playing, markPlaying] = useState('')
+  const [preview, share] = useState<PreviewLink>()
+  const [room, broadcast] = useState<string>()
   const [pin, comment] = useState<Point & { id?: string }>()
   const [context, menu] = useState<Point>()
   const [msg, notify] = useState('')
@@ -123,6 +135,21 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
   const ids = selection.filter((id) => rows.some((l) => l.id === id))
   const picked = roots(rows, ids)
   const frames = children(rows).filter((l) => l.kind === 'frame' && !l.hidden)
+  const sheetInfo = scene.pages.find((p) => p.id === page)!
+  const pickedFrame = picked[0] ? (ancestors(rows, picked[0]).at(-1)?.id ?? picked[0].id) : ''
+  const chosen = frames.find((f) => f.id === pickedFrame)
+  const first = frames.find((f) => f.id === sheetInfo.startFrame) ?? chosen ?? frames[0]
+  const activeFrame = (dialog === 'prototype' && playing) || chosen?.id || first?.id || ''
+  const mirrorProblem = useBroadcast(info.id, storage.demo, page, activeFrame, lost ? undefined : room)
+  function mirror(frame = activeFrame, device: string = sheetInfo.device ?? 'none') {
+    if (!frame && !room) {
+      notify('Add a frame to mirror this page.')
+      return
+    }
+    const id = room ?? uid()
+    broadcast(id)
+    share({ mode: 'mirror', page, frame, room: id, device: devices.find((d) => d === device) ?? 'none' })
+  }
   const fixed = picked.some((l) => locked(rows, l))
   const loc = () => stage.current?.center() ?? { x: 0, y: 0 }
   const focus = (keys: string[]) => stage.current?.focus(keys)
@@ -351,8 +378,13 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
     }
   }
   const present = () => {
-    if (!frames.length) notify('Add a frame to preview this page.')
-    else show('prototype')
+    if (!frames.length) {
+      if (sheetInfo.make) share({ mode: 'make', page })
+      else notify('Add a frame to preview this page.')
+    } else {
+      markPlaying(first.id)
+      show('prototype')
+    }
   }
   const addComment = (p: Point, id?: string) => {
     comment({ ...p, id })
@@ -606,7 +638,7 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
         {!storage.demo && (
           <button
             aria-label="Copy team link"
-            className="icon-btn"
+            className="icon-btn ds-team-link"
             title="Copy link for teammates with access"
             onClick={() =>
               void navigator.clipboard
@@ -619,6 +651,15 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
           </button>
         )}
         <button
+          className={'ds-plug-button' + (room ? ' ds-mirror-active' : '')}
+          title={room ? 'Manage live mirror' : 'Mirror on phone'}
+          aria-label="Mirror on phone"
+          onClick={() => mirror()}
+        >
+          <Smartphone size={16} />
+          <span>{room ? 'Mirroring' : 'Mirror'}</span>
+        </button>
+        <button
           className="ds-plug-button"
           title="Plugins (Shift P)"
           aria-label="Plugins"
@@ -630,6 +671,19 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
         >
           <Puzzle size={16} />
           <span>Plugins</span>
+        </button>
+        <button
+          className="ds-plug-button ds-make-button"
+          aria-label="Make"
+          title="Make an interactive app"
+          onClick={() => {
+            openPanel(undefined)
+            show('make')
+          }}
+        >
+          <Sparkles size={15} />
+          <span>Make</span>
+          {sheetInfo.make && <b />}
         </button>
         <button
           className="primary ds-play"
@@ -661,6 +715,7 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
         </div>
         <div className="ds-space">
           <Canvas
+            proto={proto}
             ref={stage}
             scene={scene}
             page={page}
@@ -879,6 +934,12 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
         )}
         <div className={'ds-right' + (panel === 'properties' ? ' showing' : '')}>
           <Inspector
+            proto={proto}
+            tab={(value) => {
+              tab(value)
+              if (value) chooseTool('select')
+            }}
+            mirror={() => mirror()}
             scene={scene}
             page={page}
             ids={ids}
@@ -1070,15 +1131,61 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
           />
         </Suspense>
       )}
+      {dialog === 'make' && (
+        <Suspense fallback={<span className="ds-hint">Opening Make…</span>}>
+          <MakeBuilder
+            key={page}
+            scene={scene}
+            sheet={sheetInfo}
+            images={images}
+            frames={frames}
+            selected={chosen?.id}
+            demo={storage.demo}
+            fileId={info.id}
+            close={() => show(undefined)}
+            onShare={() => share({ mode: 'make', page })}
+            status={status}
+            save={(value) =>
+              edit((s) => {
+                const target = s.pages.find((p) => p.id === page)
+                if (target) target.make = value
+              })
+            }
+          />
+        </Suspense>
+      )}
       {dialog === 'prototype' && (
         <Present
           duration={scene.pages.find((p) => p.id === page)?.motionMs}
           layers={scene.layers}
           frames={frames}
-          start={picked[0] ? (ancestors(rows, picked[0]).at(-1)?.id ?? picked[0].id) : ''}
+          start={first?.id ?? ''}
+          device={sheetInfo.device}
+          onFrame={markPlaying}
+          share={mirror}
+          make={sheetInfo.make ? () => share({ mode: 'make', page }) : undefined}
           images={images}
           close={() => show(undefined)}
         />
+      )}
+      {preview && (
+        <Suspense>
+          <SharePreview
+            file={info.id}
+            demo={storage.demo}
+            preview={preview}
+            problem={preview.mode === 'mirror' ? mirrorProblem : undefined}
+            close={() => share(undefined)}
+            stop={
+              preview.mode === 'mirror'
+                ? () => {
+                    broadcast(undefined)
+                    share(undefined)
+                  }
+                : undefined
+            }
+          />
+        </Suspense>
       )}
     </div>
   )

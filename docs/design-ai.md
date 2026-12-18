@@ -1,6 +1,6 @@
 # AI design drafts
 
-AI generation is optional. The editor can still create, edit and export local designs without a key. The browser requests a draft on an explicit user action. LeadsSync sends the typed brief, width, design mode, output instructions and any attached screenshot to the chosen provider. It does not automatically attach the canvas, project data or user identity. Leave sensitive information out of the prompt and crop or redact screenshots before sending them.
+AI generation is optional. The editor can still create, edit and export local designs without a key. The browser requests a draft on an explicit user action. LeadsSync sends the typed brief, output instructions, relevant settings and any attached image to the chosen provider. Refining a Make app also sends the included app definition and example records. Leave sensitive information out of the prompt, references and sample data. The API does not send the full design document or user identity.
 
 ## Server configuration
 
@@ -42,9 +42,44 @@ The prompt accepts 1–2,000 characters and width must be an integer from 240 to
 
 A successful response contains `name`, `height`, `background` and `layers`. Each layer carries an allowed `kind` (`rect`, `ellipse`, `text`), name, bounds (`x`, `y`, `w`, `h`) and hex fill. Shapes may include a radius. Text carries plain text, font size and numeric weight. The API discards unknown fields, excludes unsupported layer types and bounds coordinates. It rejects empty, truncated or oversized designs. The returned draft has no file identifiers or external actions. Inserting it into a document uses the normal editor save and undo flow.
 
+## Make an interactive app
+
+`POST /api/design/files/{id}/make` uses the same verified file access and `X-LeadsSync: 1` header. Send `provider` and `prompt` using the limits above. Optionally include one `image` in the same inline JPEG format to guide the appearance and workflow. For a refinement, set `current` to the app definition returned by an earlier call. The server validates the supplied definition and strips unknown fields before contacting the provider.
+
+```json
+{
+  "provider": "deepseek",
+  "prompt": "Make a project quote calculator with hours, hourly rate and expenses."
+}
+```
+
+The response is a complete app definition. For example, a calculator might return
+
+```json
+{
+  "kind": "calculator",
+  "title": "Project quote",
+  "subtitle": "Estimate a project from its inputs.",
+  "accent": "#584CC6",
+  "action": "Save estimate",
+  "fields": [
+    {"id":"hours","label":"Hours","type":"number","options":[],"required":true},
+    {"id":"rate","label":"Hourly rate","type":"number","options":[],"required":true},
+    {"id":"expenses","label":"Expenses","type":"number","options":[],"required":false}
+  ],
+  "records": [{"hours":"16","rate":"55","expenses":"80"}],
+  "formula": "hours * rate + expenses",
+  "resultLabel": "Estimated total"
+}
+```
+
+The browser supports `tracker`, `form` and `calculator`. Every app has 1–8 fields and up to 24 synthetic records. Allowed field types are `text`, `number`, `select`, `date` and `checkbox`. A select has 2–10 distinct options. Record values are strings keyed by field ID. Dates use YYYY-MM-DD and checkbox values use `true` or `false`. Calculators accept a formula of up to 240 characters using numeric field IDs, decimal constants, spaces, parentheses and `+ - * /`. Other app kinds return empty strings for `formula` and `resultLabel`.
+
+The server rejects unsupported structures, malformed arithmetic and truncated replies. The preview uses built-in controls and local state. It cannot run provider-supplied code, call a remote service or submit a real form. Generation returns a proposal without writing the file.
+
 ## Cost and failure handling
 
-Per API process, both providers share limits of 6 attempts per minute and 60 per rolling 24 hours per workspace. Across all workspaces the limits are 20 per minute and 300 per rolling 24 hours. Up to four requests may run concurrently. Each request allows 3,600 completion tokens and a 128 KiB provider reply. Failures after contacting a provider count toward the limits. There is no automatic retry or automatic transfer to another provider.
+Per API process, both providers and all three generation routes share limits of 6 attempts per minute and 60 per rolling 24 hours per workspace. Across all workspaces the limits are 20 per minute and 300 per rolling 24 hours. Up to four requests may run concurrently. Screen and Make generation allow 3,600 completion tokens and motion allows 1,600. The provider reply limit is 128 KiB. Failures after contacting a provider count toward the limits. There is no automatic retry or automatic transfer to another provider.
 
 These limits reset at service restart. Use provider billing controls and enforce shared limits if running multiple API replicas. The service keeps only workspace IDs and timestamps for rate limiting. Provider-side data handling follows the chosen provider's policies.
 

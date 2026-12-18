@@ -67,6 +67,11 @@ export type Layer = Box & {
   gap: number
   cross: 'start' | 'center' | 'end'
   link: string
+  interaction?: 'navigate' | 'back' | 'overlay' | 'close'
+  trigger?: 'click' | 'hover' | 'delay'
+  delayMs?: number
+  transition?: 'instant' | 'dissolve' | 'slide' | 'push'
+  transitionMs?: number
   component: boolean
   source: string
   path?: string
@@ -79,7 +84,18 @@ export type Layer = Box & {
   toId?: string
   styleName?: string
 }
-export type Sheet = { id: string; name: string; order: number; background: string; motionMs?: number }
+export const devices = ['none', 'phone', 'tablet', 'laptop', 'browser'] as const
+export type Device = (typeof devices)[number]
+export type Sheet = {
+  id: string
+  name: string
+  order: number
+  background: string
+  motionMs?: number
+  device?: Device
+  startFrame?: string
+  make?: string
+}
 export type Note = {
   id: string
   page: string

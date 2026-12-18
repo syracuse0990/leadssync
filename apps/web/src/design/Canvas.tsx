@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from 'react'
 import { hit, intersects, resize, snap, type Point, type Box } from './engine'
+import { FlowLinks } from './FlowLinks'
 import {
   ancestors,
   bounds,
@@ -46,6 +47,7 @@ export interface BoardHandle {
   rename: (l: Layer) => void
 }
 interface Props {
+  proto: boolean
   scene: Scene
   page: string
   ids: string[]
@@ -131,6 +133,7 @@ function outline(
 }
 
 export default function Canvas({
+  proto,
   scene,
   page,
   ids,
@@ -582,6 +585,12 @@ export default function Canvas({
           if (file) insert(file, world(view, point(e)))
         }}
       />
+      {proto && !ghost && !editing && tool === 'select' && (
+        <FlowLinks
+          {...{ rows, selected, visible, view, apply }}
+          start={scene.pages.find((p) => p.id === page)?.startFrame}
+        />
+      )}
       {selected.length > 0 && !ghost && !editing && (
         <div
           className="ds-measure"

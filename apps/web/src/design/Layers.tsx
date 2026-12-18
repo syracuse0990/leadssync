@@ -130,7 +130,10 @@ function Pages({ scene, page, apply, goPage }: Pick<Props, 'scene' | 'page' | 'a
       draft.pages.push(next)
       if (original) {
         const rows = draft.layers.filter((l) => l.page === original.id)
-        duplicate(draft, children(rows), 0, next.id)
+        const top = children(rows)
+        const copies = duplicate(draft, top, 0, next.id)
+        if (original.startFrame)
+          next.startFrame = copies[top.findIndex((l) => l.id === original.startFrame)] ?? ''
       }
     })
     collapse(false)

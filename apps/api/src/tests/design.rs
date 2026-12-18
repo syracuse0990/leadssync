@@ -177,8 +177,25 @@ async fn linked_designs_and_images_preserve_scope_even_after_project_removal(db:
         .1;
     let path = format!("design/files/{}", created["id"].as_str().unwrap());
     let presence = format!("{path}/presence");
+    let mirror = format!("{path}/mirror/{}", Uuid::new_v4());
+    let frame = json!({"page":Uuid::new_v4(),"frame":Uuid::new_v4()});
+    guest.check("GET", &mirror, Value::Null, 401).await;
+    owner.check("PUT", &mirror, frame.clone(), 200).await;
+    assert_eq!(
+        member.check("GET", &mirror, Value::Null, 200).await.1["screen"],
+        frame
+    );
+    member.check("PUT", &mirror, frame.clone(), 409).await;
+    member.check("DELETE", &mirror, Value::Null, 409).await;
     let generate = format!("{path}/generate");
     let motion = format!("{path}/motion");
+    let make = format!("{path}/make");
+    let make_request = json!({"provider":"deepseek","prompt":"Build a request tracker"});
+    guest.check("POST", &make, make_request.clone(), 401).await;
+    member.check("POST", &make, make_request.clone(), 503).await;
+    let mut bad_reference = make_request.clone();
+    bad_reference["image"] = json!("https://example.test/image.jpeg");
+    member.check("POST", &make, bad_reference, 422).await;
     let animation = json!({"provider":"openai","prompt":"Bounce twice"});
     guest.check("POST", &motion, animation.clone(), 401).await;
     member.check("POST", &motion, animation, 503).await;
@@ -261,7 +278,10 @@ async fn linked_designs_and_images_preserve_scope_even_after_project_removal(db:
             .await;
         client.check("GET", &image_path, Value::Null, 404).await;
         client.check("POST", &presence, point.clone(), 404).await;
+        client.check("GET", &mirror, Value::Null, 404).await;
+        client.check("PUT", &mirror, frame.clone(), 404).await;
         client.check("POST", &generate, brief.clone(), 404).await;
+        client.check("POST", &make, make_request.clone(), 404).await;
         upload(client, &group, PNG, 404).await;
     }
     assert_eq!(library(&member).await["projects"][0]["id"], workspace_group);

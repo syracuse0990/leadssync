@@ -1,6 +1,7 @@
 import type { AuthRoute } from './auth/AuthPage'
 import { reservedProjects } from './modules/slugs'
 import type { Project, ProjectModule } from './types'
+import { devices, type Device } from './design/types'
 
 const sections = ['Dashboard', 'Activity', 'Projects', 'Overview'] as const
 export type Section = (typeof sections)[number]
@@ -18,7 +19,33 @@ export function isTool(page: string): page is keyof typeof tools {
 export type Route = AuthRoute | 'home' | 'app' | 'demo' | keyof typeof tools
 export type WorkspaceView = { section: Section; projectId?: string; moduleId?: string }
 export type ProjectPath = { projectSlug: string; moduleSlug?: string }
-export type DesignPath = { kind: 'projects' | 'files'; id: string }
+export type PreviewLink = {
+  mode: 'mirror' | 'make'
+  page: string
+  frame?: string
+  device?: Device
+  room?: string
+}
+export type DesignPath = { kind: 'projects' | 'files'; id: string; preview?: PreviewLink }
+
+function previewLink(url: URL): PreviewLink | undefined {
+  const q = url.searchParams
+  const mode = q.get('preview')
+  const valid = (name: string) => {
+    const v = q.get(name)
+    return v && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v) ? v : undefined
+  }
+  const page = valid('page')
+  if (!page || (mode !== 'mirror' && mode !== 'make')) return
+  if (mode === 'make') return { mode, page }
+  return {
+    mode,
+    page,
+    frame: valid('frame'),
+    room: valid('room'),
+    device: devices.find((d) => d === q.get('device')),
+  }
+}
 export type AppRoute = {
   page: Route
   token?: string
@@ -38,8 +65,16 @@ export const modulePath = (project: Project, module: ProjectModule): ProjectPath
 })
 
 export function routePath(page: Route, taskId?: string, scope?: ProjectPath, design?: DesignPath) {
-  if (design && (page === 'app/design' || page === 'demo/app/design') && taskIdPattern.test(design.id))
-    return '/' + page + '/' + design.kind + '/' + design.id
+  if (design && (page === 'app/design' || page === 'demo/app/design') && taskIdPattern.test(design.id)) {
+    const base = '/' + page + '/' + design.kind + '/' + design.id
+    const p = design.preview
+    if (design.kind !== 'files' || !p) return base
+    const q = new URLSearchParams({ preview: p.mode, page: p.page })
+    if (p.frame) q.set('frame', p.frame)
+    if (p.room) q.set('room', p.room)
+    if (p.device) q.set('device', p.device)
+    return base + '?' + q.toString()
+  }
   if (scope && (page === 'app' || page === 'demo')) {
     const prefix = page === 'demo' ? '/demo/' : '/'
     if (!scope.moduleSlug) return prefix + scope.projectSlug + '/'
@@ -66,7 +101,11 @@ export function readRoute(url: URL, view?: WorkspaceView): AppRoute {
   if (studio)
     return {
       page: studio[1] ? 'demo/app/design' : 'app/design',
-      design: { kind: studio[2] === 'files' ? 'files' : 'projects', id: studio[3] },
+      design: {
+        kind: studio[2] === 'files' ? 'files' : 'projects',
+        id: studio[3],
+        preview: studio[2] === 'files' ? previewLink(url) : undefined,
+      },
     }
   const [workspace, resource, taskId, extra] = path.split('/')
   if (

@@ -4,6 +4,23 @@ import { readRoute, routePath } from './routes'
 const at = (link: string) => readRoute(new URL(link, 'https://example.test'))
 
 describe('application links', () => {
+  it('round trips file previews and only accepts known modes and device frames', () => {
+    const id = '97a07fec-aa90-4840-b116-769ceae48fe3'
+    for (const preview of [
+      { mode: 'mirror', page: id, frame: id, room: id, device: 'phone' },
+      { mode: 'make', page: id },
+    ] as const) {
+      const design = { kind: 'files' as const, id, preview }
+      for (const page of ['app/design', 'demo/app/design'] as const) {
+        expect(at(routePath(page, undefined, undefined, design))).toMatchObject({ page, design })
+      }
+    }
+    const path = '/app/design/files/' + id
+    expect(at(path + '?preview=mirror&page=invalid').design?.preview).toBeUndefined()
+    expect(at(path + '?preview=edit&page=' + id).design?.preview).toBeUndefined()
+    expect(at(path + '?preview=mirror&device=camera&page=' + id).design?.preview?.device).toBeUndefined()
+    expect(at('/app/design/projects/' + id + '?preview=make&page=' + id).design?.preview).toBeUndefined()
+  })
   it('opens the design library and preserves project slugs and demo file links', () => {
     const id = '97a07fec-aa90-4840-b116-769ceae48fe3'
     for (const page of ['app/design', 'demo/app/design'] as const) {

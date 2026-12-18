@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function openFile(page: Page) {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/demo/app/design')
+  await button('New design project').click()
+  const modal = page.getByRole('dialog')
+  await modal.getByLabel('Project name').fill('Device lab')
+  await button('Create project').click()
+  await button('New file').click()
+  await modal.getByLabel('File name').fill('Prototype')
+  await modal.getByRole('radio', { name: 'Mobile app' }).click()
+  await button('Create file').click()
+  await button('Select Details button').click()
+  await button('Prototype').click()
+  return {
+    button,
+    modal,
+    inspector: page.getByRole('complementary', { name: 'Properties' }),
+    canvas: modal.locator('canvas[aria-label="Interactive frame"]'),
+  }
+}
+test('wire a layer to another screen by dragging its handle and save the flow start', async ({
+  page,
+}) => {
+  const { button, inspector, modal } = await openFile(page)
+  const target = inspector.getByRole('combobox', { name: 'Navigate to', exact: true })
+  await button('Remove interaction').click()
+  await expect(target).toHaveValue('')
+  const handle = button('Connect to frame')
+  const box = await handle.boundingBox()
+  if (!box) throw Error('No connector')
+  await handle.hover()
+  await page.mouse.down()
+  await page.mouse.move(box.x + 158, box.y - 115, { steps: 12 })
+  await page.mouse.up()
+  await expect(target.locator('option:checked')).toHaveText('Workout')
+  await inspector
+    .getByRole('combobox', { name: 'Starting frame', exact: true })
+    .selectOption({ label: 'Workout' })
+  await inspector.getByRole('combobox', { name: 'Device', exact: true }).selectOption('tablet')
+  await expect(page.locator('.ds-save')).toHaveText('Saved')
+  await page.reload()
+  await button('Present design').click()
+  await expect(modal.locator('strong')).toHaveText('Workout')
+  await expect(modal.getByLabel('Device frame')).toHaveValue('tablet')
+})
+
+test('present on a device, rotate and scroll to use an overlay hotspot', async ({ page }) => {
+  const { button, modal, canvas, inspector } = await openFile(page)
+  await inspector.getByRole('combobox', { name: 'Device', exact: true }).selectOption('phone')
+  await inspector.getByLabel('Action', { exact: true }).selectOption('overlay')
+  await inspector.getByRole('combobox', { name: 'Transition', exact: true }).selectOption('dissolve')
+  await button('Present design').click()
+  await expect(modal.getByLabel('Device frame')).toHaveValue('phone')
+  await expect(modal.locator('strong')).toHaveText('Activity')
+  await button('Show hotspots').click()
+  await expect(button('Show hotspots')).toHaveAttribute('aria-pressed', 'true')
+  await button('Rotate device').click()
+  await modal.getByLabel('Zoom mode').selectOption('width')
+  const viewport = modal.getByLabel('Frame content', { exact: true })
+  await expect.poll(() => viewport.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  await viewport.evaluate((el) => (el.scrollTop = el.scrollHeight))
+  const box = await canvas.boundingBox()
+  if (!box) throw Error('No device viewport')
+  expect(box.width).toBeGreaterThan(box.height)
+  // The bottom of the mint button sits 40 design pixels above the bottom edge.
+  await canvas.click({ position: { x: box.width / 2, y: box.height - (50 * box.width) / 390 } })
+  await expect(modal.getByLabel('Interactive overlay')).toBeVisible()
+  await expect(modal.locator('strong')).toHaveText('Workout')
+  await page.keyboard.press('Escape')
+  await expect(modal.locator('strong')).toHaveText('Activity')
+  await modal.getByLabel('Device frame').selectOption('browser')
+  await page.setViewportSize({ width: 320, height: 700 })
+  await button('Hide controls').click()
+  await button('Show controls').click()
+  await button('Next frame').click()
+  await expect(modal.locator('strong')).toHaveText('Workout')
+  await button('Go back').click()
+  await expect(modal.locator('strong')).toHaveText('Activity')
+  await button('Close preview').click()
+  await expect(modal).not.toBeAttached()
+})
+
+test('hover, push and timed navigation respect the saved prototype settings', async ({ page }) => {
+  const { button, modal, canvas, inspector } = await openFile(page)
+  await inspector.getByLabel('Trigger').selectOption('hover')
+  await inspector.getByRole('combobox', { name: 'Transition', exact: true }).selectOption('push')
+  await button('Present design').click()
+  const box = await canvas.boundingBox()
+  if (!box) throw Error('No viewport')
+  const ratio = Math.min((box.width - 48) / 390, (box.height - 48) / 844, 2)
+  await canvas.hover({ position: { x: box.width / 2, y: box.height / 2 + (794 - 422) * ratio } })
+  await expect(modal.locator('strong')).toHaveText('Workout')
+  await button('Restart prototype').click()
+  await expect(modal.locator('strong')).toHaveText('Activity')
+  await button('Close preview').click()
+  await inspector.getByLabel('Trigger').selectOption('delay')
+  await inspector.getByLabel('Delay (ms)').fill('300')
+  await inspector.getByLabel('Delay (ms)').press('Enter')
+  await button('Present design').click()
+  await expect(modal.locator('strong')).toHaveText('Workout')
+})
