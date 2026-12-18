@@ -2,9 +2,15 @@ use super::*;
 use crate::attachments::cleanup_one;
 use axum::http::HeaderMap;
 
+mod description_images;
+
 async fn fixture(app: &Router) -> (Client, String, String) {
+    fixture_named(app, "owner").await
+}
+
+async fn fixture_named(app: &Router, name: &str) -> (Client, String, String) {
     let mut owner = Client::new(app);
-    owner.sign_in("register", registration("owner")).await;
+    owner.sign_in("register", registration(name)).await;
     let project = owner
         .check(
             "POST",
@@ -27,6 +33,7 @@ async fn fixture(app: &Router) -> (Client, String, String) {
         .await
         .1;
     assert_eq!(task["attachments"], json!([]));
+    assert_eq!(task["descriptionImages"], json!([]));
     (
         owner,
         project["id"].as_str().unwrap().to_owned(),

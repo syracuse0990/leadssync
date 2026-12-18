@@ -59,3 +59,11 @@ Each task includes `attachments` with `{id,name,size,mimeType}` metadata. Size i
 | DELETE `/attachments/{id}` | None | 204, removes metadata and queues object deletion |
 
 The task form saves the task first, then applies queued removals and uploads individually. Retrying a failed transfer uses the saved task ID and skips completed operations. Only recognized image, audio and video signatures with matching media types are eligible for inline display. Other files download as binary. Invalid ranges return 416.
+
+### Images in task descriptions
+
+Keep `description` as plain text. After uploading images, send a versioned task update with `descriptionImages`, an array of up to 12 `{attachmentId, offset}` entries. Each ID must reference a distinct PNG, JPEG, WebP, GIF or AVIF attachment on this task. New tasks start with an empty array.
+
+Measure each offset in UTF-16 code units from the start of the text, excluding images. For example, offset 2 in `📷 notes` places an image right after the emoji. Offsets must be in ascending order and cannot split a surrogate pair. Consecutive images can share an offset and appear in array order.
+
+An explicit empty array clears the placements while retaining the attachments. If an update omits `descriptionImages`, the API preserves placements when the text is unchanged and clears them if the text changes. Deleting a referenced attachment also removes its placement and increments the task version.

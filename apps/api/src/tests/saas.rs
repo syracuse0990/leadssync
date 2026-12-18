@@ -68,7 +68,7 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
            SELECT id, 'Launch', 'NEW', '#333366', '' FROM w RETURNING workspace_id, id
          ), t AS (
            INSERT INTO tasks (workspace_id, project_id, number, rank, title, description, status, priority, tag, checklist)
-           SELECT workspace_id, id, 1, 1, 'Legacy task', '', 'review', 'low', '', '[]' FROM p
+           SELECT workspace_id, id, 1, 1, 'Legacy task', 'Original notes', 'review', 'low', '', '[]' FROM p
          )
          INSERT INTO sessions (user_id, token_hash, expires_at)
          SELECT id, $2, now() + interval '1 day' FROM u",
@@ -85,6 +85,7 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
         include_str!("../../migrations/0007_team.sql"),
         include_str!("../../migrations/0008_task_fields.sql"),
         include_str!("../../migrations/0009_attachments.sql"),
+        include_str!("../../migrations/0010_description_images.sql"),
     ] {
         sqlx::raw_sql(sql).execute(&db).await.unwrap();
     }
@@ -98,6 +99,8 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
     assert_eq!(original["projects"][0]["name"], "Launch");
     assert_eq!(original["projects"][0]["statuses"][2]["id"], "review");
     assert_eq!(original["tasks"][0]["status"], "review");
+    assert_eq!(original["tasks"][0]["description"], "Original notes");
+    assert_eq!(original["tasks"][0]["descriptionImages"], json!([]));
     let same_date = sqlx::query_scalar::<_, bool>(
         "SELECT w.created_at=u.created_at FROM workspaces w JOIN users u ON u.workspace_id=w.id",
     )

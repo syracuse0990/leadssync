@@ -35,7 +35,6 @@ import { AuthPage, type AuthRoute } from './auth/AuthPage'
 import { AdminPage } from './admin/AdminPage'
 import { Homepage } from './home/Homepage'
 import { VerificationNotice } from './account/Branding'
-import { TaskEditor } from './editor/TaskEditor'
 import { SidebarNavigationGroup } from './SidebarNavigationGroup'
 import {
   authRoutes,
@@ -54,6 +53,7 @@ const AttendancePage = lazy(async () => ({
 }))
 const MaintenancePage = lazy(() => import('./maintenance/MaintenancePage'))
 const TeamPage = lazy(() => import('./team/TeamPage'))
+const TaskEditor = lazy(async () => ({ default: (await import('./editor/TaskEditor')).TaskEditor }))
 
 function Attendance({ store }: { store: WorkspaceStore }) {
   useEffect(() => {
@@ -614,29 +614,37 @@ function Workspace({
       {panel === 'invite' && <InviteMembers store={store} show={show} />}
       {panel === 'help' && <Help close={() => show()} />}
       {editor && (
-        <TaskEditor
-          key={editor.task?.id ?? 'new'}
-          {...editor}
-          project={projects.find((p) => p.id === editor.project.id) ?? editor.project}
-          projectTasks={data.tasks.filter((t) => t.projectId === editor.project.id)}
-          files={store}
-          user={user}
-          members={members}
-          comments={data.comments}
-          activities={data.activities}
-          onClose={() => edit(undefined)}
-          onDelete={async (id) => {
-            await store.destroy(id)
-            edit(undefined)
-            notify('Task deleted')
-          }}
-          onComment={store.comment}
-          onSave={store.saveTask}
-          onSaved={() => {
-            edit(undefined)
-            notify(editor.task ? 'Changes saved' : 'Task created')
-          }}
-        />
+        <Suspense
+          fallback={
+            <div className="toast" role="status">
+              Opening task…
+            </div>
+          }
+        >
+          <TaskEditor
+            key={editor.task?.id ?? 'new'}
+            {...editor}
+            project={projects.find((p) => p.id === editor.project.id) ?? editor.project}
+            projectTasks={data.tasks.filter((t) => t.projectId === editor.project.id)}
+            files={store}
+            user={user}
+            members={members}
+            comments={data.comments}
+            activities={data.activities}
+            onClose={() => edit(undefined)}
+            onDelete={async (id) => {
+              await store.destroy(id)
+              edit(undefined)
+              notify('Task deleted')
+            }}
+            onComment={store.comment}
+            onSave={store.saveTask}
+            onSaved={() => {
+              edit(undefined)
+              notify(editor.task ? 'Changes saved' : 'Task created')
+            }}
+          />
+        </Suspense>
       )}
       {store.toast && (
         <div className="toast" role="status">

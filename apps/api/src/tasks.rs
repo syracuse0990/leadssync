@@ -43,11 +43,18 @@ struct Fields {
     checklist: Vec<ChecklistItem>,
 }
 
-// A missing parentId on a legacy PUT preserves the link. Explicit null detaches it.
-fn parent_field<'de, D: serde::Deserializer<'de>>(
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DescriptionImage {
+    attachment_id: Uuid,
+    offset: usize,
+}
+
+// Distinguish missing legacy fields from explicit values, including parentId:null.
+fn provided<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
     deserializer: D,
-) -> std::result::Result<Option<Option<Uuid>>, D::Error> {
-    Option::<Uuid>::deserialize(deserializer).map(Some)
+) -> std::result::Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
 }
 
 #[derive(Deserialize)]
@@ -55,9 +62,18 @@ fn parent_field<'de, D: serde::Deserializer<'de>>(
 pub struct TaskInput {
     #[serde(flatten)]
     fields: Fields,
-    #[serde(default, deserialize_with = "parent_field")]
+    #[serde(default, deserialize_with = "provided")]
     parent_id: Option<Option<Uuid>>,
     custom_values: Option<Values>,
+    #[serde(default, deserialize_with = "provided")]
+    description_images: Option<Vec<DescriptionImage>>,
+}
+
+struct ResolvedInput {
+    fields: Fields,
+    parent_id: Option<Uuid>,
+    custom_values: Values,
+    description_images: Vec<DescriptionImage>,
 }
 
 #[derive(Deserialize)]
@@ -79,6 +95,8 @@ pub struct Task {
     parent_id: Option<Uuid>,
     #[sqlx(json)]
     custom_values: Values,
+    #[sqlx(json)]
+    description_images: Vec<DescriptionImage>,
     #[sqlx(skip)]
     pub attachments: Vec<crate::attachments::Attachment>,
     #[sqlx(flatten)]
@@ -181,44 +199,45 @@ impl Fields {
         .await?
         .ok_or(ApiError::invalid("Choose a status from this project."))
     }
+}
 
-    fn change_summary(
-        &self,
-        current: &Task,
-        status_name: &str,
-        parent_id: Option<Uuid>,
-        values: &Values,
-    ) -> String {
+impl ResolvedInput {
+    fn change_summary(&self, current: &Task, status_name: &str) -> String {
+        let fields = &self.fields;
         let prev = &current.fields;
         let mut changes = Vec::new();
-        if self.project_id != prev.project_id {
+        if fields.project_id != prev.project_id {
             changes.push("moved to a different project".to_owned());
         }
-        if self.status != prev.status {
+        if fields.status != prev.status {
             changes.push(format!("moved to {status_name}"));
         }
-        if self.priority != prev.priority {
-            changes.push(format!("set priority to {}", self.priority));
+        if fields.priority != prev.priority {
+            changes.push(format!("set priority to {}", fields.priority));
         }
-        let fields: Vec<_> = [
-            (self.title != prev.title, "title"),
-            (self.cover != prev.cover, "cover"),
-            (self.assignee_id != prev.assignee_id, "assignee"),
-            (self.start_date != prev.start_date, "start date"),
-            (self.due_date != prev.due_date, "due date"),
-            (self.description != prev.description, "description"),
-            (self.tag != prev.tag, "tag"),
-            (self.checklist != prev.checklist, "checklist"),
-            (parent_id != current.parent_id, "parent task"),
-            (*values != current.custom_values, "custom fields"),
+        let changed: Vec<_> = [
+            (fields.title != prev.title, "title"),
+            (fields.cover != prev.cover, "cover"),
+            (fields.assignee_id != prev.assignee_id, "assignee"),
+            (fields.start_date != prev.start_date, "start date"),
+            (fields.due_date != prev.due_date, "due date"),
+            (
+                fields.description != prev.description
+                    || self.description_images != current.description_images,
+                "description",
+            ),
+            (fields.tag != prev.tag, "tag"),
+            (fields.checklist != prev.checklist, "checklist"),
+            (self.parent_id != current.parent_id, "parent task"),
+            (self.custom_values != current.custom_values, "custom fields"),
         ]
         .into_iter()
         .filter_map(|(changed, name)| changed.then_some(name))
         .collect();
-        if !fields.is_empty() {
-            changes.push(format!("updated {}", fields.join(", ")));
+        if !changed.is_empty() {
+            changes.push(format!("updated {}", changed.join(", ")));
         }
-        if changes.is_empty() && self.rank.is_some() && self.rank != prev.rank {
+        if changes.is_empty() && fields.rank.is_some() && fields.rank != prev.rank {
             changes.push("reordered the task".to_owned());
         }
         changes.join(" · ")
@@ -336,13 +355,68 @@ async fn check_parent(
     Ok(())
 }
 
+// The browser indexes text in UTF-16 code units. Walk scalar values once so
+// offsets may coincide but cannot split a surrogate pair or run backwards.
+fn check_offsets(description: &str, images: &[DescriptionImage]) -> Result<()> {
+    if images.len() > 12 {
+        return Err(ApiError::invalid(
+            "Use up to 12 images in a task description.",
+        ));
+    }
+    let invalid = || ApiError::invalid("Invalid description image position.");
+    let mut text = description.chars();
+    let mut offset = 0;
+    for image in images {
+        while offset < image.offset {
+            offset += text.next().ok_or_else(invalid)?.len_utf16();
+        }
+        if offset != image.offset {
+            return Err(invalid());
+        }
+    }
+    Ok(())
+}
+
+async fn check_images(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    task: Option<Uuid>,
+    description: &str,
+    images: &[DescriptionImage],
+) -> Result<()> {
+    if images.is_empty() {
+        return Ok(());
+    }
+    let task = task.ok_or(ApiError::invalid("Save the task before attaching images."))?;
+    check_offsets(description, images)?;
+    let ids: Vec<_> = images.iter().map(|image| image.attachment_id).collect();
+    // Uploads store a signature-checked MIME type. Counting matching primary
+    // keys also rejects repeated IDs without disclosing why a file is missing.
+    let matched: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM task_attachments
+         WHERE workspace_id=$1 AND task_id=$2 AND id=ANY($3)
+           AND mime_type IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif')",
+    )
+    .bind(workspace)
+    .bind(task)
+    .bind(&ids)
+    .fetch_one(conn)
+    .await?;
+    if matched != ids.len() as i64 {
+        return Err(ApiError::invalid(
+            "Choose distinct images attached to this task.",
+        ));
+    }
+    Ok(())
+}
+
 impl TaskInput {
     async fn resolve(
         self,
         conn: &mut PgConnection,
         workspace: Uuid,
         current: Option<&Task>,
-    ) -> Result<(Fields, Option<Uuid>, Values)> {
+    ) -> Result<ResolvedInput> {
         let project = self.fields.project_id;
         if let Some(old) = current.filter(|old| old.fields.project_id != project) {
             let has_children: bool = sqlx::query_scalar(
@@ -378,7 +452,26 @@ impl TaskInput {
             .or_else(|| previous.cloned())
             .unwrap_or_default();
         columns::validate_values(conn, workspace, project, &mut values, previous).await?;
-        Ok((self.fields, parent, values))
+        let images = self.description_images.unwrap_or_else(|| {
+            current
+                .filter(|old| old.fields.description == self.fields.description)
+                .map(|old| old.description_images.clone())
+                .unwrap_or_default()
+        });
+        check_images(
+            conn,
+            workspace,
+            current.map(|task| task.id),
+            &self.fields.description,
+            &images,
+        )
+        .await?;
+        Ok(ResolvedInput {
+            fields: self.fields,
+            parent_id: parent,
+            custom_values: values,
+            description_images: images,
+        })
     }
 }
 
@@ -406,7 +499,8 @@ pub async fn create(
         .fields
         .status_name(&mut tx, actor.workspace_id, &visible)
         .await?;
-    let (input, parent, values) = input.resolve(&mut tx, actor.workspace_id, None).await?;
+    let resolved = input.resolve(&mut tx, actor.workspace_id, None).await?;
+    let input = resolved.fields;
     let number = next_number(&mut tx, actor.workspace_id, input.project_id).await?;
     let task: Task = sqlx::query_as(
         "INSERT INTO tasks (workspace_id, project_id, number, title, description, status, priority,
@@ -431,8 +525,8 @@ pub async fn create(
     .bind(input.rank)
     .bind(input.cover)
     .bind(actor.id)
-    .bind(parent)
-    .bind(DbJson(values))
+    .bind(resolved.parent_id)
+    .bind(DbJson(resolved.custom_values))
     .fetch_one(&mut *tx)
     .await?;
     record(&mut tx, &actor, task.id, "created the task").await?;
@@ -466,13 +560,14 @@ pub async fn update(
         .fields
         .status_name(&mut tx, actor.workspace_id, &visible)
         .await?;
-    let (input, parent, values) = input
+    let resolved = input
         .resolve(&mut tx, actor.workspace_id, Some(&current))
         .await?;
-    let summary = input.change_summary(&current, &status, parent, &values);
+    let summary = resolved.change_summary(&current, &status);
     if summary.is_empty() {
         return finish(tx, actor.workspace_id, current).await;
     }
+    let input = resolved.fields;
     let number = if current.fields.project_id != input.project_id {
         next_number(&mut tx, actor.workspace_id, input.project_id).await?
     } else {
@@ -482,7 +577,7 @@ pub async fn update(
         "UPDATE tasks SET project_id = $3, number = $4, title = $5, description = $6, status = $7,
           priority = $8, tag = $9, assignee_id = $10, start_date = $11, due_date = $12, checklist = $13,
           rank = COALESCE($14, rank), cover = $15, parent_id = $16, custom_values = $17,
-          version = version + 1, updated_at = now()
+          description_images = $18, version = version + 1, updated_at = now()
          WHERE workspace_id = $1 AND id = $2 RETURNING *",
     )
     .bind(actor.workspace_id)
@@ -500,8 +595,9 @@ pub async fn update(
     .bind(DbJson(input.checklist))
     .bind(input.rank)
     .bind(input.cover)
-    .bind(parent)
-    .bind(DbJson(values))
+    .bind(resolved.parent_id)
+    .bind(DbJson(resolved.custom_values))
+    .bind(DbJson(resolved.description_images))
     .fetch_one(&mut *tx)
     .await?;
     record(&mut tx, &actor, id, &summary).await?;

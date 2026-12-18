@@ -1,30 +1,39 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { Download, FileText, Image, Music, Paperclip, Play, RotateCcw, X } from 'lucide-react'
-import { fileSize, getDemoFile, maxBytes, maxFiles, mediaType } from '../attachments'
-import type { Attachment } from '../types'
+import { clipboardFiles, fileSize, getDemoFile, maxBytes, maxFiles, mediaType } from '../attachments'
+import type { Attachment, DescriptionImage } from '../types'
+import { itemKey, type Item } from './description'
 import { errorMessage, type WorkspaceStore } from '../workspace'
 import './attachments.css'
 
 export type FileActions = Pick<WorkspaceStore, 'addAttachment' | 'deleteAttachment' | 'refresh' | 'demo'>
-type Item = Attachment & { file?: File }
 
-export function useAttachments(files: Attachment[], actions: FileActions, verified: boolean) {
-  const [items, setItems] = useState<Item[]>(files)
-  const [removed, setRemoved] = useState<Attachment[]>([])
+export function useAttachments(
+  files: Attachment[],
+  actions: FileActions,
+  verified: boolean,
+  images: DescriptionImage[],
+) {
+  const [all, setAll] = useState<Item[]>(files)
+  const inline = new Set(images.map((image) => image.attachmentId))
+  // Keep pasted files available for undo, but never upload one the user erased.
+  const items = all.filter((item) => inline.has(itemKey(item)) || (!item.inlineOnly && !item.removed))
+  const removed = all.filter((item) => item.removed && !inline.has(itemKey(item)))
   const [hint, setHint] = useState('')
   const [over, setOver] = useState(false)
   const [progress, setProgress] = useState('')
   const changed = removed.length > 0 || items.some((i) => i.file)
 
-  function add(input: FileList | File[]) {
+  function add(input: FileList | File[], insert = false): Item[] {
+    setOver(false)
     if (!verified) {
       setHint('Verify your email before uploading files.')
-      return
+      return []
     }
-    const next = items.slice()
+    const next: Item[] = []
     const errors = new Set<string>()
     for (const file of input) {
-      if (next.length >= maxFiles) {
+      if (items.length + next.length >= maxFiles) {
         errors.add('Attach up to 12 files per task.')
         break
       }
@@ -40,27 +49,37 @@ export function useAttachments(files: Attachment[], actions: FileActions, verifi
         errors.add('Choose a shorter filename without slashes.')
         continue
       }
-      next.push({ id: crypto.randomUUID(), name: file.name, size: file.size, mimeType: file.type, file })
+      next.push({
+        id: crypto.randomUUID(),
+        name: file.name,
+        size: file.size,
+        mimeType: file.type,
+        file,
+        inlineOnly: insert && mediaType(file.type) === 'image',
+      })
     }
     setHint([...errors].join(' '))
-    setItems(next)
+    setAll((list) => [...list, ...next])
+    return next
   }
-  function remove(item: Item) {
-    if (!item.file) setRemoved([...removed, item])
-    setItems(items.filter((i) => i.id !== item.id))
+  function remove(item: Item, position?: number) {
+    if (!item.inlineOnly) {
+      setAll((list) =>
+        item.file
+          ? list.filter((i) => i !== item)
+          : list.map((i) => (i === item ? { ...item, removed: true, position } : i)),
+      )
+    }
     setHint('')
   }
-  function undo(item: Attachment) {
-    setItems([...items, item])
-    setRemoved(removed.filter((i) => i.id !== item.id))
+  function undo(item: Item) {
+    setAll((list) => list.map((i) => (i === item ? { ...item, removed: false } : i)))
     setHint('')
   }
   const handlers = {
     onPaste(event: ClipboardEvent) {
-      const { files, items } = event.clipboardData
-      const pasted = files.length
-        ? [...files]
-        : Array.from(items).flatMap((i) => (i.kind === 'file' ? (i.getAsFile() ?? []) : []))
+      if (event.defaultPrevented) return
+      const pasted = clipboardFiles(event.clipboardData)
       if (pasted.length) {
         event.preventDefault()
         add(pasted)
@@ -77,6 +96,7 @@ export function useAttachments(files: Attachment[], actions: FileActions, verifi
     },
     onDrop(event: DragEvent) {
       setOver(false)
+      if (event.defaultPrevented) return
       if (!event.dataTransfer.types.includes('Files')) return
       event.preventDefault()
       add(event.dataTransfer.files)
@@ -85,7 +105,8 @@ export function useAttachments(files: Attachment[], actions: FileActions, verifi
 
   // Keep successful operations out of the retry queue, even after a partial upload.
   async function commit(taskId: string) {
-    if (!changed) return
+    const uploadedItems = items.slice()
+    let error: Error | undefined
     const queued = items.filter((i) => i.file)
     let name = ''
     try {
@@ -93,16 +114,18 @@ export function useAttachments(files: Attachment[], actions: FileActions, verifi
         name = item.name
         setProgress('Removing files…')
         await actions.deleteAttachment(taskId, item.id)
-        setRemoved((list) => list.filter((i) => i.id !== item.id))
+        setAll((list) => list.filter((i) => i.id !== item.id))
       }
       for (const [index, item] of queued.entries()) {
         name = item.name
         setProgress('Uploading ' + (index + 1) + ' of ' + queued.length + '…')
         const uploaded = await actions.addAttachment(taskId, item.file!)
-        setItems((list) => list.map((i) => (i.id === item.id ? uploaded : i)))
+        const saved = { ...uploaded, localId: item.id }
+        uploadedItems[uploadedItems.indexOf(item)] = saved
+        setAll((list) => list.map((i) => (i === item ? saved : i)))
       }
     } catch (reason) {
-      throw Error(
+      error = Error(
         'Task saved. ' +
           name +
           ' — ' +
@@ -114,6 +137,7 @@ export function useAttachments(files: Attachment[], actions: FileActions, verifi
       setProgress('')
       await actions.refresh()
     }
+    return { items: uploadedItems, error }
   }
   return {
     handlers,

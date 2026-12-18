@@ -198,7 +198,13 @@ export function useWorkspace() {
     if (!demo) return request('attachments/' + id, 'DELETE')
     commitDemo((s) => {
       const task = s.tasks.find((t) => t.id === taskId)
-      if (task) task.attachments = task.attachments?.filter((file) => file.id !== id)
+      if (!task) return
+      task.attachments = task.attachments?.filter((file) => file.id !== id)
+      if (task.descriptionImages?.some((image) => image.attachmentId === id)) {
+        task.descriptionImages = task.descriptionImages.filter((image) => image.attachmentId !== id)
+        task.version++
+        task.updatedAt = new Date().toISOString()
+      }
     })
     await removeDemoFile(id)
   }

@@ -4,6 +4,12 @@ import type { Attachment } from './types'
 export const maxFiles = 12
 export const maxBytes = 25 * 1024 * 1024
 
+export function clipboardFiles(data: DataTransfer) {
+  return data.files.length
+    ? [...data.files]
+    : Array.from(data.items).flatMap((i) => (i.kind === 'file' ? (i.getAsFile() ?? []) : []))
+}
+
 export function mediaType(mime: string) {
   if (/^image\/(png|jpeg|gif|webp|avif)$/i.test(mime)) return 'image'
   if (/^video\/(mp4|webm|ogg|quicktime)$/i.test(mime)) return 'video'

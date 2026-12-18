@@ -40,6 +40,10 @@ export interface Attachment {
   size: number
   mimeType: string
 }
+export interface DescriptionImage {
+  attachmentId: string
+  offset: number
+}
 export interface ChecklistItem {
   id: string
   text: string
@@ -53,6 +57,7 @@ export interface TaskInput {
   projectId: string
   title: string
   description: string
+  descriptionImages?: DescriptionImage[]
   status: Status
   priority: Priority
   tag: string

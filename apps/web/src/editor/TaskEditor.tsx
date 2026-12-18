@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronRight, Trash2, X } from 'lucide-react'
 import type { Activity, Comment, Member, Project, Task, TaskInput, User } from '../types'
@@ -8,6 +8,8 @@ import { Dialog } from './Dialog'
 import { Discussion } from './Discussion'
 import { TaskProperties } from './TaskProperties'
 import { Attachments, useAttachments, type FileActions } from './Attachments'
+import { DescriptionEditor, type DescriptionHandle } from './DescriptionEditor'
+import { savedImages } from './description'
 import { ColumnField } from '../columns'
 import { descendants } from '../hierarchy'
 import './editor.css'
@@ -37,6 +39,7 @@ function initialDraft(project: Project, source: Partial<TaskInput>): TaskInput {
     cover: source.cover ?? null,
     title: source.title ?? '',
     description: source.description ?? '',
+    descriptionImages: source.descriptionImages ?? [],
     status: source.status ?? initialStatus(project),
     priority: source.priority ?? 'medium',
     tag: source.tag ?? '',
@@ -83,14 +86,17 @@ export function TaskEditor({
 }: Props) {
   const [task, setTask] = useState(initialTask)
   const [original, setOriginal] = useState(() => initialDraft(project, task ?? defaults))
+  const [draft, setDraft] = useState(original)
+  const description = useRef<DescriptionHandle>(null)
+  const images = draft.descriptionImages ?? []
   const attachments = useAttachments(
     task?.attachments ?? [],
     files,
     user.verified || !user.verificationRequired,
+    images,
   )
   const excluded = task ? descendants(projectTasks, task.id) : new Set<string>()
   const parents = projectTasks.filter((t) => !excluded.has(t.id))
-  const [draft, setDraft] = useState(original)
   const [pending, setPending] = useState('')
   const [comment, setComment] = useState('')
   const [prompt, setPrompt] = useState<keyof typeof prompts | null>(null)
@@ -138,7 +144,7 @@ export function TaskEditor({
     const input = {
       ...draft,
       title: draft.title.trim(),
-      description: draft.description.trim(),
+      descriptionImages: savedImages(images, attachments.props.items),
       tag: draft.tag.trim(),
       checklist: checklistWithPending().map((item) => ({ ...item, text: item.text.trim() })),
     }
@@ -153,9 +159,18 @@ export function TaskEditor({
         // If file storage fails, retry against the same saved task and version.
         setTask(saved)
         setOriginal(input)
-        setDraft(input)
+        setDraft({ ...input, descriptionImages: images })
         setPending('')
-        await attachments.commit(saved.id)
+        const result = await attachments.commit(saved.id)
+        // A new image can only be linked after its task and file both exist.
+        // Preserve successful placements even if a later upload failed.
+        const linked = savedImages(images, result.items)
+        if (linked.length !== input.descriptionImages.length) {
+          const updated = { ...input, descriptionImages: linked }
+          setTask(await onSave(updated, saved))
+          setOriginal(updated)
+        }
+        if (result.error) throw result.error
       }
       onSaved()
     })
@@ -235,18 +250,22 @@ export function TaskEditor({
                 }
               }}
             />
-            <label className="te-description">
-              Description
-              <textarea
-                aria-label="Description"
-                placeholder="Add a description…"
-                rows={3}
-                maxLength={10000}
-                value={draft.description}
-                onChange={(event) => change({ description: event.target.value })}
-              />
-            </label>
-            <Attachments {...attachments.props} />
+            <DescriptionEditor
+              ref={description}
+              initial={original}
+              items={attachments.props.items}
+              demo={files.demo}
+              add={attachments.props.add}
+              onChange={change}
+            />
+            <Attachments
+              {...attachments.props}
+              remove={(item) => attachments.props.remove(item, description.current?.remove(item))}
+              undo={(item) => {
+                description.current?.restore(item)
+                attachments.props.undo(item)
+              }}
+            />
             {!!project.columns?.length && (
               <section className="te-custom" aria-label="Custom columns">
                 <h2>Custom columns</h2>
