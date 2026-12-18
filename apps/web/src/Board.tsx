@@ -16,6 +16,7 @@ import {
   SquarePen,
 } from 'lucide-react'
 import { Avatar, priorities, Tag } from './shared'
+import { descriptionSummary } from './attachments'
 import type { Member, Project, Status, Task, TaskInput, WorkflowStatus } from './types'
 import { projectStatuses } from './workflow'
 import { insertionRank } from './workspace'
@@ -131,7 +132,7 @@ function TaskCard({ task, member, comments, onOpen, onUpdate, options, project, 
         </Popover>
       </div>
       <h3>{task.title}</h3>
-      {options.descriptions && task.description && <p>{task.description}</p>}
+      {options.descriptions && task.description && <p>{descriptionSummary(task)}</p>}
       {total > 0 && (
         <div className="progress-wrap">
           <ListChecks size={16} />

@@ -24,7 +24,7 @@ Each account belongs to a single workspace. The owner counts as a member.
 | Workspace | 5,000 recent activity entries | Each new entry replaces the oldest once the history is full. |
 | Other HTTP requests | 256 KiB body | The API returns HTTP 413. |
 
-The content limit counts UTF-8 bytes in task titles, descriptions, tags,
+The content limit counts UTF-8 bytes in task titles, descriptions, image notes, tags,
 PostgreSQL's text representation of checklist JSON and nonempty custom
 values, and comment text. Each subtask counts as one task. Nesting has
 no separate depth limit.
@@ -54,6 +54,7 @@ than five seconds for a slot returns 429.
 | Project description | 2,000 |
 | Task title | 200 |
 | Task description | 10,000 |
+| Concern or Expected Output | 2,000 UTF-16 code units per field for each image |
 | Tag | 40 |
 | Checklist item text | 300, with up to 100 items per task |
 | Checklist item ID | 64, unique within the task |

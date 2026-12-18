@@ -1,12 +1,15 @@
-import { Schema, type Node } from 'prosemirror-model'
+import { Fragment, Schema, Slice, type Node } from 'prosemirror-model'
 import { mediaType } from '../attachments'
 import type { Attachment, DescriptionImage, TaskInput } from '../types'
+
+export type Notes = Pick<DescriptionImage, 'concern' | 'expectedOutput'>
+export type Placement = Notes & { position: number }
 
 export type Item = Attachment & {
   file?: File
   inlineOnly?: boolean
   removed?: boolean
-  position?: number
+  placement?: Placement
   localId?: string
 }
 
@@ -14,31 +17,51 @@ export type Item = Attachment & {
 export const itemKey = (item: Item) => item.localId ?? item.id
 
 export function savedImages(images: DescriptionImage[], items: Item[]) {
-  return images.flatMap(({ attachmentId, offset }) => {
-    const item = items.find((i) => itemKey(i) === attachmentId)
+  return images.flatMap((image) => {
+    const item = items.find((i) => itemKey(i) === image.attachmentId)
     return item && !item.file && mediaType(item.mimeType) === 'image'
-      ? [{ attachmentId: item.id, offset }]
+      ? [{ ...image, attachmentId: item.id }]
       : []
   })
 }
 
-// This is a plain-text document with atomic image nodes. No HTML, URLs or
-// binary data from the clipboard are part of the serialized description.
+// Always leave an editable paragraph on both sides of every image, including
+// adjacent images. Only explicit line breaks count towards text offsets.
 export const schema = new Schema({
   nodes: {
-    doc: { content: 'inline*', whitespace: 'pre' },
-    text: { group: 'inline' },
+    doc: { content: 'paragraph (image paragraph)*' },
+    paragraph: {
+      content: 'text*',
+      whitespace: 'pre',
+      toDOM: () => ['div', { class: 'te-general-text' }, 0],
+      parseDOM: [{ tag: 'div.te-general-text' }],
+    },
+    text: {},
     image: {
-      group: 'inline',
-      inline: true,
       atom: true,
-      attrs: { item: {} },
+      selectable: false,
+      attrs: { item: {}, concern: { default: '' }, expectedOutput: { default: '' } },
       toDOM: () => ['img', { alt: 'Attached image' }],
     },
   },
 })
 
-export const imageNode = (item: Item) => schema.nodes.image.create({ item })
+const paragraph = (text = '') => schema.nodes.paragraph.create(null, text ? schema.text(text) : null)
+
+function imageNode(item: Item, notes: Notes = {}) {
+  return schema.nodes.image.create({
+    item,
+    concern: notes.concern,
+    expectedOutput: notes.expectedOutput,
+  })
+}
+
+export function imageSlice(items: Item[]) {
+  const nodes = [paragraph()]
+  for (const item of items) nodes.push(imageNode(item, item.placement), paragraph())
+  // Open edges merge with the text on either side of the caret.
+  return new Slice(Fragment.fromArray(nodes), 1, 1)
+}
 
 export function descriptionDoc(
   { description, descriptionImages }: Pick<TaskInput, 'description' | 'descriptionImages'>,
@@ -46,15 +69,15 @@ export function descriptionDoc(
 ) {
   const nodes: Node[] = []
   let start = 0
-  for (const { attachmentId, offset } of descriptionImages ?? []) {
+  for (const image of descriptionImages ?? []) {
+    const { attachmentId, offset } = image
     const item = items.find((i) => itemKey(i) === attachmentId)
     if (!item || mediaType(item.mimeType) !== 'image' || offset < start || offset > description.length)
       continue
-    if (offset > start) nodes.push(schema.text(description.slice(start, offset)))
-    nodes.push(imageNode(item))
+    nodes.push(paragraph(description.slice(start, offset)), imageNode(item, image))
     start = offset
   }
-  if (start < description.length) nodes.push(schema.text(description.slice(start)))
+  nodes.push(paragraph(description.slice(start)))
   return schema.topNodeType.create(null, nodes)
 }
 
@@ -62,8 +85,14 @@ export function readDescription(doc: Node) {
   let description = ''
   const descriptionImages: DescriptionImage[] = []
   doc.forEach((node) => {
-    if (node.isText) description += node.text
-    else descriptionImages.push({ attachmentId: itemKey(node.attrs.item), offset: description.length })
+    if (node.isTextblock) description += node.textContent
+    else
+      descriptionImages.push({
+        attachmentId: itemKey(node.attrs.item),
+        offset: description.length,
+        concern: node.attrs.concern,
+        expectedOutput: node.attrs.expectedOutput,
+      })
   })
   return { description, descriptionImages }
 }

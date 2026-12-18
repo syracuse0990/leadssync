@@ -62,7 +62,9 @@ The task form saves the task first, then applies queued removals and uploads ind
 
 ### Images in task descriptions
 
-Keep `description` as plain text. After uploading images, send a versioned task update with `descriptionImages`, an array of up to 12 `{attachmentId, offset}` entries. Each ID must reference a distinct PNG, JPEG, WebP, GIF or AVIF attachment on this task. New tasks start with an empty array.
+Keep `description` as plain text. After uploading images, send a versioned task update with `descriptionImages`, an array of up to 12 `{attachmentId, offset, concern, expectedOutput}` entries. Each ID must reference a distinct PNG, JPEG, WebP, GIF or AVIF attachment on this task. New tasks start with an empty array.
+
+Each image has two optional plain-text fields, `concern` and `expectedOutput`. Each accepts up to 2,000 UTF-16 code units. Omitting a field retains the existing note for that attachment ID, even if its offset or order changes. Use an empty string to clear a note. The API returns empty strings for images without notes.
 
 Measure each offset in UTF-16 code units from the start of the text, excluding images. For example, offset 2 in `📷 notes` places an image right after the emoji. Offsets must be in ascending order and cannot split a surrogate pair. Consecutive images can share an offset and appear in array order.
 

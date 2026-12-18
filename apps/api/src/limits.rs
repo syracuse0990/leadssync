@@ -102,11 +102,17 @@ pub async fn project(conn: &mut PgConnection, workspace_id: Uuid) -> Result<()> 
 // number, content and associated activity together.
 pub async fn content(conn: &mut PgConnection, workspace_id: Uuid) -> Result<()> {
     let (tasks, comments, bytes): (i64, i64, i64) = sqlx::query_as(
-        "SELECT t.total, c.total, t.bytes + c.bytes
+        "SELECT t.total, c.total, t.bytes + c.bytes + notes.bytes
          FROM (SELECT count(*) AS total, coalesce(sum(content_bytes), 0) AS bytes
                FROM tasks WHERE workspace_id = $1) t
          CROSS JOIN (SELECT count(*) AS total, coalesce(sum(content_bytes), 0) AS bytes
-                     FROM comments WHERE workspace_id = $1) c",
+                     FROM comments WHERE workspace_id = $1) c
+         CROSS JOIN (
+             SELECT coalesce(sum(octet_length(coalesce(image->>'concern', ''))
+                               + octet_length(coalesce(image->>'expectedOutput', ''))), 0) AS bytes
+             FROM tasks CROSS JOIN LATERAL jsonb_array_elements(description_images) AS layout(image)
+             WHERE workspace_id = $1 AND description_images <> '[]'::jsonb
+         ) notes",
     )
     .bind(workspace_id)
     .fetch_one(conn)

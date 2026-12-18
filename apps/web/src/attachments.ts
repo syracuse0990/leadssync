@@ -1,8 +1,21 @@
 import { ApiError } from './api'
-import type { Attachment } from './types'
+import type { Attachment, TaskInput } from './types'
 
 export const maxFiles = 12
 export const maxBytes = 25 * 1024 * 1024
+
+// On text-only surfaces, separate the paragraphs on either side of a
+// screenshot. Insert from the end to keep the original offsets valid.
+export function descriptionSummary({
+  description,
+  descriptionImages,
+}: Pick<TaskInput, 'description' | 'descriptionImages'>) {
+  if (!descriptionImages?.length) return description
+  return descriptionImages
+    .reduceRight((text, { offset }) => text.slice(0, offset) + ' ' + text.slice(offset), description)
+    .replace(/\s+/g, ' ')
+    .trim()
+}
 
 export function clipboardFiles(data: DataTransfer) {
   return data.files.length

@@ -48,6 +48,43 @@ struct Fields {
 struct DescriptionImage {
     attachment_id: Uuid,
     offset: usize,
+    #[serde(default)]
+    concern: String,
+    #[serde(default)]
+    expected_output: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ImageInput {
+    attachment_id: Uuid,
+    offset: usize,
+    #[serde(default, deserialize_with = "provided")]
+    concern: Option<String>,
+    #[serde(default, deserialize_with = "provided")]
+    expected_output: Option<String>,
+}
+
+impl ImageInput {
+    fn resolve(self, previous: &[DescriptionImage]) -> DescriptionImage {
+        // Older clients send only a placement. Follow the attachment across
+        // moves and reordering. An explicit empty string clears just that note.
+        let old = previous
+            .iter()
+            .find(|image| image.attachment_id == self.attachment_id);
+        DescriptionImage {
+            attachment_id: self.attachment_id,
+            offset: self.offset,
+            concern: self
+                .concern
+                .or_else(|| old.map(|image| image.concern.clone()))
+                .unwrap_or_default(),
+            expected_output: self
+                .expected_output
+                .or_else(|| old.map(|image| image.expected_output.clone()))
+                .unwrap_or_default(),
+        }
+    }
 }
 
 // Distinguish missing legacy fields from explicit values, including parentId:null.
@@ -66,7 +103,7 @@ pub struct TaskInput {
     parent_id: Option<Option<Uuid>>,
     custom_values: Option<Values>,
     #[serde(default, deserialize_with = "provided")]
-    description_images: Option<Vec<DescriptionImage>>,
+    description_images: Option<Vec<ImageInput>>,
 }
 
 struct ResolvedInput {
@@ -357,16 +394,26 @@ async fn check_parent(
 
 // The browser indexes text in UTF-16 code units. Walk scalar values once so
 // offsets may coincide but cannot split a surrogate pair or run backwards.
-fn check_offsets(description: &str, images: &[DescriptionImage]) -> Result<()> {
-    if images.len() > 12 {
-        return Err(ApiError::invalid(
-            "Use up to 12 images in a task description.",
-        ));
-    }
+fn check_image_layout(description: &str, images: &[DescriptionImage]) -> Result<()> {
     let invalid = || ApiError::invalid("Invalid description image position.");
     let mut text = description.chars();
     let mut offset = 0;
     for image in images {
+        for note in [&image.concern, &image.expected_output] {
+            if note.encode_utf16().count() > 2_000 {
+                return Err(ApiError::invalid(
+                    "Use at most 2,000 characters for each image note.",
+                ));
+            }
+            if note
+                .chars()
+                .any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r'))
+            {
+                return Err(ApiError::invalid(
+                    "Remove unsupported control characters from image notes.",
+                ));
+            }
+        }
         while offset < image.offset {
             offset += text.next().ok_or_else(invalid)?.len_utf16();
         }
@@ -388,7 +435,7 @@ async fn check_images(
         return Ok(());
     }
     let task = task.ok_or(ApiError::invalid("Save the task before attaching images."))?;
-    check_offsets(description, images)?;
+    check_image_layout(description, images)?;
     let ids: Vec<_> = images.iter().map(|image| image.attachment_id).collect();
     // Uploads store a signature-checked MIME type. Counting matching primary
     // keys also rejects repeated IDs without disclosing why a file is missing.
@@ -452,12 +499,24 @@ impl TaskInput {
             .or_else(|| previous.cloned())
             .unwrap_or_default();
         columns::validate_values(conn, workspace, project, &mut values, previous).await?;
-        let images = self.description_images.unwrap_or_else(|| {
-            current
-                .filter(|old| old.fields.description == self.fields.description)
-                .map(|old| old.description_images.clone())
-                .unwrap_or_default()
-        });
+        let previous_images = current.map_or(&[][..], |task| task.description_images.as_slice());
+        let images = match self.description_images {
+            Some(images) if images.len() > 12 => {
+                return Err(ApiError::invalid(
+                    "Use up to 12 images in a task description.",
+                ));
+            }
+            Some(images) => images
+                .into_iter()
+                .map(|image| image.resolve(previous_images))
+                .collect(),
+            None if current
+                .is_some_and(|task| task.fields.description == self.fields.description) =>
+            {
+                previous_images.to_vec()
+            }
+            None => Vec::new(),
+        };
         check_images(
             conn,
             workspace,

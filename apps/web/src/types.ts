@@ -43,6 +43,8 @@ export interface Attachment {
 export interface DescriptionImage {
   attachmentId: string
   offset: number
+  concern?: string
+  expectedOutput?: string
 }
 export interface ChecklistItem {
   id: string

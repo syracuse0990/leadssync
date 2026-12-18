@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Check, Copy, Globe, Search, Trash2 } from 'lucide-react'
 import { format, formatDistanceToNow, parseISO } from 'date-fns'
 import { Avatar, priorities } from './shared'
+import { descriptionSummary } from './attachments'
 import { statusFor } from './workflow'
 import { StatusIcon } from './Board'
 import { request } from './api'
@@ -370,7 +371,11 @@ export function InviteMembers({
 export function matches(task: Task, project: Project, query: string) {
   return [
     task.title,
-    task.description,
+    descriptionSummary(task),
+    ...(task.descriptionImages ?? []).flatMap((image) => [
+      image.concern ?? '',
+      image.expectedOutput ?? '',
+    ]),
     task.tag,
     project.key + '-' + task.number,
     ...Object.values(task.customValues ?? {}),

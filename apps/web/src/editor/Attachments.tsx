@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from
 import { Download, FileText, Image, Music, Paperclip, Play, RotateCcw, X } from 'lucide-react'
 import { clipboardFiles, fileSize, getDemoFile, maxBytes, maxFiles, mediaType } from '../attachments'
 import type { Attachment, DescriptionImage } from '../types'
-import { itemKey, type Item } from './description'
+import { itemKey, type Item, type Placement } from './description'
 import { errorMessage, type WorkspaceStore } from '../workspace'
 import './attachments.css'
 
@@ -22,6 +22,7 @@ export function useAttachments(
   const [hint, setHint] = useState('')
   const [over, setOver] = useState(false)
   const [progress, setProgress] = useState('')
+  const [preview, setPreview] = useState<string>()
   const changed = removed.length > 0 || items.some((i) => i.file)
 
   function add(input: FileList | File[], insert = false): Item[] {
@@ -62,12 +63,12 @@ export function useAttachments(
     setAll((list) => [...list, ...next])
     return next
   }
-  function remove(item: Item, position?: number) {
+  function remove(item: Item, placement?: Placement) {
     if (!item.inlineOnly) {
       setAll((list) =>
         item.file
           ? list.filter((i) => i !== item)
-          : list.map((i) => (i === item ? { ...item, removed: true, position } : i)),
+          : list.map((i) => (i === item ? { ...item, removed: true, placement } : i)),
       )
     }
     setHint('')
@@ -144,7 +145,7 @@ export function useAttachments(
     changed,
     commit,
     progress,
-    props: { items, removed, hint, over, add, remove, undo, demo: actions.demo },
+    props: { items, removed, hint, over, add, remove, undo, preview, setPreview, demo: actions.demo },
   }
 }
 
@@ -170,14 +171,29 @@ function useFileUrl(item: Item, demo: boolean) {
   return local?.id === item.id ? local.url : undefined
 }
 
-function FileItem({ item, demo, remove }: { item: Item; demo: boolean; remove: () => void }) {
+function FileItem({
+  item,
+  demo,
+  remove,
+  preview,
+  setPreview,
+}: {
+  item: Item
+  demo: boolean
+  remove: () => void
+  preview?: string
+  setPreview: (key?: string) => void
+}) {
   const url = useFileUrl(item, demo)
   const media = mediaType(item.mimeType)
   const modal = useRef<HTMLDialogElement>(null)
   const Icon =
     media === 'video' ? Play : media === 'audio' ? Music : media === 'image' ? Image : FileText
   const download = url && !item.file && !demo ? url + '?download=true' : url
-  const [show, setShow] = useState(false)
+  const show = preview === itemKey(item)
+  useEffect(() => {
+    if (show) modal.current?.showModal()
+  }, [show])
   const [failed, setFailed] = useState(false)
   const label = (
     <>
@@ -205,10 +221,7 @@ function FileItem({ item, demo, remove }: { item: Item; demo: boolean; remove: (
           className="te-file-name"
           aria-label={'Preview ' + item.name}
           disabled={!url}
-          onClick={() => {
-            setShow(true)
-            modal.current?.showModal()
-          }}
+          onClick={() => setPreview(itemKey(item))}
         >
           {label}
         </button>
@@ -243,7 +256,7 @@ function FileItem({ item, demo, remove }: { item: Item; demo: boolean; remove: (
           className="te-file-view"
           aria-label={'Preview ' + item.name}
           onCancel={(e) => e.stopPropagation()}
-          onClose={() => setShow(false)}
+          onClose={() => setPreview()}
           onClick={(e) => {
             if (e.target === e.currentTarget) modal.current?.close()
           }}
@@ -283,6 +296,8 @@ export function Attachments({
   add,
   remove,
   undo,
+  preview,
+  setPreview,
   demo,
 }: ReturnType<typeof useAttachments>['props']) {
   const picker = useRef<HTMLInputElement>(null)
@@ -323,7 +338,14 @@ export function Attachments({
       {!!items.length && (
         <ul>
           {items.map((item) => (
-            <FileItem key={item.id} item={item} demo={demo} remove={() => remove(item)} />
+            <FileItem
+              key={item.id}
+              item={item}
+              demo={demo}
+              remove={() => remove(item)}
+              preview={preview}
+              setPreview={setPreview}
+            />
           ))}
         </ul>
       )}

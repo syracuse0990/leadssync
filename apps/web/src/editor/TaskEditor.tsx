@@ -39,7 +39,12 @@ function initialDraft(project: Project, source: Partial<TaskInput>): TaskInput {
     cover: source.cover ?? null,
     title: source.title ?? '',
     description: source.description ?? '',
-    descriptionImages: source.descriptionImages ?? [],
+    descriptionImages: (source.descriptionImages ?? []).map((image) => ({
+      attachmentId: image.attachmentId,
+      offset: image.offset,
+      concern: image.concern ?? '',
+      expectedOutput: image.expectedOutput ?? '',
+    })),
     status: source.status ?? initialStatus(project),
     priority: source.priority ?? 'medium',
     tag: source.tag ?? '',
@@ -256,6 +261,7 @@ export function TaskEditor({
               items={attachments.props.items}
               demo={files.demo}
               add={attachments.props.add}
+              preview={attachments.props.setPreview}
               onChange={change}
             />
             <Attachments
