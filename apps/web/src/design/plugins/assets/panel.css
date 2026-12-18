@@ -1,0 +1,334 @@
+.dsa {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 20px;
+  font-size: 13px;
+}
+.dsa-row,
+.dsa-footer,
+.dsa label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+.dsa label {
+  font-weight: 550;
+  font-size: 12px;
+  gap: 8px;
+}
+.dsa input,
+.dsa select {
+  accent-color: var(--accent);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.dsa select,
+.dsa input:is([type='number'], [type='color']),
+.dsa-search {
+  padding: 6px 10px;
+  border: 1px solid #dedfe7;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--ink);
+  background: white;
+  height: 36px;
+}
+.dsa input[type='color'] {
+  padding: 3px;
+  width: 38px;
+  cursor: pointer;
+}
+.dsa input[type='number'] {
+  width: 78px;
+}
+.dsa .dsa-search {
+  flex: 1 1 200px;
+  flex-wrap: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 430;
+}
+.dsa-search:focus-within {
+  border-color: #817cf5;
+  box-shadow: 0 0 0 3px #6254f815;
+}
+.dsa-search input {
+  flex: 1;
+  outline: none;
+  box-shadow: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.dsa-footer {
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+.dsa-muted,
+.dsa small,
+.dsa summary,
+.dsa pre {
+  color: #696f82;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.dsa a {
+  color: var(--accent);
+}
+.dsa .secondary {
+  color: #384050;
+  text-decoration: none;
+}
+.dsa summary {
+  cursor: pointer;
+}
+.dsa details {
+  min-width: 0;
+}
+.dsa pre {
+  font-size: 11px;
+  max-height: 130px;
+  white-space: pre-wrap;
+  overflow: auto;
+  background: #f4f5fa;
+  padding: 15px;
+  border-radius: 10px;
+}
+.dsa-icons,
+.dsa-photos,
+.dsa-stories {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+.dsa-icons button,
+.dsa-stories button {
+  padding: 10px 6px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--edge);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 550;
+}
+.dsa-icons button:hover,
+.dsa-stories button:hover {
+  background: #f8f8ff;
+  border-color: #bcb7f6;
+}
+.dsa-icons button[aria-pressed='true'],
+.dsa-stories button[aria-pressed='true'] {
+  border-color: #867bf2;
+  box-shadow: 0 0 0 1px #867bf2;
+  background: #f7f6ff;
+}
+.dsa-icons span {
+  max-width: 100%;
+  font-size: 10.5px;
+  font-weight: 450;
+  color: #5b6278;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsa-copy,
+.dsa-empty {
+  background: #f6f7fb;
+  padding: 19px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 252px;
+  overflow: auto;
+}
+.dsa-empty {
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  padding-block: 38px;
+}
+.dsa .dsa-drop {
+  position: relative;
+  border: 1px dashed #ada8eb;
+  background: #f8f8ff;
+  color: #5550b6;
+  border-radius: 12px;
+  min-height: 120px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.dsa-drop span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 440;
+}
+.dsa-file {
+  position: relative;
+}
+.dsa-drop:hover,
+.dsa-file:hover {
+  background: #f3f3ff;
+}
+.dsa-drop:focus-within,
+.dsa-file:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dsa input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.dsa-photos button {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.dsa-photos img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.18s;
+}
+.dsa-photos button:hover img {
+  transform: scale(1.1);
+}
+.dsa [role='alert'] {
+  font-size: 12px;
+  color: #ab312d;
+}
+.dsa-stories {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.dsa-stories canvas {
+  width: 100%;
+  height: auto;
+}
+.dsa-stories button {
+  padding-bottom: 14px;
+}
+.dsa-palette {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.dsa-palette[aria-pressed='true'] {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+.dsa-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 20px;
+}
+.dsa-config {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+.dsa-config :is(select, input[type='range']) {
+  width: 100%;
+}
+.dsa-device,
+.dsa-checkers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f4f5fa;
+  min-height: 240px;
+}
+.dsa-device canvas {
+  width: 100%;
+}
+.dsa-brush {
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.dsa-brush[aria-pressed='true'],
+.dsa-brush:hover {
+  color: var(--accent);
+  background: var(--pale);
+}
+.dsa-checkers {
+  background: repeating-conic-gradient(#e5e6ec 0 25%, white 0 50%) 50% / 20px 20px;
+}
+.dsa-checkers canvas {
+  width: min(100%, calc(330px * var(--dsa-ratio, 1)));
+  max-width: 100%;
+  max-height: 330px;
+  cursor: crosshair;
+}
+@media (max-width: 670px) {
+  .dsa {
+    padding: 14px;
+    gap: 12px;
+  }
+  .dsa-icons {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .dsa-photos {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .dsa-stories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dsa-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .dsa-checkers,
+  .dsa-device {
+    min-height: 115px;
+  }
+  .dsa-checkers canvas,
+  .dsa-device canvas {
+    max-height: 215px;
+    width: auto;
+    max-width: 100%;
+  }
+  .dsa-checkers canvas {
+    width: min(100%, calc(215px * var(--dsa-ratio, 1)));
+  }
+  .dsa .dsa-search {
+    flex-basis: 100%;
+  }
+  .dsa-config,
+  .dsa-footer,
+  .dsa-row {
+    gap: 8px;
+  }
+}
+@media (max-width: 440px) {
+  .dsa-icons {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .dsa-icons button {
+    padding: 8px 2px 5px;
+  }
+  .dsa-row > .spacer {
+    display: none;
+  }
+}

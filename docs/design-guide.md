@@ -45,4 +45,35 @@ On Mac use Command in place of Ctrl. On narrow screens open the floating Layers 
 - **Export**. Select a layer or frame and choose **Export PNG**. Clear your selection to export the page's visible artwork. Use a smaller scale or a single frame for very large exports.
 - **Dex review**. In a Dex module, open **UI & flow** and use **From Design** in a design or revision form. Choose a file and frame or page, check the preview and attach the PNG. Saving the review copies that image into Dex. Anyone who can view the review can see the snapshot. Later edits do not change the snapshot or grant reviewers editor access. Attach a new snapshot for the next revision.
 
-This editor uses LeadsSync documents and PNG export. It does not import or export Figma files. For storage, permissions and deployment details see the [Design service](design.md).
+## Built-in plugins
+
+Open a file and click **Plugins** next to Present, or press **Shift P**. Search by name or use the four categories. Choose a tool, then use the back arrow to return to the catalog. No installation is needed. A useful first exercise is to insert a sign-in wireframe, select its button, add a Pulse animation and use Present to see the result.
+
+| Tool | How to use it |
+| --- | --- |
+| Wireframe Designer | Choose a sign-in screen, dashboard, product listing, profile or landing page. Set the frame size, adjust labels and insert a frame of editable layers. Works without AI. |
+| AI Designer | Describe one screen or attach a screenshot. Choose Wireframe or UI design, then generate and review a draft. Insert it beside the existing frames. Images and icons may become simple shapes. |
+| HTML to Design | Paste a snippet or try the example. Preview common inline styles and insert editable shapes and text. Scripts and stylesheets are ignored and images become placeholders. Import works locally with pasted markup. |
+| Motion | Select a layer, use a preset or edit keyframes, then preview and export. See below. |
+| Icons | Search the bundled Lucide library, choose a size and color, then insert an editable vector icon. |
+| Photos | Use a sample photo or open a search on Unsplash or Freepik. Download a photo you have permission to use and import it. Check the provider's usage and attribution requirements. |
+| Illustrations | Recolor an original scene and insert it. Ungroup to edit individual parts. |
+| Lorem Ipsum | Insert placeholder text or replace the selected text. |
+| Remove background | Select an image or upload one. Adjust color tolerance, then use Erase and Restore to refine the cutout. Works best with plain backgrounds. The local PNG output is limited to 4 megapixels. |
+| Mockup Studio | Select a screen and place it in a phone, laptop or browser mockup. |
+| Skew | Select artwork and preview a horizontal or vertical slant. Reset restores the original axes. |
+| Color overlay | Pick a color and strength. Reset clears the tint. |
+| Autoflow | Choose origin and destination layers. The arrow updates when either moves. Configure clickable destinations separately in Prototype. |
+| Style presets | Select one or more layers and preview a preset before applying it. |
+| Styler | Name a selected layer's style. Apply it to other layers or update the matching unlocked layers in the file. Replace a color across a page in one operation. |
+| Contrast | Check two solid colors and apply a suggested readable foreground. Ratios follow [WCAG contrast criteria](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). Check images and transparency separately. |
+
+## Animation and AI
+
+1. In **Motion**, choose the frame or page to preview and the layer to animate. Page duration ranges from 0.5 to 12 seconds.
+2. Move the playhead and change position, rotation, opacity or scale to set a keyframe. Choose easing for the movement into that keyframe. Use up to 80 keys per layer. **Generate with AI** can suggest keyframes for a text instruction. Review them before applying. **Present** plays saved motion during the prototype.
+3. Export locally as silent MP4 (24 fps, up to 1,280 px on the long side), looping GIF (12 fps, 640 px) or animated SVG (1,920 px). MP4 requires H.264 encoding support in the browser. SVG preserves vector shapes and embeds rasterized text and photos.
+
+AI requires a signed-in account with file access and email verification where enabled. Choose DeepSeek Flash or OpenAI. Generate sends the prompt and, in AI Designer, an optional attached screenshot. Avoid confidential data. Each generation may incur provider charges. Review the preview and insert or apply it explicitly. The [AI setup guide](design-ai.md) covers processing and usage limits.
+
+LeadsSync does not import or export Figma files. For storage, permissions and deployment details see the [Design service](design.md).

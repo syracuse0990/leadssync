@@ -134,7 +134,7 @@ export function initEngine(): Promise<void> {
 }
 
 export function hit(
-  box: Box,
+  box: Box & { skewX?: number; skewY?: number },
   kind: string,
   angle: number,
   point: Point,
@@ -142,6 +142,17 @@ export function hit(
   flip = false,
 ) {
   const shape = kind === 'ellipse' ? 1 : kind === 'line' || kind === 'arrow' ? (flip ? 3 : 2) : 0
+  if (box.skewX || box.skewY) {
+    const cx = box.x + box.w / 2,
+      cy = box.y + box.h / 2
+    const { x, y } = rotate(point.x - cx, point.y - cy, -angle)
+    const kx = Math.tan(((box.skewX || 0) * Math.PI) / 180),
+      ky = Math.tan(((box.skewY || 0) * Math.PI) / 180),
+      det = 1 - kx * ky
+    if (Math.abs(det) < 0.001) return false
+    point = { x: cx + (x - kx * y) / det, y: cy + (y - ky * x) / det }
+    angle = 0
+  }
   return !!engine.ls_hit(box.x, box.y, box.w, box.h, shape, angle, point.x, point.y, tolerance)
 }
 

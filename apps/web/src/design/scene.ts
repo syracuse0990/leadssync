@@ -64,7 +64,7 @@ export const inside = (b: Box, p: Point) =>
   p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h
 export const orderBy = (a: { order: number; id: string }, b: { order: number; id: string }) =>
   a.order - b.order || a.id.localeCompare(b.id)
-export function bounds(boxes: (Box & { angle?: number })[]): Box {
+export function bounds(boxes: (Box & { angle?: number; skewX?: number; skewY?: number })[]): Box {
   if (!boxes.length) return { x: 0, y: 0, w: 1, h: 1 }
   let x = Infinity,
     y = Infinity,
@@ -72,10 +72,12 @@ export function bounds(boxes: (Box & { angle?: number })[]): Box {
     bottom = -Infinity
   for (const b of boxes) {
     const a = ((b.angle ?? 0) * Math.PI) / 180,
-      c = Math.abs(Math.cos(a)),
-      s = Math.abs(Math.sin(a))
-    const dw = (b.w * c + b.h * s - b.w) / 2,
-      dh = (b.h * c + b.w * s - b.h) / 2
+      c = Math.cos(a),
+      s = Math.sin(a)
+    const kx = Math.tan(((b.skewX || 0) * Math.PI) / 180),
+      ky = Math.tan(((b.skewY || 0) * Math.PI) / 180)
+    const dw = (b.w * Math.abs(c - s * ky) + b.h * Math.abs(c * kx - s) - b.w) / 2,
+      dh = (b.w * Math.abs(s + c * ky) + b.h * Math.abs(s * kx + c) - b.h) / 2
     x = Math.min(x, b.x - dw)
     y = Math.min(y, b.y - dh)
     right = Math.max(right, b.x + b.w + dw)
@@ -170,6 +172,39 @@ export function organize(rows: Layer[]) {
     if (parent.kind === 'group' && list.length) Object.assign(parent, bounds(list))
   }
   children(rows).filter(container).forEach(visit)
+  const byId = new Map(rows.map((l) => [l.id, l]))
+  for (const arrow of rows) {
+    if (arrow.kind !== 'arrow' || !arrow.fromId || !arrow.toId) continue
+    const a = byId.get(arrow.fromId),
+      b = byId.get(arrow.toId)
+    if (
+      !a ||
+      !b ||
+      a === b ||
+      a.page !== arrow.page ||
+      b.page !== arrow.page ||
+      a.kind === 'arrow' ||
+      b.kind === 'arrow'
+    ) {
+      arrow.fromId = arrow.toId = ''
+      continue
+    }
+    const start = center(a),
+      end = center(b),
+      dx = end.x - start.x,
+      dy = end.y - start.y,
+      d = Math.hypot(dx, dy)
+    const edge = (l: Layer) =>
+      Math.min(l.w / 2 / Math.max(0.001, Math.abs(dx)), l.h / 2 / Math.max(0.001, Math.abs(dy)), 0.48)
+    const t = edge(a),
+      u = edge(b)
+    const w = Math.max(1, d * (1 - t - u) - 12)
+    arrow.x = start.x + (dx * (1 + t - u)) / 2 - w / 2
+    arrow.y = start.y + (dy * (1 + t - u)) / 2 - 0.5
+    arrow.w = w
+    arrow.h = 1
+    arrow.angle = ((Math.atan2(dy, dx) - Math.atan2(1, w)) * 180) / Math.PI
+  }
 }
 
 export function duplicate(scene: Scene, selected: Layer[], offset = 20, page?: string) {
@@ -181,6 +216,9 @@ export function duplicate(scene: Scene, selected: Layer[], offset = 20, page?: s
     parent: remap.get(l.parent) ?? l.parent,
     source: remap.get(l.source) ?? l.source,
     link: remap.get(l.link) ?? l.link,
+    ...(l.fromId && l.toId
+      ? { fromId: remap.get(l.fromId) ?? l.fromId, toId: remap.get(l.toId) ?? l.toId }
+      : {}),
     page: page ?? l.page,
     x: l.x + offset,
     y: l.y + offset,
@@ -241,13 +279,25 @@ export function sanitize(s: Scene) {
   }
   const pages = new Set(s.pages.map((p) => p.id))
   check(pages.size > 0 && pages.size === s.pages.length)
-  for (const p of s.pages) check(id(p.id) && string(p.name) && num(p.order) && color(p.background))
+  for (const p of s.pages) {
+    check(id(p.id) && string(p.name) && num(p.order) && color(p.background))
+    if (p.motionMs !== undefined)
+      check(Number.isInteger(p.motionMs) && p.motionMs >= 500 && p.motionMs <= 12000)
+  }
   s.pages.sort(orderBy)
   s.layers = s.layers.filter((l) => pages.has(l.page))
   const nodes = new Map(s.layers.map((l) => [l.id, l]))
   check(nodes.size === s.layers.length)
   const shape = layer('rect', '', { x: 0, y: 0, w: 1, h: 1 })
   for (const l of s.layers) {
+    if (l.path !== undefined)
+      check(string(l.path) && /^[MmLlHhVvCcSsQqTtAaZz0-9Ee+.,\s-]*$/.test(l.path))
+    if (l.motion !== undefined) check(string(l.motion))
+    if (l.styleName !== undefined) check(string(l.styleName) && l.styleName.length <= 80)
+    if (l.overlay !== undefined) check(string(l.overlay) && color(l.overlay))
+    if (l.tint !== undefined) check(num(l.tint) && l.tint >= 0 && l.tint <= 100)
+    for (const v of [l.skewX, l.skewY]) if (v !== undefined) check(num(v) && Math.abs(v) <= 60)
+    for (const v of [l.fromId, l.toId]) if (v !== undefined) check(v === '' || id(v))
     check(
       id(l.id) &&
         ['frame', 'group', 'rect', 'ellipse', 'text', 'line', 'arrow', 'image'].includes(l.kind),

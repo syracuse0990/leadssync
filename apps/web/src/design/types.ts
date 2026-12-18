@@ -69,8 +69,17 @@ export type Layer = Box & {
   link: string
   component: boolean
   source: string
+  path?: string
+  motion?: string
+  skewX?: number
+  skewY?: number
+  overlay?: string
+  tint?: number
+  fromId?: string
+  toId?: string
+  styleName?: string
 }
-export type Sheet = { id: string; name: string; order: number; background: string }
+export type Sheet = { id: string; name: string; order: number; background: string; motionMs?: number }
 export type Note = {
   id: string
   page: string

@@ -27,6 +27,7 @@ fn config(db: PgPool) -> App {
         guard: Arc::new(AuthGuard::default()),
         setup_hash: None,
         mail: Arc::new(crate::recovery::Mail::new(false)),
+        ai: Arc::new(crate::design::Ai::default()),
     }
 }
 

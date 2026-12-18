@@ -177,6 +177,23 @@ async fn linked_designs_and_images_preserve_scope_even_after_project_removal(db:
         .1;
     let path = format!("design/files/{}", created["id"].as_str().unwrap());
     let presence = format!("{path}/presence");
+    let generate = format!("{path}/generate");
+    let motion = format!("{path}/motion");
+    let animation = json!({"provider":"openai","prompt":"Bounce twice"});
+    guest.check("POST", &motion, animation.clone(), 401).await;
+    member.check("POST", &motion, animation, 503).await;
+    let brief = json!({"provider":"deepseek","mode":"wireframe","width":390,"prompt":"Profile"});
+    guest.check("GET", "design/ai", Value::Null, 401).await;
+    guest.check("POST", &generate, brief.clone(), 401).await;
+    assert_eq!(
+        member.check("GET", "design/ai", Value::Null, 200).await.1,
+        json!({"deepseek":false, "openai":false})
+    );
+    // This router has no credentials, even on hosts with production keys.
+    member.check("POST", &generate, brief.clone(), 503).await;
+    let mut invalid = brief.clone();
+    invalid["image"] = json!("https://example.test/image.jpg");
+    member.check("POST", &generate, invalid, 422).await;
     let point = json!({"page": Uuid::new_v4(),"x":1,"y":2});
     guest.check("POST", &presence, point.clone(), 401).await;
     assert!(
@@ -244,6 +261,7 @@ async fn linked_designs_and_images_preserve_scope_even_after_project_removal(db:
             .await;
         client.check("GET", &image_path, Value::Null, 404).await;
         client.check("POST", &presence, point.clone(), 404).await;
+        client.check("POST", &generate, brief.clone(), 404).await;
         upload(client, &group, PNG, 404).await;
     }
     assert_eq!(library(&member).await["projects"][0]["id"], workspace_group);

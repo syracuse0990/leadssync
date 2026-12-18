@@ -91,6 +91,32 @@
   width: 14px;
   height: 14px;
 }
+.ds-plug-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 33px;
+  padding: 0 11px;
+  border: 1px solid var(--edge);
+  font-size: 12px;
+  font-weight: 560;
+  border-radius: 8px;
+}
+.ds-plug-button:hover {
+  background: #eeedff;
+  color: var(--accent);
+}
+@media (max-width: 720px) {
+  .ds-plug-button span {
+    display: none;
+  }
+  .ds-plug-button {
+    width: 31px;
+    padding: 0;
+    border: 0;
+  }
+}
 .ds-work {
   display: flex;
   min-height: 0;

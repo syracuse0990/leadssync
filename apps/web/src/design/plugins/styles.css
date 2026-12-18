@@ -1,0 +1,125 @@
+.dsp-score {
+  font-size: 40px;
+  font-weight: 630;
+  letter-spacing: -1.5px;
+}
+.dsp-score small {
+  color: var(--muted);
+  font-size: 18px;
+}
+.dsp-grade,
+.dsp-color,
+.dsp-swatches,
+.dsp-style,
+.dsp-wire,
+.dsp-presets button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dsp-grade {
+  justify-content: space-between;
+  font-size: 12px;
+}
+.dsp-grade span {
+  color: #a52d34;
+  background: #fff2ec;
+  font-size: 11px;
+  padding: 3px 7px;
+  border-radius: 7px;
+}
+.dsp-grade span[data-pass='true'] {
+  color: #08744f;
+  background: #ddf9ec;
+}
+.dsp-color {
+  border: 1px solid var(--edge);
+  padding: 4px 6px;
+  border-radius: 8px;
+  min-width: 0;
+}
+.dsp-color input[type='color'] {
+  padding: 0;
+  border: none;
+  background: none;
+  flex: none;
+  width: 27px;
+  height: 27px;
+  cursor: pointer;
+}
+.dsp-color input:not([type='color']) {
+  font: 500 12px monospace;
+  border: 0;
+  background: none;
+  width: 100%;
+  min-width: 0;
+}
+.dsp-sample {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 24px;
+}
+.dsp-sample strong {
+  font-size: 23px;
+  letter-spacing: -0.6px;
+}
+.dsp-sample p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 12px;
+  color: inherit;
+}
+.dsp-style,
+.dsp-presets button {
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 9px 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.dsp-wire {
+  background: #f5f6fa;
+  justify-content: center;
+  padding: 24px;
+  gap: 20px;
+  border-radius: 12px;
+}
+.dsp-wire i {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  font-style: normal;
+  font-size: 20px;
+  border: 1px solid;
+  border-radius: 10px;
+  background: white;
+}
+.dsp-swatches {
+  flex-wrap: wrap;
+  max-height: 200px;
+  overflow: auto;
+  padding: 5px;
+}
+.dsp-swatches button,
+.dsp-style i,
+.dsp-presets i {
+  display: block;
+  flex: none;
+  width: 27px;
+  height: 27px;
+  border: 1px solid #19213f20;
+  border-radius: 7px;
+}
+.dsp-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.dsp-style:hover,
+.dsp-presets button[aria-pressed='true'],
+.dsp-swatches button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

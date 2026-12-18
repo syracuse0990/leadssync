@@ -71,6 +71,25 @@ export function paintText(ctx: Ctx, l: Layer) {
 }
 
 function shape(ctx: Ctx, l: Layer, images: Images) {
+  if (l.path && l.kind === 'rect') {
+    ctx.save()
+    ctx.translate(l.x, l.y)
+    ctx.scale(l.w / 24, l.h / 24)
+    const path = new Path2D(l.path)
+    if (l.fill) {
+      ctx.fillStyle = l.fill
+      ctx.fill(path)
+    }
+    if (l.stroke && l.weight) {
+      ctx.strokeStyle = l.stroke
+      ctx.lineWidth = l.weight
+      ctx.lineJoin = 'round'
+      ctx.lineCap = 'round'
+      ctx.stroke(path)
+    }
+    ctx.restore()
+    return
+  }
   ctx.beginPath()
   if (l.kind === 'ellipse')
     ctx.ellipse(l.x + l.w / 2, l.y + l.h / 2, l.w / 2, l.h / 2, 0, 0, 2 * Math.PI)
@@ -131,7 +150,14 @@ function shape(ctx: Ctx, l: Layer, images: Images) {
   if (l.clip) ctx.clip()
 }
 
-export function paint(ctx: Ctx, layers: Layer[], list: Layer[], images: Images, skip?: string) {
+export function paint(
+  ctx: Ctx,
+  layers: Layer[],
+  list: Layer[],
+  images: Images,
+  skip?: string,
+  transform?: (ctx: CanvasRenderingContext2D, layer: Layer) => void,
+) {
   const groups = new Map<string, Layer[]>()
   const byId = new Map(layers.map((l) => [l.id, l]))
   for (const l of layers) {
@@ -142,11 +168,24 @@ export function paint(ctx: Ctx, layers: Layer[], list: Layer[], images: Images, 
   function render(l: Layer, depth: number) {
     if (l.hidden || l.id === skip || depth > 32 || --budget < 0) return
     ctx.save()
+    transform?.(ctx, l)
     ctx.globalAlpha *= clamp(l.opacity / 100, 0, 1)
     const c = center(l)
     if (l.angle) {
       ctx.translate(c.x, c.y)
       ctx.rotate((l.angle * Math.PI) / 180)
+      ctx.translate(-c.x, -c.y)
+    }
+    if (l.skewX || l.skewY) {
+      ctx.translate(c.x, c.y)
+      ctx.transform(
+        1,
+        Math.tan(((l.skewY || 0) * Math.PI) / 180),
+        Math.tan(((l.skewX || 0) * Math.PI) / 180),
+        1,
+        0,
+        0,
+      )
       ctx.translate(-c.x, -c.y)
     }
     const main = byId.get(l.source)
@@ -158,6 +197,25 @@ export function paint(ctx: Ctx, layers: Layer[], list: Layer[], images: Images, 
     } else {
       shape(ctx, l, images)
       groups.get(l.id)?.forEach((child) => render(child, depth + 1))
+      if (l.overlay && l.tint) {
+        ctx.save()
+        ctx.globalAlpha *= l.tint / 100
+        ctx.fillStyle = l.overlay
+        ctx.strokeStyle = l.overlay
+        if (l.kind === 'text' || l.path || l.kind === 'line' || l.kind === 'arrow') {
+          shape(
+            ctx,
+            { ...l, fill: l.fill ? l.overlay : '', stroke: l.stroke ? l.overlay : '', shadow: false },
+            images,
+          )
+        } else {
+          ctx.beginPath()
+          if (l.kind === 'ellipse') ctx.ellipse(c.x, c.y, l.w / 2, l.h / 2, 0, 0, Math.PI * 2)
+          else ctx.roundRect(l.x, l.y, l.w, l.h, Math.min(l.radius, l.w / 2, l.h / 2))
+          ctx.fill()
+        }
+        ctx.restore()
+      }
     }
     ctx.restore()
   }

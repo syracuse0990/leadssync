@@ -35,3 +35,4 @@ if (!existsSync(output) || !readFileSync(output).equals(stdout)) {
   mkdirSync(dirname(output), { recursive: true })
   writeFileSync(output, stdout)
 }
+await import('../src/design/plugins/assets/build-icons.mjs')

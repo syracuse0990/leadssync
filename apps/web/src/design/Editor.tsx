@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -22,6 +22,7 @@ import {
   MousePointer2,
   Play,
   Plus,
+  Puzzle,
   Redo2,
   SlidersHorizontal,
   Square,
@@ -58,6 +59,8 @@ import Layers from './Layers'
 import Inspector from './Inspector'
 import { Present } from './Present'
 import './editor.css'
+
+const Plugins = lazy(() => import('./plugins/Plugins'))
 
 interface Props {
   project: StudioProject
@@ -108,7 +111,7 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
   const [hand, hold] = useState(false)
   const [zoom, scale] = useState(1)
   const [panel, openPanel] = useState<'layers' | 'properties'>()
-  const [dialog, show] = useState<'help' | 'prototype' | 'comments'>()
+  const [dialog, show] = useState<'help' | 'prototype' | 'comments' | 'plugins'>()
   const [pin, comment] = useState<Point & { id?: string }>()
   const [context, menu] = useState<Point>()
   const [msg, notify] = useState('')
@@ -297,7 +300,7 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
       }
     })
   }
-  async function place(file: File, p = loc()) {
+  async function place(file: File, p = loc(), plugin = false) {
     if (uploading) return
     upload(true)
     try {
@@ -326,7 +329,9 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
       )
       apply((s) => s.layers.push(item), [item.id])
       chooseTool('select')
+      if (plugin) show(undefined)
     } catch (e) {
+      if (plugin) throw e
       notify(errorMessage(e))
     } finally {
       upload(false)
@@ -463,6 +468,11 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
       }
       if (k === '?') {
         show('help')
+        return
+      }
+      if (k === 'p' && e.shiftKey) {
+        e.preventDefault()
+        show('plugins')
         return
       }
       if (k === 'delete' || k === 'backspace') {
@@ -608,6 +618,19 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
             <Link2 size={17} />
           </button>
         )}
+        <button
+          className="ds-plug-button"
+          title="Plugins (Shift P)"
+          aria-label="Plugins"
+          onClick={() => {
+            openPanel(undefined)
+            menu(undefined)
+            show('plugins')
+          }}
+        >
+          <Puzzle size={16} />
+          <span>Plugins</span>
+        </button>
         <button
           className="primary ds-play"
           aria-label="Present design"
@@ -1002,6 +1025,7 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
               ...tools.map(([, name, k]) => [name, k]),
               ...actions.map(([, name, k]) => [name, k]),
               ['Fit all', 'Shift 1'],
+              ['Plugins', 'Shift P'],
               ['Fit selection', 'Shift 2'],
               ['Pan', 'Space + drag'],
               ['Zoom', 'Ctrl + scroll'],
@@ -1019,8 +1043,36 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
           </p>
         </Modal>
       )}
+      {dialog === 'plugins' && (
+        <Suspense fallback={<span className="ds-hint">Opening plugins…</span>}>
+          <Plugins
+            {...{ scene, page, picked, rows, images, apply, notify }}
+            demo={storage.demo}
+            fileId={info.id}
+            center={loc()}
+            close={() => show(undefined)}
+            place={(file) => place(file, loc(), true)}
+            insert={(layers, selected) => {
+              if (!layers.length) return
+              const top =
+                selected ?? layers.filter((l) => !layers.some((v) => v.id === l.parent)).map((l) => l.id)
+              apply((s) => {
+                for (const item of layers) {
+                  item.order = s.layers.length
+                  s.layers.push(item)
+                }
+              }, top)
+              show(undefined)
+              chooseTool('select')
+              if (layers.some((l) => l.kind === 'frame') || bounds(layers).w > 540)
+                requestAnimationFrame(() => focus(top))
+            }}
+          />
+        </Suspense>
+      )}
       {dialog === 'prototype' && (
         <Present
+          duration={scene.pages.find((p) => p.id === page)?.motionMs}
           layers={scene.layers}
           frames={frames}
           start={picked[0] ? (ancestors(rows, picked[0]).at(-1)?.id ?? picked[0].id) : ''}

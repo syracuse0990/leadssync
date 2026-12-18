@@ -68,6 +68,8 @@ runuser -u leadssync -- /usr/lib/postgresql/16/bin/psql \
 8. Migration 0019 adds [Design](../docs/design.md). On the build machine install the Rust target `wasm32-unknown-unknown` before building the frontend. Include the hashed WASM files. Update the LeadsSync HTTPS rules for `/app/design`, its demo and deep links, WebAssembly execution, 5 MiB file saves and 10 MiB design image uploads. Verify that `/demo/app/design` opens on a fresh load and `/api/design` requires authentication. Retain the other upload exceptions above.
 9. For cursor presence, check that the Redis binaries are installed. Install [leadssync-presence.service](leadssync-presence.service) under `/etc/systemd/system`, then run `systemctl daemon-reload` and `systemctl enable --now leadssync-presence`. This dedicated ephemeral service has no TCP listener. Check `runuser -u leadssync -- redis-cli -s /run/leadssync-presence/redis.sock ping` returns PONG. Validate cursor visibility with two team members. Design edits sync independently of presence.
 
+10. For [AI design and animation](../docs/design-ai.md), configure the provider files in the root-only directory `/etc/leadssync` with mode 0600. Use [design-ai.conf](design-ai.conf) as the template for `/etc/systemd/system/leadssync-api.service.d/design-ai.conf`. Keep only the configured providers. Run `systemctl daemon-reload` and restart LeadsSync's API. Confirm unauthenticated requests to `/api/design/ai` return 401. The HTTPS site includes a 55-second timeout on design file endpoints. No new migration is needed for Plugins.
+
 The tested Windows cross-build uses the Rust-provided linker and a static musl target.
 
 ```powershell

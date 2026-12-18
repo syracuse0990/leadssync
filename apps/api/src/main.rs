@@ -53,6 +53,7 @@ struct App {
     guard: Arc<auth::AuthGuard>,
     setup_hash: Option<[u8; 32]>,
     mail: Arc<recovery::Mail>,
+    ai: Arc<design::Ai>,
 }
 
 #[tokio::main]
@@ -77,6 +78,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         guard: Arc::new(auth::AuthGuard::default()),
         setup_hash: auth::setup_hash()?,
         mail: Arc::new(recovery::Mail::new(delivery::configured())),
+        ai: Arc::new(design::Ai::configured()),
     };
     let listener = TcpListener::bind(addr).await?;
     tracing::info!(%addr, "LeadsSync API ready");
