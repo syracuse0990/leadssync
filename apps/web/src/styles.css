@@ -259,7 +259,7 @@ h1 {
   flex-direction: column;
   gap: 4px;
 }
-.side-nav button {
+.side-nav > :is(button, a) {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -271,17 +271,18 @@ h1 {
   letter-spacing: -0.01em;
   font-weight: 500;
   text-align: left;
+  text-decoration: none;
   color: #51586a;
 }
-.side-nav button svg:first-child {
+.side-nav > :is(button, a) svg:first-child {
   width: 18px;
   height: 18px;
 }
-.side-nav button:hover {
+.side-nav > :is(button, a):hover {
   background: #eff0f5;
   color: #212335;
 }
-.side-nav button.selected {
+.side-nav > :is(button, a).selected {
   color: #5747ce;
   background: #ebe9fe;
   font-weight: 600;
@@ -457,6 +458,25 @@ h1 {
 }
 @media (min-width: 1051px) {
   .collapsed .sidebar {
+    width: 72px;
+    padding-inline: 11px;
+    scrollbar-width: thin;
+  }
+  .collapsed .sidebar .brand,
+  .collapsed .workspace-switch,
+  .collapsed .side-nav > :is(button, a),
+  .collapsed .projects-label {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .collapsed .workspace-switch {
+    padding-block: 5px;
+  }
+  .collapsed .sidebar .brand span,
+  .collapsed .sidebar .brand .desktop,
+  .collapsed .workspace-switch > :not(:first-child),
+  .collapsed .side-nav > :is(button, a) > :not(:first-child),
+  .collapsed .projects-label > span {
     display: none;
   }
 }

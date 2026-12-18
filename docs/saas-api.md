@@ -1,4 +1,4 @@
-﻿# SaaS account HTTP API
+# SaaS account HTTP API
 
 Same-origin JSON under `/api`. Send `X-LeadsSync: 1` on mutations. A successful POST or PATCH below returns 204 unless stated otherwise. Errors retain the existing status and `{error:string}` convention. All timestamps are RFC3339, IDs are UUIDs, and tokens are 64 lowercase hex characters. The public role names map to the stored roles as follows.
 
@@ -59,6 +59,10 @@ type Audit = {
 ```
 
 The user count includes the owner. An individual's suspension state is independent of the workspace suspension state. A suspension revokes the affected sessions and recovery links. Suspending a workspace also revokes its invitation links. Reactivation restores access without restoring old sessions or links. Fetch the list again after changing status.
+
+## Attendance
+
+See [Attendance](attendance.md) for the calendar endpoints, access rules and examples of multi-day behavior. Super Admin selects a customer workspace specifically for attendance. Project data remains isolated.
 
 ## Workspace identity
 

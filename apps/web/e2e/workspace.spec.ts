@@ -86,6 +86,7 @@ test('an owner can create a project and recover its tasks after signing back in'
   })
 
   await test.step('Sign out, verify the private task disappears, then sign back in', async () => {
+    await page.getByRole('button', { name: 'Expand workspace navigation' }).click()
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const settings = page.getByRole('dialog', { name: 'Workspace settings' })
     await submit('logout', settings.getByRole('button', { name: 'Sign out' }))

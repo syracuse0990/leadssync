@@ -606,6 +606,18 @@
   font-weight: 600;
   border-radius: 6px;
 }
+.hp-planned > span.hp-available {
+  background: #def7ed;
+  color: #126747;
+}
+.hp-attendance-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--purple);
+  margin-top: 18px;
+  font-weight: 550;
+}
 .hp h3:not(.hp-frame *) {
   font-size: 30px;
   line-height: 1.15;

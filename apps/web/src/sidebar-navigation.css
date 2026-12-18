@@ -1,0 +1,118 @@
+.workspace-group {
+  flex: none;
+  margin-top: 4px;
+}
+.workspace-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-inline: -4px;
+  width: calc(100% + 8px);
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: #475569;
+  background: #f1f4f9;
+  text-align: left;
+}
+.workspace-toggle:hover {
+  border-color: #e2e8f0;
+  background: #ebeff5;
+}
+.workspace-toggle.selected {
+  color: var(--accent);
+  background: var(--pale);
+  border-color: #dedafc;
+}
+.workspace-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  background: white;
+  border-radius: 8px;
+  box-shadow:
+    0 1px 2px #0f172a0d,
+    0 0 0 1px #0f172a0d;
+}
+.workspace-tile svg {
+  stroke-width: 1.6;
+}
+.workspace-caption {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+}
+.workspace-caption small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 450;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-toggle:not(.selected) small {
+  color: #64748b;
+}
+.workspace-chevron {
+  color: #94a3b8;
+  transition: transform 0.2s;
+}
+.workspace-toggle[aria-expanded='true'] .workspace-chevron {
+  transform: rotate(180deg);
+}
+.workspace-group [role='group'] {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.2s,
+    opacity 0.2s;
+}
+.workspace-group [aria-hidden='true'][role='group'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.workspace-group .side-nav {
+  min-height: 0;
+  overflow: hidden;
+}
+.workspace-group .side-nav > :first-child {
+  margin-top: 6px;
+}
+.workspace-group .side-nav > :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (min-width: 1051px) {
+  .collapsed .workspace-toggle {
+    width: 100%;
+    margin: 0;
+    justify-content: center;
+    padding: 10px;
+  }
+  .collapsed .workspace-caption,
+  .collapsed .workspace-chevron {
+    display: none;
+  }
+  .collapsed .workspace-tile {
+    width: 20px;
+    height: 20px;
+    background: transparent;
+    box-shadow: none;
+  }
+  .collapsed .selected .workspace-tile::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+}

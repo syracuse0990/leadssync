@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   Building2,
+  CalendarCheck,
   CheckCircle2,
   CirclePause,
   CirclePlay,
@@ -134,6 +135,9 @@ export function AdminPage({ user, onSignOut }: AdminProps) {
             >
               <History size={17} /> Audit log
             </button>
+            <a href="#attendance">
+              <CalendarCheck size={16} /> Attendance
+            </a>
           </nav>
           <div className="adm-profile">
             <Avatar member={user} size={34} />

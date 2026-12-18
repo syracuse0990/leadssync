@@ -2,7 +2,7 @@
 
 [Open LeadsSync](https://rust.leadstasker.online) · [Workflow benchmark](docs/benchmark.md) · [Architecture](docs/architecture.md) · [HTTP API](docs/api.md) · [Accounts and authentication](docs/saas-api.md) · [Capacity and retention](docs/limits.md) · [Operations](deploy/README.md)
 
-LeadsSync is a project workspace with a Rust API, PostgreSQL storage and a responsive React client. It includes a Kanban board, inline list editing, timeline, calendar, personal tasks, dashboard and activity feed.
+LeadsSync is a project workspace with a Rust API, PostgreSQL storage and a responsive React client. It includes a Kanban board, inline list editing, timeline, calendar, personal tasks, dashboard, activity feed and a [team attendance calendar](docs/attendance.md).
 
 ## Try it
 
@@ -11,15 +11,16 @@ The [homepage](https://rust.leadstasker.online) offers an [interactive demo](htt
 1. Sign up with your name, email and password. Choose the account type and workspace name.
 2. Choose **New project** and add tasks. Confirm your email before inviting users or uploading a logo under **Settings**.
 3. From **Team**, create private invitations for new members. Each link can be used once within seven days. Members share access to all projects in the workspace. Each email belongs to one workspace.
-4. Returning users can [log in](https://rust.leadstasker.online/#login) or [request a reset](https://rust.leadstasker.online/#forgot).
+4. Expand **Workspace** and choose [Attendance](https://rust.leadstasker.online/#attendance) to view or plot shifts. The sidebar remembers your preference per user.
+5. Returning users can [log in](https://rust.leadstasker.online/#login) or [request a reset](https://rust.leadstasker.online/#forgot).
 
 ### Roles
 
 | Role | What it controls |
 | --- | --- |
-| Super Admin | Reviews customer registrations and member lists, suspends and reactivates workspaces, and sees the access audit log. Customer tasks and discussions are outside this console. |
-| Account Holder | Owns a customer workspace. Manages branding and team access. Can create and delete projects. |
-| User | Joins an existing account via invitation. Works with projects, tasks, comments and checklists. |
+| Super Admin | Reviews customer registrations and member lists, suspends and reactivates workspaces, sees the access audit log and manages attendance for a selected active account. Customer tasks and discussions are outside this console. |
+| Account Holder | Owns a customer workspace. Manages branding, team access, shifts, holidays and monthly locks. Can create and delete projects. |
+| User | Joins an existing account via invitation. Works with projects, tasks, comments and checklists. Sees the team calendar and manages their own schedule. |
 
 **First Super Admin** uses a private one-time setup link. On the installation computer, open `%LOCALAPPDATA%\LeadsSync\Set up LeadsSync Super Admin.url`. Pick a dedicated email address that has not already been registered. Regular signup always creates a customer account. See [operations](deploy/README.md) for recovery and credential handling.
 
@@ -78,7 +79,7 @@ The deployment serves the built files under `apps/web/dist` and the Linux Rust b
 
 ## Homepage tour
 
-The homepage plays a silent 38.5-second tour with a chapter for the board and one for each roadmap item. The six upcoming tools are visual concepts. The **Try views** control opens the interactive project preview. The **Explore demo** button opens the full demo.
+The homepage plays a silent 38.5-second tour with a chapter for the board and one for each roadmap item. The roadmap scenes are visual concepts. The shipped Attendance calendar supports shift planning, while meeting conflict detection remains a preview. The **Try views** control opens the interactive project preview. The **Explore demo** button opens the full demo.
 
 The two MP4s and poster in `apps/web/public` are checked in. The normal build needs no video tools. To change the scenes, edit `apps/web/src/home/tour` and the shared chapter definitions in `apps/web/src/home/chapters.ts`. From `apps/web`, with Chrome installed and FFmpeg with libx264 on the PATH, run the following commands after installing the web dependencies.
 
@@ -91,4 +92,4 @@ The renderer uses a local Vite page and three headless Chrome tabs to capture fr
 
 ## Deferred integrations
 
-Wasabi currently stores private workspace logos. Task attachments, collaborative design, meetings, attendance, external activity capture, AI assistance and user journey mapping remain on the roadmap. The built-in task covers are bundled SVGs. See [asset credits](docs/assets.md). The [architecture notes](docs/architecture.md) describe how to add the design editor without coupling the board to its synchronization model.
+Wasabi currently stores private workspace logos. Task attachments, collaborative design, meetings, meeting conflict detection, external activity capture, AI assistance and user journey mapping remain on the roadmap. The built-in task covers are bundled SVGs. See [asset credits](docs/assets.md). The [architecture notes](docs/architecture.md) describe how to add the design editor without coupling the board to its synchronization model.

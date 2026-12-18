@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   Activity,
   Bell,
+  CalendarCheck,
   CheckSquare,
   ChevronRight,
   ChevronsUpDown,
@@ -47,6 +48,28 @@ import { ManageMembers } from './admin/ManageMembers'
 import { Homepage } from './home/Homepage'
 import { WorkspaceIcon, VerificationNotice } from './account/Branding'
 import { TaskEditor } from './editor/TaskEditor'
+import { SidebarNavigationGroup } from './SidebarNavigationGroup'
+
+const AttendancePage = lazy(async () => ({
+  default: (await import('./attendance/AttendancePage')).AttendancePage,
+}))
+
+function Attendance({ store }: { store: WorkspaceStore }) {
+  useEffect(() => {
+    if (store.data.user.role === 'super_admin') document.title = 'Attendance · LeadsSync Admin'
+  }, [store.data.user.role])
+  return (
+    <Suspense
+      fallback={
+        <div className="section-area" role="status">
+          Opening Attendance…
+        </div>
+      }
+    >
+      <AttendancePage store={store} />
+    </Suspense>
+  )
+}
 
 type Section = 'Dashboard' | 'My tasks' | 'Activity' | 'Projects'
 const projectIcons: Record<string, typeof Globe> = {
@@ -57,12 +80,15 @@ const projectIcons: Record<string, typeof Globe> = {
 }
 const navigation = { Dashboard: LayoutDashboard, 'My tasks': CheckSquare, Activity: Activity }
 
-type Route = AuthRoute | 'home' | 'app' | 'demo'
+type Route = AuthRoute | 'home' | 'app' | 'demo' | 'attendance'
+type WorkspaceView = { section: Section; projectId?: string }
+type AppRoute = { page: Route; token?: string; view?: WorkspaceView }
 const authRoutes = ['login', 'signup', 'forgot', 'verify', 'reset', 'invite', 'setup']
-function currentRoute(): { page: Route; token?: string } {
+function currentRoute(): AppRoute {
   const [key, token] = location.hash.slice(1).split('=')
-  const page = authRoutes.includes(key) || ['app', 'demo'].includes(key) ? (key as Route) : 'home'
-  return { page, token }
+  const page =
+    authRoutes.includes(key) || ['app', 'demo', 'attendance'].includes(key) ? (key as Route) : 'home'
+  return { page, token, view: history.state?.view }
 }
 
 export function App() {
@@ -79,11 +105,12 @@ export function App() {
       window.removeEventListener('popstate', change)
     }
   }, [])
-  function change(page: Route, replace = false) {
+  function change(page: Route, replace = false, view?: WorkspaceView) {
     const next = page === 'home' ? '/' : '/#' + page
-    if (replace || route.token) history.replaceState(null, '', next)
-    else history.pushState(null, '', next)
-    setRoute({ page })
+    const state = view ? { view } : null
+    if (replace || route.token) history.replaceState(state, '', next)
+    else history.pushState(state, '', next)
+    setRoute({ page, view })
   }
   async function signOut() {
     await request('logout', 'POST', {})
@@ -99,10 +126,11 @@ export function App() {
     )
 
   const { page, token } = route
-  if (authRoutes.includes(page) || (page === 'app' && store.demo)) {
+  const needsLogin = store.demo && (page === 'app' || page === 'attendance')
+  if (authRoutes.includes(page) || needsLogin) {
     return (
       <AuthPage
-        page={page === 'app' ? 'login' : (page as AuthRoute)}
+        page={needsLogin ? 'login' : (page as AuthRoute)}
         token={token}
         navigate={(to) => {
           if (to === 'app' || to === 'login') void store.refresh()
@@ -110,19 +138,35 @@ export function App() {
         }}
         onSuccess={async () => {
           await store.refresh()
-          change('app', true)
+          change(page === 'attendance' ? 'attendance' : 'app', true)
         }}
       />
     )
   }
+  const workspace = { ...store, data: store.data }
   if (!store.demo && store.data.user.role === 'super_admin') {
+    if (page === 'attendance') {
+      return (
+        <div className="shell">
+          <main className="main">
+            <Attendance store={workspace} />
+          </main>
+          {store.toast && (
+            <div className="toast" role="status">
+              {store.toast}
+            </div>
+          )}
+        </div>
+      )
+    }
     return <AdminPage user={store.data.user} onSignOut={signOut} />
   }
   if (store.demo && page !== 'demo') return <Homepage navigate={change} />
   return (
     <Workspace
-      key={store.data.workspace.id}
-      store={{ ...store, data: store.data }}
+      key={store.data.workspace.id + '.' + store.data.user.id}
+      route={route}
+      store={workspace}
       onSignOut={signOut}
       change={change}
     />
@@ -130,23 +174,27 @@ export function App() {
 }
 
 function Workspace({
+  route,
   store,
   onSignOut,
   change,
 }: {
+  route: AppRoute
   store: WorkspaceStore
   onSignOut: () => Promise<void>
-  change: (page: Route) => void
+  change: (page: Route, replace?: boolean, view?: WorkspaceView) => void
 }) {
   const { data, demo, notify, refresh } = store
   const { user, members, projects, tasks, workspace } = data
   const pref = workspace.id + '.'
-  const [projectId, select] = useLocalState(pref + 'selected', projects[0]?.id ?? '')
+  const [lastProject, select] = useLocalState(pref + 'selected', projects[0]?.id ?? '')
+  const projectId = route.view?.projectId ?? lastProject
   const project = projects.find((p) => p.id === projectId) ?? projects[0]
-  const [section, navigate] = useState<Section>('Projects')
+  const attendance = route.page === 'attendance'
+  const section = attendance ? 'Attendance' : (route.view?.section ?? 'Projects')
   const [favorites, star] = useLocalState<string[]>(pref + 'favorites', demo ? ['web'] : [])
   const [mobile, drawer] = useState(false)
-  const [collapsed, collapse] = useLocalState('collapsed', false)
+  const [collapsed, collapse] = useLocalState('leadssync.sidebar.collapsed.' + user.id, false)
   const [panel, setPanel] = useState<Panel>()
   const [editor, edit] = useState<{ task?: Task; project: Project; defaults: Partial<TaskInput> }>()
   const [seen, markRead] = useLocalState(pref + 'seen', '')
@@ -160,6 +208,11 @@ function Workspace({
   const page = section === 'Projects' && !project ? 'Dashboard' : section
   const title = page === 'Projects' ? project.name : page
   const visible = page === 'Projects'
+  function navigate(section: Section, id = project?.id) {
+    // Keep the current section on the app history entry when switching to and from Attendance.
+    change(attendance ? 'app' : route.page, !attendance, { section, projectId: id })
+    drawer(false)
+  }
   function show(next?: Panel) {
     drawer(false)
     if (next === 'login' || next === 'register') {
@@ -171,8 +224,7 @@ function Workspace({
   }
   function go(p?: Project) {
     select(p?.id ?? '')
-    navigate('Projects')
-    drawer(false)
+    navigate('Projects', p?.id ?? '')
   }
   function open(task: Task) {
     const parent = projects.find((p) => p.id === task.projectId)
@@ -258,6 +310,12 @@ function Workspace({
       )}
     </>
   )
+  const settingsButton = (
+    <button title="Settings" onClick={() => show('settings')}>
+      <Settings />
+      <span>Settings</span>
+    </button>
+  )
 
   return (
     <div className={'shell' + (collapsed ? ' collapsed' : '') + (mobile ? ' mobile-open' : '')}>
@@ -268,11 +326,12 @@ function Workspace({
         <div className="brand">
           <button
             className="workspace-brand"
+            aria-label="LeadsSync"
             title={demo ? 'Back to LeadsSync' : 'Dashboard'}
             onClick={() => (demo ? change('home') : navigate('Dashboard'))}
           >
             <img src="/logo.svg" width="30" alt="" />
-            LeadsSync
+            <span>LeadsSync</span>
           </button>
           <span className="spacer" />
           <button title="Collapse sidebar" className="icon-btn desktop" onClick={() => collapse(true)}>
@@ -310,28 +369,47 @@ function Workspace({
             return (
               <button
                 key={name}
+                title={name}
+                aria-current={page === name ? 'page' : undefined}
                 className={page === name ? 'selected' : ''}
                 onClick={() => {
                   navigate(name)
-                  drawer(false)
                   if (name === 'Activity') markRead(new Date().toISOString())
                 }}
               >
                 <Icon />
-                {name}
+                <span>{name}</span>
                 {name === 'My tasks' && (
                   <span className="badge">{myTasks.filter((t) => t.status !== 'done').length}</span>
                 )}
               </button>
             )
           })}
-          <button onClick={() => show('team')}>
+          <button title="Team" onClick={() => show('team')}>
             <Users />
-            Team
+            <span>Team</span>
           </button>
+          {!demo && (
+            <SidebarNavigationGroup userId={user.id} activeLabel={attendance ? 'Attendance' : ''}>
+              <a
+                href="#attendance"
+                title="Attendance"
+                aria-current={attendance ? 'page' : undefined}
+                className={attendance ? 'selected' : ''}
+                onClick={() => {
+                  if (page !== 'Attendance' && !route.view) navigate(page)
+                  else drawer(false)
+                }}
+              >
+                <CalendarCheck />
+                <span>Attendance</span>
+              </a>
+              {settingsButton}
+            </SidebarNavigationGroup>
+          )}
         </nav>
         <div className="projects-label">
-          Projects
+          <span>Projects</span>
           <button
             onClick={() => show('newProject')}
             className="icon-btn"
@@ -349,6 +427,8 @@ function Workspace({
               return (
                 <button
                   key={p.id}
+                  title={p.name}
+                  aria-current={visible && project.id === p.id ? 'page' : undefined}
                   className={visible && project.id === p.id ? 'selected' : ''}
                   onClick={() => go(p)}
                 >
@@ -361,25 +441,22 @@ function Workspace({
               )
             })}
           {!projects.length && (
-            <button onClick={() => show('newProject')}>
+            <button title="Create project" onClick={() => show('newProject')}>
               <Plus />
-              Create project
+              <span>Create project</span>
             </button>
           )}
         </nav>
         <nav className="side-nav bottom" aria-label="Account">
-          <button onClick={() => show('settings')}>
-            <Settings />
-            Settings
-          </button>
-          <button onClick={() => show('help')}>
+          {demo && settingsButton}
+          <button title="Help & support" onClick={() => show('help')}>
             <CircleHelp />
-            Help & support
+            <span>Help & support</span>
           </button>
           {demo && (
-            <button className="sign-in" onClick={() => show('login')}>
+            <button className="sign-in" title="Sign in" onClick={() => show('login')}>
               <LogIn />
-              Sign in
+              <span>Sign in</span>
             </button>
           )}
         </nav>
@@ -435,6 +512,7 @@ function Workspace({
             Couldn’t reach the server. Click to retry.
           </button>
         )}
+        {attendance && <Attendance store={store} />}
         {visible && (
           <ProjectPage
             key={project.id}

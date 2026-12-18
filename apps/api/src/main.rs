@@ -1,4 +1,5 @@
 mod accounts;
+mod attendance;
 mod auth;
 mod branding;
 mod delivery;
@@ -119,6 +120,7 @@ fn router(app: App) -> Router {
         .route("/api/tasks", post(tasks::create))
         .route("/api/tasks/{id}", put(tasks::update).delete(tasks::delete))
         .route("/api/tasks/{id}/comments", post(tasks::comment))
+        .merge(attendance::routes())
         .layer(DefaultBodyLimit::max(256 * 1024))
         .layer(middleware::from_fn_with_state(app.clone(), request_policy))
         .with_state(app)

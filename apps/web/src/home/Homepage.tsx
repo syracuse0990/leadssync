@@ -52,7 +52,7 @@ const teams = [
 const faq = [
   [
     'What can I use today?',
-    'Start a project, assign tasks, add checklists and discuss work with your team. Use the board, list, timeline or calendar to plan work and the dashboard to track progress. The features in the roadmap are still in development.',
+    'Start a project, assign tasks, add checklists and discuss work with your team. Use the board, list, timeline or calendar to plan work and the dashboard to track progress. Open Workspace to plan team schedules in Attendance. Look for the Planned label on features still in development.',
   ],
   [
     'Can I explore LeadsSync before signing up?',
@@ -300,9 +300,16 @@ export function Homepage({ navigate }: Props) {
             </div>
             <div className="hp-planned" aria-live="polite">
               <RoadmapArt index={selected} />
-              <span>Planned</span>
+              <span className={current.available ? 'hp-available' : undefined}>
+                {current.available ? 'Available now' : 'Planned'}
+              </span>
               <h3>{current.lead}</h3>
               <p>{current.copy}</p>
+              {current.available && (
+                <a className="hp-attendance-link" href="#attendance">
+                  Open Attendance <ArrowUpRight size={15} />
+                </a>
+              )}
               <button
                 className="hp-watch"
                 onClick={() => {

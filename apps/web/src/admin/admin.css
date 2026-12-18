@@ -15,7 +15,7 @@
 .adm-header .adm-container,
 .adm-logo,
 .adm-header nav,
-.adm-header nav button,
+.adm-header nav :is(button, a),
 .adm-profile,
 .adm-profile > span:last-child > span,
 .adm-heading,
@@ -54,16 +54,18 @@
   gap: 24px;
   align-self: stretch;
 }
-.adm-header nav button {
+.adm-header nav :is(button, a) {
   height: 100%;
   gap: 8px;
   padding: 0 2px;
   color: #636b7d;
+  text-decoration: none;
+  white-space: nowrap;
   font-size: 13.5px;
   font-weight: 550;
   border-block: 2px solid transparent;
 }
-.adm-header nav button:hover,
+.adm-header nav :is(button, a):hover,
 .adm-header nav [aria-current] {
   color: var(--accent);
 }
@@ -631,7 +633,7 @@
     gap: 9px;
   }
 }
-@media (max-width: 670px) {
+@media (max-width: 760px) {
   .adm-header .adm-container {
     flex-wrap: wrap;
     padding-top: 13px;
@@ -641,7 +643,7 @@
     order: 5;
     width: 100%;
     height: 44px;
-    gap: 23px;
+    gap: clamp(10px, 4vw, 23px);
   }
   .adm-logo {
     font-size: 19.5px;
@@ -656,6 +658,8 @@
   .adm-profile strong {
     max-width: 26vw;
   }
+}
+@media (max-width: 670px) {
   .adm-console main {
     padding-block: 23px;
   }
@@ -751,7 +755,8 @@
   .adm-profile strong {
     display: none;
   }
-  .adm-profile svg {
+  .adm-profile svg,
+  .adm-header nav svg {
     display: none;
   }
   .adm-metrics > div {

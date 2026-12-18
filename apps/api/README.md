@@ -77,8 +77,10 @@ then run `cargo test --locked -- --include-ignored`. SQLx creates a temporary
 database, applies the migrations and runs the HTTP router against it. Tests
 cover registration, permissions, tenant boundaries, invite redemption,
 task ordering, version conflicts, comments, deletion, upgrade compatibility,
-administrator setup, suspension, recovery and session revocation. The tests
-use a private in-memory message sink for email operations.
+administrator setup, suspension, recovery and session revocation. Attendance
+tests exercise concurrent bookings, editing and dragging runs, cross-month
+locks, holiday management and tenant selection. The tests use a private
+in-memory message sink for email operations.
 
 ## Code map
 
@@ -91,15 +93,20 @@ use a private in-memory message sink for email operations.
 | `delivery.rs` | Provider transport and email formatting |
 | `branding.rs` | Workspace-specific image validation, re-encoding and storage |
 | `workspace.rs` | Workspace settings and consistent reads across collections |
+| `attendance.rs`, `attendance/` | Calendar access, shifts, month locks, schedule colors and Philippine holidays |
 | `projects.rs` | Project metadata and owner-only project deletion |
 | `tasks.rs` | Task validation, numbering, ordering, revisions, comments and activity |
 | `error.rs` | Shared field checks and HTTP error mapping |
 | `limits.rs` | Transactional capacity checks and activity retention |
-| `tests.rs`, `tests/saas.rs` | HTTP policy and PostgreSQL integration tests |
+| `tests.rs`, `tests/` | HTTP policy and PostgreSQL integration tests |
 
-The authenticated session determines the workspace for every action.
-Composite foreign keys also prevent references to records outside that
-workspace. A project row holds the next task number. Assigning a number,
+The authenticated session determines the workspace for customer actions.
+Super Admin must select an active customer workspace by passing
+`?workspaceId=<uuid>` on every attendance request. Composite foreign keys
+keep scheduled members within the selected workspace. Attendance writes
+take the workspace lock before checking overlapping times and month locks.
+
+A project row holds the next task number. Assigning a number,
 writing a task and recording its activity share one transaction. Moving
 to another project assigns a number in that project. Sorting uses numeric
 `rank`, with the task number and ID as tie breakers. An edit must supply the

@@ -16,8 +16,9 @@ export const roadmap = [
   {
     Icon: CalendarCheck,
     title: 'Attendance calendars',
-    lead: 'Plan around who’s available.',
-    copy: 'See workdays, time off and attendance beside project milestones. A team lead could move a review to a day when the whole team is available.',
+    lead: 'Plan the month together.',
+    available: true,
+    copy: 'Plot on-site shifts, remote days, half days and leave on your shared calendar. Account Holders can review team coverage, add holidays and lock a month once the schedule is final. The video previews a future way to spot meeting conflicts.',
   },
   {
     Icon: Blocks,
