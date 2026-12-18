@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Blocks,
   Building2,
-  CalendarCheck,
   Check,
   ChevronDown,
   CircleHelp,
@@ -12,59 +11,18 @@ import {
   LayoutDashboard,
   Menu,
   Minus,
-  PenTool,
   Play,
   Plus,
-  Route,
-  Sparkles,
   UserRound,
   UsersRound,
-  Video,
   X,
 } from 'lucide-react'
 import { RoadmapArt } from './RoadmapArt'
-import { Preview } from './Preview'
+import { roadmap } from './chapters'
+import { Tour, type TourPlayer } from './Tour'
 import '@fontsource/instrument-serif/latin-400-italic.css'
 import './home.css'
 
-const roadmap = [
-  {
-    Icon: PenTool,
-    title: 'Collaborative design',
-    lead: 'Draw the interface beside the brief.',
-    copy: 'Sketch screens on a shared canvas, leave comments and link the chosen design to its implementation task. Designers and developers will be able to work from the same revision.',
-  },
-  {
-    Icon: Video,
-    title: 'Online meetings',
-    lead: 'Keep decisions with the project.',
-    copy: 'Start a video call from a project, keep meeting notes alongside it, and turn action items into assigned tasks with deadlines.',
-  },
-  {
-    Icon: CalendarCheck,
-    title: 'Attendance calendars',
-    lead: 'Plan around who’s available.',
-    copy: 'See workdays, time off and attendance beside project milestones. A team lead could move a review to a day when the whole team is available.',
-  },
-  {
-    Icon: Blocks,
-    title: 'Connected apps',
-    lead: 'Let a task reflect work outside the board.',
-    copy: 'Planned opt-in connections for VS Code, Cursor and Excel will suggest progress updates from activity you choose to share. Review an update before it appears on the project.',
-  },
-  {
-    Icon: Sparkles,
-    title: 'AI assistance & workflows',
-    lead: 'Turn a brief into a plan you can edit.',
-    copy: 'Ask an AI assistant to break a goal into tasks, flag blockers and suggest the next handoff. Review proposed actions before a workflow runs.',
-  },
-  {
-    Icon: Route,
-    title: 'User journeys',
-    lead: 'Follow the customer through each step.',
-    copy: 'Map a journey from first visit to repeat use. Link each step to a design, an owner and the work needed to improve it.',
-  },
-]
 const teams = [
   {
     Icon: UserRound,
@@ -131,6 +89,7 @@ export function Homepage({ navigate }: Props) {
   const [selected, setSelected] = useState(0)
   const header = useRef<HTMLElement>(null)
   const root = useRef<HTMLDivElement>(null)
+  const tour = useRef<TourPlayer>(null)
   const active = teams[team]
   const current = roadmap[selected]
   function hide() {
@@ -142,7 +101,11 @@ export function Homepage({ navigate }: Props) {
     const target = document.getElementById(id)
     if (target && root.current)
       root.current.scrollTo({
-        top: target.offsetTop - (id === 'product' ? 108 : 70),
+        top:
+          root.current.scrollTop +
+          target.getBoundingClientRect().top -
+          root.current.getBoundingClientRect().top -
+          (id === 'product' ? 94 : 70),
         behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
       })
   }
@@ -206,7 +169,7 @@ export function Homepage({ navigate }: Props) {
                       <>
                         <button onClick={() => scroll('product')}>
                           <Columns3 />
-                          Project views
+                          Product tour
                         </button>
                         <button onClick={() => navigate('demo')}>
                           <LayoutDashboard />
@@ -272,7 +235,7 @@ export function Homepage({ navigate }: Props) {
               </button>
             </div>
           </div>
-          <Preview open={() => navigate('demo')} />
+          <Tour ref={tour} open={() => navigate('demo')} />
         </section>
         <section id="solutions" className="hp-section hp-solutions">
           <div>
@@ -340,6 +303,15 @@ export function Homepage({ navigate }: Props) {
               <span>Planned</span>
               <h3>{current.lead}</h3>
               <p>{current.copy}</p>
+              <button
+                className="hp-watch"
+                onClick={() => {
+                  tour.current?.jump(selected + 1)
+                  scroll('product')
+                }}
+              >
+                <Play size={15} fill="currentColor" /> Watch preview
+              </button>
             </div>
           </div>
         </section>

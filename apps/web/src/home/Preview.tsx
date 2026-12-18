@@ -30,8 +30,15 @@ type View = keyof typeof views
 const alt = { List: ListView, Timeline: TimelineView, Calendar: CalendarView }
 const nav = [LayoutDashboard, CheckSquare, Activity, Users]
 const projectIcons = [Globe, Smartphone, Palette, Megaphone]
-export function Preview({ open }: { open: () => void }) {
-  const [data] = useState(sampleWorkspace)
+export function Preview({
+  open,
+  snapshot,
+}: {
+  open: () => void
+  snapshot?: ReturnType<typeof sampleWorkspace>
+}) {
+  const [example] = useState(sampleWorkspace)
+  const data = snapshot ?? example
   const [view, select] = useState<View>('Board')
   const frame = useRef<HTMLDivElement>(null)
   const [scale, resize] = useState(1)
@@ -58,7 +65,7 @@ export function Preview({ open }: { open: () => void }) {
   }
   const Other = view !== 'Board' ? alt[view] : null
   return (
-    <div className="hp-frame" ref={frame} id="product">
+    <div ref={frame}>
       <div className="hp-browser" style={{ zoom: scale }}>
         <div className="hp-navshot" aria-hidden="true">
           <span className="hp-shotlogo">

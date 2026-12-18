@@ -76,6 +76,19 @@ The Super Admin browser test requires a fresh disposable local database. Generat
 
 The deployment serves the built files under `apps/web/dist` and the Linux Rust binary. No source trees, local credentials, test databases or JavaScript development servers are required on the host.
 
+## Homepage tour
+
+The homepage plays a silent 38.5-second tour with a chapter for the board and one for each roadmap item. The six upcoming tools are visual concepts. The **Try views** control opens the interactive project preview. The **Explore demo** button opens the full demo.
+
+The two MP4s and poster in `apps/web/public` are checked in. The normal build needs no video tools. To change the scenes, edit `apps/web/src/home/tour` and the shared chapter definitions in `apps/web/src/home/chapters.ts`. From `apps/web`, with Chrome installed and FFmpeg with libx264 on the PATH, run the following commands after installing the web dependencies.
+
+```powershell
+npm.cmd run render:tour
+npm.cmd run build
+```
+
+The renderer uses a local Vite page and three headless Chrome tabs to capture frames from the fictional workspace. It never signs in to a workspace or contacts the production API. It encodes a 1890 × 960 desktop video, a 1008 × 512 phone video and a WebP poster. Both videos include chapter markers and use 30 frames per second. The rendering page and animation code stay out of the production bundle.
+
 ## Deferred integrations
 
 Wasabi currently stores private workspace logos. Task attachments, collaborative design, meetings, attendance, external activity capture, AI assistance and user journey mapping remain on the roadmap. The built-in task covers are bundled SVGs. See [asset credits](docs/assets.md). The [architecture notes](docs/architecture.md) describe how to add the design editor without coupling the board to its synchronization model.

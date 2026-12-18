@@ -1,0 +1,125 @@
+/* This stylesheet and its scenes are only used when generating the video. */
+#frame {
+  width: 1260px;
+  height: 640px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+  color: var(--ink);
+  letter-spacing: 0;
+}
+#frame *,
+#frame *::before,
+#frame *::after {
+  transition: none !important;
+  animation: none !important;
+}
+#frame .hp-browser {
+  border-radius: 0;
+}
+.film-board,
+.film-next,
+.film-shell {
+  position: absolute;
+  inset: 0;
+  background: white;
+}
+.film-board {
+  transform-origin: 48% 49%;
+}
+.film-board .lane:first-child .card-wrap:not([data-task='web-18']) {
+  transform: translateY(calc(-1 * var(--shift) * var(--card-step)));
+}
+.film-board .lane:nth-child(2) .card-wrap {
+  transform: translateY(calc(var(--shift) * var(--card-step)));
+}
+.film-board .lane:first-child [data-task='web-18'] {
+  z-index: 5;
+  transform: translate(
+      calc(var(--slide) * var(--lane-step)),
+      calc(-43px * var(--arc) - 7px * var(--lift))
+    )
+    rotate(calc(3.5deg * var(--lift))) scale(calc(1 + 0.05 * var(--lift)));
+  box-shadow: 0 16px 30px rgb(49 38 110 / calc(var(--lift) * 0.2));
+  border-radius: 11px;
+}
+.film-pointer {
+  position: absolute;
+  z-index: 9;
+  filter: drop-shadow(0 3px 3px #25167340);
+}
+.film-pointer b {
+  position: absolute;
+  left: 25px;
+  top: 26px;
+  padding: 4px 15px;
+  font-weight: 560;
+  border-radius: 3px 14px 14px;
+  background: #6351df;
+  color: white;
+}
+.film-confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: absolute;
+  bottom: 52px;
+  left: 426px;
+  padding: 13px 22px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 540;
+  color: white;
+  background: #20233b;
+  box-shadow: 0 8px 28px #17214b38;
+  z-index: 8;
+}
+.film-shell {
+  display: grid;
+  grid-template-columns: 220px 1040px;
+}
+.film-shell .hp-navshot {
+  width: 220px;
+}
+.film-title {
+  height: 100px;
+  padding: 0 31px;
+  display: flex;
+  align-items: center;
+  font-size: 29px;
+  font-weight: 665;
+  letter-spacing: -0.047em;
+  color: #141931;
+  border-bottom: 1px solid #e6e8f2;
+}
+.film-title i {
+  display: grid;
+  place-items: center;
+  color: #5745d7;
+  background: #efecff;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  margin-right: 15px;
+}
+.film-title span {
+  margin-left: 19px;
+  font-size: 14px;
+  font-weight: 545;
+  color: #6555c5;
+  letter-spacing: 0;
+  padding: 4px 12px;
+  border: 1px solid #ded7ff;
+  border-radius: 30px;
+}
+.film-title img {
+  border-radius: 50%;
+  border: 2px solid white;
+  margin-left: -8px;
+}
+.film-canvas {
+  width: 1040px;
+  height: 540px;
+  overflow: hidden;
+  position: relative;
+}
