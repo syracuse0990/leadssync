@@ -58,7 +58,7 @@ runuser -u leadssync -- /usr/lib/postgresql/16/bin/psql \
 1. Check the migrations and make a verified database backup before schema changes. Run the checks in the [root README](../README.md). Build on a development machine or CI to avoid compiling on the shared host.
 2. Stage a fresh release folder containing the Linux binary `leadssync-api` and `www/` with the contents of `apps/web/dist`. Upload to a unique path in `/opt/leadssync/releases`. Verify hashes. Keep release directories and files owned by root. Use 0755 for directories and the binary, 0644 for web assets. If unpacking a Windows archive, explicitly set modes.
 3. Before switching to clean URLs, install the LeadsSync [HTTP](leadssync-http.conf) and [HTTPS](leadssync-ssl.conf) virtual host configurations. The HTTPS host serves `index.html` for the allowed browser paths. Both hosts use `%U` in `CustomLog` to omit query strings. Keep [account link](../docs/saas-api.md#account-links) tokens out of all logs, including upstream proxies. If the configuration changes, run `apache2ctl configtest` and gracefully reload Apache only after it passes.
-4. Change the symlink atomically, restart only the API, then check migrations and `/api/health`. Open `/app`, `/maintenance` and `/attendance` directly and refresh each page.
+4. Change the symlink atomically, restart only the API, then check migrations and `/api/health`. Open `/app`, `/maintenance`, `/attendance` and `/users` directly and refresh each page. Check `/demo/users` in a signed-out browser.
 
 The tested Windows cross-build uses the Rust-provided linker and a static musl target.
 

@@ -66,7 +66,8 @@ pub async fn lock_workspace(conn: &mut PgConnection, workspace_id: Uuid) -> Resu
 pub async fn invite(conn: &mut PgConnection, workspace_id: Uuid) -> Result<()> {
     lock_workspace(conn, workspace_id).await?;
     let (links, members): (i64, i64) = sqlx::query_as(
-        "SELECT (SELECT count(*) FROM invites WHERE workspace_id = $1 AND expires_at > now()),
+        "SELECT (SELECT count(*) FROM invites WHERE workspace_id = $1 AND expires_at > now())
+               + (SELECT count(*) FROM membership_requests WHERE workspace_id = $1),
                 (SELECT count(*) FROM users WHERE workspace_id = $1)",
     )
     .bind(workspace_id)
@@ -77,7 +78,7 @@ pub async fn invite(conn: &mut PgConnection, workspace_id: Uuid) -> Result<()> {
     }
     if links >= 32 {
         return Err(ApiError::conflict(
-            "This workspace already has 32 unused invitations. Wait for one to be accepted or expire.",
+            "This workspace has 32 open invitations or requests. Revoke a link or review a request first.",
         ));
     }
     Ok(())

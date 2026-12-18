@@ -135,6 +135,9 @@ export function AdminPage({ user, onSignOut }: AdminProps) {
             >
               <History size={17} /> Audit log
             </button>
+            <a href="/users">
+              <Users size={16} /> Team
+            </a>
             <a href="/attendance">
               <CalendarCheck size={16} /> Attendance
             </a>

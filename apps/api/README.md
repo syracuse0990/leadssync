@@ -36,8 +36,13 @@ Use a same-origin proxy for the web client. The backend listens on
   a trailing slash.
 - Keep `COOKIE_SECURE` at its default value of `true` for HTTPS.
   Sessions expire after 14 days or on logout. Owner-issued invite links
-  expire in seven days and are consumed once, on successful registration.
-  Anyone with the link can join, so send it privately.
+  expire in seven days. Send them privately and revoke unused links from
+  Team. Supplying an email address restricts which address can register
+  with a link. Email verification is a separate step after registration.
+- An invite with `requireApproval` consumes the link when the applicant
+  submits the form. Registration returns HTTP 202 without a session.
+  The Account Holder can reject the request or approve it to create a
+  member and start email verification. The member then signs in normally.
 - Login, signup, administrator setup and email operations share a limit of
   20 attempts per minute per client IP
   within one process. A semaphore caps concurrent password operations at two.
@@ -81,16 +86,18 @@ administrator setup, suspension, recovery and session revocation. Attendance
 tests exercise concurrent bookings, editing and dragging runs, cross-month
 locks, holiday management and tenant selection. Maintenance tests cover
 workflow copies, status ordering, project access and unauthorized moves
-between projects. The tests use a private in-memory message sink for email
-operations.
+between projects. Team tests cover approval, revocation, project visibility
+and removal safeguards. The tests use a private in-memory message sink
+for email operations.
 
 ## Code map
 
 | Module | Responsibility |
 | --- | --- |
 | `main.rs` | Process startup, routing, request policy and shutdown |
-| `auth.rs` | Accounts, sessions, invites, rate limiting and the authenticated user extractor |
-| `accounts.rs` | Platform account directory, team administration and suspension history |
+| `auth.rs` | Accounts, sessions, invite redemption, rate limiting and the authenticated user extractor |
+| `accounts.rs` | Platform account directory and suspension history |
+| `team.rs`, `team/` | Team directory, workload counts, member administration, invitations and approvals |
 | `recovery.rs` | Email verification, recovery links and credential rotation |
 | `delivery.rs` | Provider transport and email formatting |
 | `branding.rs` | Workspace-specific image validation, re-encoding and storage |

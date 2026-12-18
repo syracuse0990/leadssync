@@ -28,6 +28,13 @@ describe('application links', () => {
     }
   })
 
+  it('keeps the Team directory on a clean URL distinct from the public demo', () => {
+    for (const link of ['/users', '/users/', '/team', '/#team']) {
+      expect(routePath(at(link).page)).toBe('/users')
+    }
+    expect(routePath(at('/demo/users').page)).toBe('/demo/users')
+  })
+
   it('ignores unrelated parameters and keeps normal workspace history intact', () => {
     expect(at('/login?token=unrelated').token).toBeUndefined()
     const view = { section: 'Projects', projectId: 'first' } as const

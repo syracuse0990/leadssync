@@ -1,6 +1,6 @@
 # LeadsSync HTTP API
 
-See the [account API](saas-api.md) for signup, recovery, the three roles, permissions, verification, workspace branding and suspension.
+See the [account API](saas-api.md) for signup, recovery, the three roles, permissions, verification, workspace branding and suspension. The [Team endpoints](saas-api.md#team) cover member changes, invitations and approvals.
 
 All routes are under `/api`. Use JSON and the camelCase [client types](../apps/web/src/types.ts). Use each project's ordered `statuses` array for task status IDs, which are opaque strings. Other IDs are UUIDs. Date-only fields use YYYY-MM-DD, and timestamps use RFC 3339. Project colors are hex RGB. Project keys are 2–6 uppercase letters and digits, starting with a letter.
 
@@ -9,12 +9,13 @@ Send `X-LeadsSync: 1` on mutations. Production validates the browser origin and 
 | Method and path | Request | Success |
 | --- | --- | --- |
 | GET /health | None | 200 with `{"ok":true}` after a database check |
-| POST /register | name, email, password, workspaceName, kind, optional inviteToken | 204 and session cookie. With a token, joins the inviting workspace. |
+| POST /register | name, email, password and either workspaceName and kind or inviteToken | 204 and session cookie for immediate registration. Invitations requiring approval return 202 with `{"pending":true}` and no session. |
 | POST /login | email, password | 204 and session cookie |
 | POST /logout | Empty object | 204, revokes the session |
 | GET /workspace | None | 200 Snapshot |
 | PATCH /workspace | name | 204, owner only |
-| POST /invites | Empty object | 200 with token. Verified owner only, single use, expires in seven days. |
+| GET /team | None | 200 with users, pending and invites scoped by role |
+| POST /invites | Optional email, requireApproval and avatarColor | 200 with token. Verified owner only, single use, expires in seven days. |
 | POST /projects | name, key, color, description | 200 Project |
 | PUT /projects/{id} | name, key, color, description | 200 Project |
 | DELETE /projects/{id} | None | 204, owner only |

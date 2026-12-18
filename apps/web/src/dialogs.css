@@ -152,6 +152,71 @@
   border-radius: 50%;
   color: white;
 }
+.avatar-colors {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.avatar-colors legend {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 560;
+}
+.avatar-colors > div {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 30px));
+  justify-content: space-between;
+  gap: 6px;
+  margin: 9px 1px 2px;
+}
+.avatar-colors button {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: white;
+}
+.avatar-colors button:first-child {
+  color: var(--accent);
+  background: var(--pale);
+}
+.avatar-colors button:hover {
+  box-shadow: 0 0 0 2px #e1e3eb;
+}
+.avatar-colors [aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 3px #626b80;
+}
+.avatar-colors button:focus-visible {
+  outline-offset: 4px;
+}
+.invite-field {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stack .invite-approval {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  cursor: pointer;
+  background: #f7f8fc;
+  border-radius: 9px;
+}
+.invite-approval input {
+  margin: 0;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.invite-approval small {
+  display: block;
+}
 .search-box {
   display: flex;
   align-items: center;
@@ -173,7 +238,6 @@
   max-height: 55dvh;
   overflow: auto;
 }
-.team-row,
 .task-row,
 .feed button {
   display: flex;
@@ -182,9 +246,6 @@
   font-size: 13.5px;
   text-align: left;
   overflow-wrap: anywhere;
-}
-.task-row,
-.feed button {
   width: 100%;
   border-bottom: 1px solid #f1f1f6;
   padding: 13px 9px;

@@ -7,6 +7,7 @@ import {
   CircleCheck,
   CircleDashed,
   Globe,
+  Hourglass,
   LoaderCircle,
   MailCheck,
 } from 'lucide-react'
@@ -142,9 +143,24 @@ function AuthForm({ page, token, onSuccess, navigate }: AuthPageProps) {
             workspaceName: String(form.get('workspaceName')).trim(),
           })
           break
-        case 'invite':
-          await request('register', 'POST', { name, email, password, inviteToken: token })
+        case 'invite': {
+          const response = await request<{ pending: boolean } | null>('register', 'POST', {
+            name,
+            email,
+            password,
+            inviteToken: token,
+          })
+          if (response?.pending) {
+            setResult({
+              title: 'Awaiting approval',
+              description:
+                'Your request is with the Account Holder. Once they approve it, sign in with the email and password you just used.',
+              destination: 'login',
+            })
+            return
+          }
           break
+        }
         case 'setup':
           await request('admin/setup', 'POST', { token, name, email, password })
           break
@@ -170,7 +186,11 @@ function AuthForm({ page, token, onSuccess, navigate }: AuthPageProps) {
 
   return (
     <div className="auth-content">
-      {result && <span className="auth-badge">{page === 'forgot' ? <MailCheck /> : <Check />}</span>}
+      {result && (
+        <span className="auth-badge">
+          {page === 'forgot' ? <MailCheck /> : page === 'invite' ? <Hourglass /> : <Check />}
+        </span>
+      )}
       {page === 'signup' && (
         <div className="auth-steps">
           <span>Step {workspaceStep ? '2' : '1'} of 2</span>

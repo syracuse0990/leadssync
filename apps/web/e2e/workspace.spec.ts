@@ -85,11 +85,29 @@ test('an owner can create a project and recover its tasks after signing back in'
     await detail.getByRole('button', { name: 'Close task' }).click()
   })
 
-  await test.step('Sign out, verify the private task disappears, then sign back in', async () => {
+  await test.step('Manage the workspace through Maintenance', async () => {
     await page.getByRole('button', { name: 'Expand workspace navigation' }).click()
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const settings = page.getByRole('dialog', { name: 'Workspace settings' })
-    await submit('logout', settings.getByRole('button', { name: 'Sign out' }))
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(0)
+    await page.getByRole('link', { name: 'Maintenance' }).click()
+    const workspace = page.getByRole('tab', { name: /^Workspace/ })
+    await workspace.click()
+    const name = page.getByRole('textbox', { name: 'Workspace name' })
+    await expect(name).toHaveValue('Launch Studio')
+    await name.fill('Launch Office')
+    const saved = page.waitForResponse(
+      (r) => r.url() === baseURL + '/api/workspace' && r.request().method() === 'PATCH',
+    )
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    expect((await saved).ok()).toBeTruthy()
+    await page.reload()
+    await workspace.click()
+    await expect(name).toHaveValue('Launch Office')
+  })
+
+  await test.step('Sign out, verify the private task disappears, then sign back in', async () => {
+    await page.getByRole('button', { name: 'Account menu' }).click()
+    await expect(page.getByRole('button', { name: 'Workspace settings' })).toHaveCount(0)
+    await submit('logout', page.getByRole('button', { name: 'Sign out', exact: true }))
     const logIn = page.getByRole('button', { name: 'Log in', exact: true }).first()
     await expect(logIn).toBeVisible()
     expect((await page.request.get('/api/workspace')).status()).toBe(401)

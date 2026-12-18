@@ -24,7 +24,7 @@ use uuid::Uuid;
 use crate::{
     App,
     error::{ApiError, Result, check_name, check_text},
-    recovery,
+    recovery, team,
 };
 
 const SESSION_SECONDS: i32 = 14 * 86_400;
@@ -42,6 +42,7 @@ pub struct Actor {
     pub workspace_id: Uuid,
     pub name: String,
     pub email: String,
+    pub avatar_color: Option<String>,
     role: String,
     pub verified: bool,
     verification_required: bool,
@@ -92,7 +93,7 @@ impl FromRequestParts<App> for Actor {
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self> {
         let token = session_cookie(&parts.headers, app.secure).ok_or(ApiError::UNAUTHORIZED)?;
         sqlx::query_as(
-            "SELECT u.id, u.workspace_id, u.name, u.email, u.role, u.verified,
+            "SELECT u.id, u.workspace_id, u.name, u.email, u.avatar_color, u.role, u.verified,
                     $2::boolean AS verification_required
              FROM users u JOIN sessions s ON s.user_id = u.id
              JOIN workspaces w ON w.id = u.workspace_id
@@ -304,29 +305,17 @@ pub async fn register(
     }
     let hash = app.guard.password(input.password).await?;
     let mut tx = app.db.begin().await?;
-    let (workspace_id, role): (Uuid, &str) = match input.invite_token {
+    let (workspace_id, role, avatar_color) = match input.invite_token {
         Some(invite) => {
-            let invalid = || ApiError::invalid("This invitation is invalid or has expired.");
-            // Lock the tenant first, in the same order as suspension and link revocation.
-            let key = digest(&invite);
-            let workspace = sqlx::query_scalar(
-                "SELECT w.id FROM workspaces w JOIN invites i ON i.workspace_id = w.id
-                 WHERE i.token_hash = $1 AND i.expires_at > now() AND NOT w.suspended
-                 FOR SHARE OF w",
-            )
-            .bind(&key)
-            .fetch_optional(&mut *tx)
-            .await?
-            .ok_or_else(invalid)?;
-            let redeemed = sqlx::query("DELETE FROM invites WHERE token_hash = $1")
-                .bind(key)
-                .execute(&mut *tx)
-                .await?;
-            if redeemed.rows_affected() != 1 {
-                return Err(invalid());
+            let link = team::redeem(&mut tx, &invite, &email).await?;
+            crate::limits::registration(&mut tx, Some(link.workspace_id)).await?;
+            if link.require_approval {
+                link.request_membership(&mut tx, input.name.trim(), &email, &hash)
+                    .await?;
+                tx.commit().await?;
+                return Ok((StatusCode::ACCEPTED, Json(json!({"pending": true}))).into_response());
             }
-            crate::limits::registration(&mut tx, Some(workspace)).await?;
-            (workspace, "member")
+            (link.workspace_id, "member", link.avatar_color)
         }
         None => {
             crate::limits::registration(&mut tx, None).await?;
@@ -337,24 +326,33 @@ pub async fn register(
             .bind(kind)
             .fetch_one(&mut *tx)
             .await?;
-            (workspace, "owner")
+            (workspace, "owner", None)
         }
     };
     let id = sqlx::query_scalar(
-        "INSERT INTO users (workspace_id, role, email, name, password_hash)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        "INSERT INTO users (workspace_id, role, email, name, password_hash, avatar_color)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
     )
     .bind(workspace_id)
     .bind(role)
     .bind(&email)
     .bind(input.name.trim())
     .bind(hash)
+    .bind(avatar_color)
     .fetch_one(&mut *tx)
     .await?;
+    if role == "member" {
+        // A subsequent direct invitation supersedes an earlier request in this workspace.
+        sqlx::query("DELETE FROM membership_requests WHERE workspace_id=$1 AND email=$2")
+            .bind(workspace_id)
+            .bind(&email)
+            .execute(&mut *tx)
+            .await?;
+    }
     let session = issue_session(&mut tx, id).await?;
     tx.commit().await?;
     recovery::verify_after_registration(&app, email);
-    Ok(with_cookie(&session, app.secure))
+    Ok(with_cookie(&session, app.secure).into_response())
 }
 
 #[derive(Deserialize)]
@@ -489,22 +487,4 @@ pub async fn logout(State(app): State<App>, headers: HeaderMap) -> Result<impl I
             .await?;
     }
     Ok(with_cookie("", app.secure))
-}
-
-pub async fn invite(State(app): State<App>, actor: Actor) -> Result<impl IntoResponse> {
-    actor.require_owner()?;
-    actor.require_verified()?;
-    let value = token();
-    let mut tx = app.db.begin().await?;
-    crate::limits::invite(&mut tx, actor.workspace_id).await?;
-    sqlx::query("DELETE FROM invites WHERE expires_at <= now()")
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("INSERT INTO invites (token_hash, workspace_id) VALUES ($1, $2)")
-        .bind(digest(&value))
-        .bind(actor.workspace_id)
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    Ok(Json(json!({"token": value})))
 }

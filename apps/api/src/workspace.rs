@@ -20,9 +20,11 @@ struct Workspace {
 }
 
 #[derive(Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
 struct Named {
     id: Uuid,
     name: String,
+    avatar_color: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -49,7 +51,7 @@ pub async fn snapshot(State(app): State<App>, actor: Actor) -> Result<Json<Snaps
             .fetch_one(&mut *tx)
             .await?;
     let members = sqlx::query_as(
-        "SELECT id, name FROM users WHERE workspace_id = $1 ORDER BY created_at, id",
+        "SELECT id, name, avatar_color FROM users WHERE workspace_id = $1 ORDER BY created_at, id",
     )
     .bind(id)
     .fetch_all(&mut *tx)

@@ -16,6 +16,10 @@ Expand a project to search by member name or email. Select **All members** to sh
 
 The Account Holder always has access. New projects start shared. Restricting a project hides its tasks, comments and activity from excluded members. Assigning a task does not grant access to the project. The server checks each request. Other open browsers update on their next refresh, normally within 20 seconds.
 
+## Workspace
+
+Use the **Workspace** tab to rename the workspace or upload a logo. Confirm your email before uploading. Manage invitations and member access in [Team](saas-api.md#team).
+
 ## HTTP interface
 
 These routes require the Account Holder session. Send `X-LeadsSync: 1` on writes. Successful writes return HTTP 204. Reload `GET /api/maintenance` after a write.
@@ -28,5 +32,7 @@ These routes require the Account Holder session. Send `X-LeadsSync: 1` on writes
 | DELETE `/api/default-statuses/{id}` | Removes the default |
 | POST `/api/default-statuses/reorder` | `{ids: string[]}` contains every current status ID once, in display order |
 | PUT `/api/projects/{id}/access` | `{visibleToAll: boolean, memberIds: string[]}` replaces project visibility. Send an empty list when sharing with everyone. |
+| PATCH `/api/workspace` | `{name}` changes the workspace name |
+| PUT `/api/workspace/logo` | [PNG upload](saas-api.md#workspace-identity) replaces the workspace logo |
 
 Status names are unique within a workspace, ignoring case, and contain 1–255 characters after trimming. Colors use `#rrggbb`. When writing a task, send the ID of a status from its destination project's `statuses` array.

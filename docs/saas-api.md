@@ -10,13 +10,13 @@ Same-origin JSON under `/api`. Send `X-LeadsSync: 1` on mutations. A successful 
 
 ## Session and onboarding
 
-- POST /register accepts `{name,email,password,workspaceName,kind,inviteToken?}`. Kind is `company`, `group` or `individual`. A missing kind defaults to group for legacy clients. An invited user supplies only name, email, password and inviteToken. Never accept an elevated role via this route. Sets the session. Passwords must be 10–128 characters and names 1–80.
+- POST /register accepts `{name,email,password,workspaceName,kind}`. Kind is `company`, `group` or `individual` and defaults to group. Invited users supply `{name,email,password,inviteToken}`. Registration starts a session unless [approval is required](#team). Passwords must be 10–128 characters and names 1–80.
 - POST /login accepts `{email,password}` and sets the session. Suspended users or workspaces cannot sign in. POST /logout revokes the current session.
-- GET /workspace retains Snapshot, adds `workspace.kind`, `workspace.logoVersion:number`, `user.verified:boolean` and `user.verificationRequired:boolean`. Role is now one of the three above. Super Admin receives an isolated empty system workspace with kind individual and must be redirected to the administration console.
+- GET /workspace returns a Snapshot with workspace kind, logo version, user verification flags and nullable `avatarColor` for each member. Super Admin receives an isolated system workspace and opens the administration console by default.
 - POST /forgot-password accepts `{email}` and gives the same successful response regardless of account existence when email is configured. Resets expire in 30 minutes.
 - POST /reset-password accepts `{token,password}` and ends all prior sessions. Prompt for login afterward.
 - POST /verify-email accepts `{token}` and confirms email without creating a session. Verification links expire in 24 hours.
-- POST /resend-verification accepts `{}` and requires an authenticated session. When verificationRequired is true and verified is false, invites and logo changes require verification.
+- POST /resend-verification accepts `{}` and requires an authenticated session. When `verificationRequired` is true, Account Holders must verify their email before creating invitations, approving requests or uploading a logo.
 - POST /admin/setup accepts `{token,name,email,password}` and sets the session for the first and only Super Admin. Requires the server's one-time bootstrap secret. Public registration cannot claim this role.
 
 ## Account links
@@ -25,13 +25,30 @@ Use `/reset?token=TOKEN`, `/verify?token=TOKEN`, `/invite?token=TOKEN` or `/setu
 
 The initial request includes the token. [Configure access logs](../deploy/README.md#updating-the-app) to omit query strings before issuing these links.
 
+## Team
+
+The `/users` page reads `GET /team` for `{users,pending,invites}`. Members see their workspace directory. Project and assigned task counts cover only projects visible to the viewer. Open counts use each project's completion rules. Super Admin has read-only access across customer workspaces with counts and no task content. Only the Account Holder receives pending requests and unused invitation metadata. See the [response types](../apps/web/src/team/model.ts).
+
+All Team writes below require the Account Holder of the target workspace. Successful writes return 204 unless stated otherwise.
+
+| Method and path | Behavior |
+| --- | --- |
+| POST `/invites` | Accepts an empty body or a JSON object with optional `email`, `requireApproval` (default false) and `avatarColor`. Returns 200 with `{token}` once. |
+| DELETE `/invites/{id}` | Revokes an unused invitation by ID. |
+| POST `/team/requests/{id}/approve` | Rechecks [capacity](limits.md) and email uniqueness, creates a User and starts email verification when configured. |
+| POST `/team/requests/{id}/reject` | Discards the request. Joining later requires another invitation. |
+| PUT `/team/{id}` | Changes a User's `{name,avatarColor}`. Supply `#rrggbb` or null for the color. Email and role stay fixed. |
+| PATCH `/members/{id}` | Accepts `{suspended:boolean}` to suspend or reactivate a User. Reactivation requires a fresh login. |
+| DELETE `/team/{id}` | Removes a User. Linked tasks, comments, activity or attendance records return 409. Suspend access to preserve history. |
+
+Share the private link directly. It expires in seven days. A supplied email must match the normalized signup address. This check is separate from mailbox verification. With `requireApproval`, registration consumes the invitation and returns 202 with `{"pending":true}` and no session. Applicants can sign in only after approval.
+
 ## Administrator and account holder
 
 - GET /admin/accounts returns `{accounts:Account[],audit:Audit[]}` for Super Admin. Excludes the platform workspace. The newest 100 audit entries are included.
 - GET /admin/accounts/{id}/users returns `{users:AccountUser[]}` for Super Admin.
 - PATCH /admin/accounts/{id} accepts `{suspended:boolean}` for Super Admin. Disables or reenables the tenant.
 - GET /members returns `{users:AccountUser[]}` for Account Holder, including suspended users.
-- PATCH /members/{id} accepts `{suspended:boolean}` for Account Holder. Can only change member-role accounts within their own tenant. Re-enabling a user or workspace requires a new sign-in.
 
 ```ts
 type Account = {

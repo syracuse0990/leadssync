@@ -9,6 +9,7 @@ mod maintenance;
 mod projects;
 mod recovery;
 mod tasks;
+mod team;
 mod workspace;
 
 #[cfg(test)]
@@ -112,7 +113,6 @@ fn router(app: App) -> Router {
             "/api/workspace",
             get(workspace::snapshot).patch(workspace::rename),
         )
-        .route("/api/invites", post(auth::invite))
         .route("/api/projects", post(projects::create))
         .route(
             "/api/projects/{id}",
@@ -123,6 +123,7 @@ fn router(app: App) -> Router {
         .route("/api/tasks/{id}/comments", post(tasks::comment))
         .merge(attendance::routes())
         .merge(maintenance::routes())
+        .merge(team::routes())
         .layer(DefaultBodyLimit::max(256 * 1024))
         .layer(middleware::from_fn_with_state(app.clone(), request_policy))
         .with_state(app)

@@ -82,6 +82,7 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
         include_str!("../../migrations/0004_saas_accounts.sql"),
         include_str!("../../migrations/0005_attendance.sql"),
         include_str!("../../migrations/0006_maintenance.sql"),
+        include_str!("../../migrations/0007_team.sql"),
     ] {
         sqlx::raw_sql(sql).execute(&db).await.unwrap();
     }
@@ -353,7 +354,7 @@ async fn recovery_uses_single_use_separate_link_digests_and_revokes_sessions(db:
     assert!(messages.try_recv().is_err());
 }
 
-async fn next_message(
+pub(super) async fn next_message(
     messages: &mut tokio::sync::mpsc::UnboundedReceiver<(String, String, String)>,
 ) -> (String, String, String) {
     tokio::time::timeout(std::time::Duration::from_secs(5), messages.recv())

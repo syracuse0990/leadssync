@@ -8,7 +8,7 @@ One repository holds two independently built applications. A single Rust service
 Browser
   React + TypeScript
     ProjectPage ─ Board / List / Timeline / Calendar
-    Dashboard, Workspace (Attendance / Activity / Team / Maintenance / Settings), TaskEditor
+    Dashboard, Workspace (Attendance / Activity / Team / Maintenance), TaskEditor
     useWorkspace
       ├── browser storage for the demo
       └── same-origin JSON for authenticated work
@@ -25,12 +25,13 @@ Apache HTTPS ─┴─ /api/ → Axum on 127.0.0.1:4178
 | `apps/web/src/App.tsx`, `routes.ts` | Browser history, session selection and workspace navigation |
 | `apps/web/src/home` | Public homepage, product preview and roadmap |
 | `apps/web/src/auth` | Signup, login, admin setup, verification and recovery screens |
-| `apps/web/src/admin` | Platform account directory and workspace membership management |
+| `apps/web/src/admin` | Platform account directory and access controls |
+| `apps/web/src/team`, `apps/api/src/team.rs`, `apps/api/src/team/` | Team directory, scoped workload counts, invitations and membership review |
 | `apps/web/src/account` | Verification prompts and workspace logo upload |
 | `apps/web/src/workspace.ts` | Data refresh, writes, optimistic concurrency and isolated demo persistence |
 | `apps/web/src/types.ts`, `api.ts` | Shared client types and same-origin request policy |
 | `apps/web/src/ProjectPage.tsx`, `Board.tsx` | Filtering, sorting, view preferences, drag and drop |
-| `apps/web/src/maintenance`, `workflow.ts` | Default statuses, project access and per-project completion rules |
+| `apps/web/src/maintenance`, `workflow.ts` | Workspace name and logo, default statuses, project access and per-project completion rules |
 | `apps/web/src/editor` | Accessible task form, checklist and discussion |
 | `apps/web/src/views` | Dashboard, list, calendar, timeline and calendar-day arithmetic |
 | `apps/web/e2e` | Browser regression tests against a local application |
@@ -39,6 +40,8 @@ Apache HTTPS ─┴─ /api/ → Axum on 127.0.0.1:4178
 ### Browser routes
 
 Apache serves the React entry point for the page paths listed in [the HTTPS virtual host](../deploy/leadssync-ssl.conf). React uses browser history for navigation and converts older links with URL fragments to clean paths. The API stays under `/api/`. See [account links](saas-api.md#account-links) for one-time tokens.
+
+[Team](saas-api.md#team) opens at `/users` or `/demo/users` in the browser demo. The directory supports read-only access for Users, Super Admin and demo visitors. Only the Account Holder can manage members of their workspace.
 
 ### Data and consistency
 

@@ -27,13 +27,7 @@ export function LoadState({ error, retry }: { error: string; retry: () => void }
   )
 }
 
-interface PeopleProps {
-  users: AccountUser[]
-  onSelect?: (member: AccountUser) => void
-  disabled?: boolean
-}
-
-export function People({ users, onSelect, disabled }: PeopleProps) {
+export function People({ users }: { users: AccountUser[] }) {
   return (
     <ul className="adm-people" aria-label="Registered users">
       {users.map((person) => (
@@ -53,17 +47,6 @@ export function People({ users, onSelect, disabled }: PeopleProps) {
           </div>
           <div className="adm-access">
             <AccessStatus suspended={person.suspended} />
-            {onSelect && person.role === 'member' && (
-              <button
-                type="button"
-                disabled={disabled}
-                className="text-link"
-                aria-label={(person.suspended ? 'Reactivate ' : 'Suspend ') + person.name}
-                onClick={() => onSelect(person)}
-              >
-                {person.suspended ? 'Reactivate' : 'Suspend'}
-              </button>
-            )}
           </div>
         </li>
       ))}

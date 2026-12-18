@@ -125,6 +125,18 @@ test('the Super Admin can suspend and restore one tenant while other tenants rem
     await expect(events).toHaveCount(2)
     await expect(events.first()).toContainText('reactivated')
     await expect(events.last()).toContainText('suspended')
+  })
+
+  await test.step('Inspect the read-only Team directory across accounts', async () => {
+    await page.getByRole('link', { name: 'Team', exact: true }).click()
+    await expect(page).toHaveURL('/users')
+    const search = page.getByRole('searchbox', { name: 'Search team' })
+    await search.fill(account.email)
+    await expect(page.getByRole('main')).toContainText(account.email)
+    await expect(page.getByRole('main')).toContainText(account.workspaceName)
+    await expect(page.getByRole('button', { name: 'Invite members' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Actions for / })).toHaveCount(0)
+    await page.goto('/app')
     await page.getByRole('button', { name: 'Sign out', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Log in', exact: true }).first()).toBeVisible()
     expect((await page.request.get('/api/admin/accounts')).status()).toBe(401)

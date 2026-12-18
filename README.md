@@ -9,19 +9,21 @@ LeadsSync is a project workspace with a Rust API, PostgreSQL storage and a respo
 The [homepage](https://rust.leadstasker.online) offers an [interactive demo](https://rust.leadstasker.online/demo) and a [two-step signup](https://rust.leadstasker.online/signup). Changes to the demo remain in the current browser. Signup starts an empty workspace for an individual, group or company.
 
 1. Sign up with your name, email and password. Choose the account type and workspace name.
-2. Choose **New project** and add tasks. Confirm your email before inviting users or uploading a logo under **Settings**.
-3. Expand **Workspace** and open **Team** to create private invitations. Each link can be used once within seven days. Each email belongs to one workspace.
+2. Choose **New project** and add tasks. Confirm your email before inviting users or uploading a logo.
+3. Expand **Workspace** and open [Team](https://rust.leadstasker.online/users) to find people and review workloads. Account Holders can select **Invite members**, optionally restrict a link to an email address and choose **Require approval**. Share the single-use link privately within seven days.
 4. Under **Workspace**, choose **Activity** for recent changes or [Attendance](https://rust.leadstasker.online/attendance) to view or plot shifts. The sidebar remembers your preference per user.
-5. Account Holders can open [Workspace → Maintenance](https://rust.leadstasker.online/maintenance) to [set the workflow for new projects and manage access](docs/maintenance.md). Projects initially include all members.
+5. Account Holders can open [Workspace → Maintenance](https://rust.leadstasker.online/maintenance) to [set default statuses, manage project access or update the workspace name and logo](docs/maintenance.md).
 6. Returning users can [open their workspace](https://rust.leadstasker.online/app), [log in](https://rust.leadstasker.online/login) or [request a reset](https://rust.leadstasker.online/forgot).
 
 ### Roles
 
 | Role | What it controls |
 | --- | --- |
-| Super Admin | Reviews customer registrations and member lists, suspends and reactivates workspaces, sees the access audit log and manages attendance for a selected active account. Customer tasks and discussions are outside this console. |
-| Account Holder | Owns a customer workspace. Manages branding, default statuses, team and project access, shifts, holidays and monthly locks. Can create and delete projects. |
-| User | Joins an existing account via invitation. Works with projects, tasks, comments and checklists. Sees the team calendar and manages their own schedule. |
+| Super Admin | Reads the directory and workload counts across customer workspaces. Manages workspace suspension and attendance, reviews registrations and sees the access audit log. Customer task content and discussions stay private. |
+| Account Holder | Manages the workspace's members, branding, default statuses, project access, shifts, holidays and monthly locks. Can create and delete projects. |
+| User | Joins by invitation. Browses the team directory with counts limited to visible projects. Works on projects and tasks, sees the team calendar and manages their own schedule. |
+
+Only the Account Holder sees **Pending** and **Invites** in [Team](docs/saas-api.md#team). Approve or reject requests in **Pending**. Applicants can sign in after approval. Revoke unused links in **Invites**. Each registered email belongs to one workspace.
 
 **First Super Admin** uses a private one-time setup link. On the installation computer, open `%LOCALAPPDATA%\LeadsSync\Set up LeadsSync Super Admin.url`. Pick a dedicated email address that has not already been registered. Regular signup always creates a customer account. See [operations](deploy/README.md) for recovery and credential handling.
 

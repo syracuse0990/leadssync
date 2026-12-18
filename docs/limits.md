@@ -8,8 +8,8 @@ Each account belongs to a single workspace. The owner counts as a member.
 | --- | ---: | --- |
 | Server | 300 customer logins excluding the single Super Admin | New registrations stop. Existing accounts can still sign in. |
 | Server | 100 customer workspaces | New workspace creation stops. Invited accounts can still register if capacity allows. |
-| Workspace | 25 members | New invitations and membership registrations stop. |
-| Workspace | 32 unused, unexpired invitations | Each link becomes available for replacement after use or seven days. |
+| Workspace | 25 members, including suspended members | New invitations, registrations and approvals stop. Pending requests do not reserve seats. |
+| Workspace | 32 unused, unexpired invitations and pending requests combined | Review a request or revoke an unused link in [Team](saas-api.md#team). Links expire after seven days. |
 | Account | 64 active sessions | Sign out on another device or allow a session to expire after 14 days. |
 | Workspace | 50 projects | Project creation stops. Existing projects remain editable. |
 | Workspace | 1,000 tasks | New task creation stops. Existing tasks remain editable. |

@@ -42,7 +42,16 @@ export function Avatar({ member, size = 28 }: { member?: Member | null; size?: n
     .map((p) => p[0])
     .join('')
     .toUpperCase()
-  const style = { width: size, height: size, fontSize: Math.round(size * 0.38) }
+  const color = member?.avatarColor
+  const style = {
+    width: size,
+    height: size,
+    fontSize: Math.round(size * 0.38),
+    ...(color && {
+      backgroundColor: 'color-mix(in srgb, ' + color + ' 14%, white)',
+      color: 'color-mix(in srgb, ' + color + ' 62%, #111827)',
+    }),
+  }
   if (member?.avatar)
     return (
       <img

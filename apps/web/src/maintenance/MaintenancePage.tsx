@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { FolderLock, ListChecks, Plus } from 'lucide-react'
+import { Building2, FolderLock, ListChecks, Plus } from 'lucide-react'
 import { useDirectory } from '../admin/accounts'
 import { request } from '../api'
 import { errorMessage, type WorkspaceStore } from '../workspace'
 import { StatusDialog, type StatusAction, StatusList } from './Statuses'
 import { Spaces } from './Spaces'
+import { WorkspaceProfile } from './WorkspaceProfile'
 import type { Changes, MaintenanceData } from './model'
 import './maintenance.css'
 
 const tabs = [
   { id: 'statuses', label: 'Default statuses', Icon: ListChecks },
   { id: 'projects', label: 'Manage spaces', Icon: FolderLock },
+  { id: 'workspace', label: 'Workspace', Icon: Building2 },
 ] as const
 type Tab = (typeof tabs)[number]['id']
 
@@ -90,12 +92,19 @@ export default function MaintenancePage({ store }: { store: WorkspaceStore }) {
             }}
           >
             <Icon size={17} /> {label}
-            {data && <span aria-hidden="true">{data[id].length}</span>}
+            {data && id !== 'workspace' && <span aria-hidden="true">{data[id].length}</span>}
           </button>
         ))}
       </div>
-      <div id="mt-panel" role="tabpanel" aria-labelledby={'mt-' + tab} aria-busy={changes.busy}>
-        {error ? (
+      <div
+        id="mt-panel"
+        role="tabpanel"
+        aria-labelledby={'mt-' + tab}
+        aria-busy={tab !== 'workspace' && changes.busy}
+      >
+        {tab === 'workspace' ? (
+          <WorkspaceProfile store={store} />
+        ) : error ? (
           <div className="mt-error" role="alert">
             {error}{' '}
             <button className="text-link" onClick={() => void refresh()}>

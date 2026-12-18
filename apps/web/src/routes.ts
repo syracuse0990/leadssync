@@ -2,7 +2,15 @@ import type { AuthRoute } from './auth/AuthPage'
 
 const sections = ['Dashboard', 'Activity', 'Projects'] as const
 export type Section = (typeof sections)[number]
-export const tools = { attendance: 'Attendance', maintenance: 'Maintenance' } as const
+export const tools = {
+  attendance: 'Attendance',
+  maintenance: 'Maintenance',
+  users: 'Team',
+  'demo/users': 'Team',
+} as const
+export function isTool(page: string): page is keyof typeof tools {
+  return Object.hasOwn(tools, page)
+}
 export type Route = AuthRoute | 'home' | 'app' | 'demo' | keyof typeof tools
 export type WorkspaceView = { section: Section; projectId?: string }
 export type AppRoute = { page: Route; token?: string; view?: WorkspaceView }
@@ -19,9 +27,9 @@ export function readRoute(url: URL, view?: WorkspaceView): AppRoute {
   const [key, legacyToken] = legacy
     ? url.hash.slice(1).split('=')
     : [url.pathname.slice(1).replace(/\/$/, '')]
-  const name = key === 'default-statuses' ? 'maintenance' : key
+  const name = key === 'default-statuses' ? 'maintenance' : key === 'team' ? 'users' : key
   const page =
-    authRoutes.includes(name) || name === 'app' || name === 'demo' || Object.hasOwn(tools, name)
+    authRoutes.includes(name) || name === 'app' || name === 'demo' || isTool(name)
       ? (name as Route)
       : 'home'
   const token = tokenRoutes.has(page)

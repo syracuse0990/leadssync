@@ -26,7 +26,6 @@
 .adm-detail-title,
 .adm-detail-counts,
 .adm-people li,
-.adm-members-head,
 .adm-actions,
 .adm-message,
 .adm-success {
@@ -457,8 +456,7 @@
 .adm-detail-title .adm-person strong {
   font-size: 14px;
 }
-.adm-detail-counts,
-.adm-members-head {
+.adm-detail-counts {
   justify-content: space-between;
   margin-bottom: 13px;
   gap: 10px;
@@ -633,7 +631,7 @@
     gap: 9px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 880px) {
   .adm-header .adm-container {
     flex-wrap: wrap;
     padding-top: 13px;
@@ -746,8 +744,14 @@
   .adm-metrics dt svg {
     display: none;
   }
-  .adm-members-head button {
-    padding-inline: 8px;
+  .adm-header nav {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .adm-header nav svg {
+    display: none;
+  }
+  .adm-header nav :is(button, a) {
     font-size: 12px;
   }
 }

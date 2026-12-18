@@ -16,7 +16,6 @@ import {
   PanelLeft,
   Plus,
   Search,
-  Settings,
   Smartphone,
   Square,
   Star,
@@ -31,24 +30,16 @@ import { Avatar } from './shared'
 import { ProjectPage } from './ProjectPage'
 import { Dashboard } from './views/Dashboard'
 import { Modal, Popover, useLocalState } from './ui'
-import {
-  ActivityFeed,
-  CommandSearch,
-  Help,
-  ProjectForm,
-  Settings as SettingsDialog,
-  Team,
-  type Panel,
-} from './dialogs'
+import { ActivityFeed, CommandSearch, Help, ProjectForm, InviteMembers, type Panel } from './dialogs'
 import { AuthPage, type AuthRoute } from './auth/AuthPage'
 import { AdminPage } from './admin/AdminPage'
-import { ManageMembers } from './admin/ManageMembers'
 import { Homepage } from './home/Homepage'
 import { VerificationNotice } from './account/Branding'
 import { TaskEditor } from './editor/TaskEditor'
 import { SidebarNavigationGroup } from './SidebarNavigationGroup'
 import {
   authRoutes,
+  isTool,
   readRoute,
   routePath,
   tools,
@@ -62,6 +53,7 @@ const AttendancePage = lazy(async () => ({
   default: (await import('./attendance/AttendancePage')).AttendancePage,
 }))
 const MaintenancePage = lazy(() => import('./maintenance/MaintenancePage'))
+const TeamPage = lazy(() => import('./team/TeamPage'))
 
 function Attendance({ store }: { store: WorkspaceStore }) {
   useEffect(() => {
@@ -94,13 +86,14 @@ function currentRoute(): AppRoute {
 export function App() {
   const store = useWorkspace()
   const [route, setRoute] = useState(currentRoute)
+  const page = route.page === 'demo/users' && store.data && !store.demo ? 'users' : route.page
   useLayoutEffect(() => {
     // Keep one-time credentials in this page's memory only, never in history.state.
-    const path = routePath(route.page)
+    const path = routePath(page)
     if (location.pathname !== path || location.hash || location.search) {
       history.replaceState(history.state, '', path)
     }
-  }, [route])
+  }, [page, route])
   useEffect(() => {
     function change() {
       setRoute(currentRoute())
@@ -135,8 +128,9 @@ export function App() {
       </div>
     )
 
-  const { page, token } = route
-  const needsLogin = store.demo && (page === 'app' || Object.hasOwn(tools, page))
+  const { token } = route
+  const demoRoute = page === 'demo' || page === 'demo/users'
+  const needsLogin = store.demo && !demoRoute && (page === 'app' || isTool(page))
   if (authRoutes.includes(page) || needsLogin) {
     return (
       <AuthPage
@@ -148,18 +142,30 @@ export function App() {
         }}
         onSuccess={async () => {
           await store.refresh()
-          change(Object.hasOwn(tools, page) ? page : 'app', true)
+          change(isTool(page) ? page : 'app', true)
         }}
       />
     )
   }
   const workspace = { ...store, data: store.data }
   if (!store.demo && store.data.user.role === 'super_admin') {
-    if (page === 'attendance') {
+    if (page === 'attendance' || page === 'users') {
       return (
         <div className="shell">
           <main className="main">
-            <Attendance store={workspace} />
+            {page === 'attendance' ? (
+              <Attendance store={workspace} />
+            ) : (
+              <Suspense
+                fallback={
+                  <div className="section-area" role="status">
+                    Opening Team…
+                  </div>
+                }
+              >
+                <TeamPage store={workspace} />
+              </Suspense>
+            )}
           </main>
           {store.toast && (
             <div className="toast" role="status">
@@ -171,11 +177,11 @@ export function App() {
     }
     return <AdminPage user={store.data.user} onSignOut={signOut} />
   }
-  if (store.demo && page !== 'demo') return <Homepage navigate={change} />
+  if (store.demo && !demoRoute) return <Homepage navigate={change} />
   return (
     <Workspace
       key={store.data.workspace.id + '.' + store.data.user.id}
-      route={route}
+      route={page === route.page ? route : { ...route, page }}
       store={workspace}
       onSignOut={signOut}
       change={change}
@@ -200,8 +206,8 @@ function Workspace({
   const [lastProject, select] = useLocalState(pref + 'selected', projects[0]?.id ?? '')
   const projectId = route.view?.projectId ?? lastProject
   const project = projects.find((p) => p.id === projectId) ?? projects[0]
-  const tool =
-    route.page === 'attendance' || route.page === 'maintenance' ? tools[route.page] : undefined
+  const tool = isTool(route.page) ? tools[route.page] : undefined
+  const teamRoute = demo ? 'demo/users' : 'users'
   const section = tool ?? route.view?.section ?? 'Projects'
   const canMaintain = !demo && user.role === 'owner'
   const [favorites, star] = useLocalState<string[]>(pref + 'favorites', demo ? ['web'] : [])
@@ -221,19 +227,28 @@ function Workspace({
   const title = page === 'Projects' ? project.name : page
   const visible = page === 'Projects'
   function navigate(section: Section, id = project?.id) {
-    change(tool ? 'app' : route.page, !tool, { section, projectId: id })
+    change(tool ? (demo ? 'demo' : 'app') : route.page, !tool, { section, projectId: id })
     drawer(false)
   }
-  function openTool(event: MouseEvent<HTMLAnchorElement>, target: keyof typeof tools) {
-    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    event.preventDefault()
+  function openTool(target: keyof typeof tools, event?: MouseEvent<HTMLAnchorElement>) {
+    if (
+      event &&
+      (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+    )
+      return
+    event?.preventDefault()
     // Preserve the current board or dashboard when following a tool link.
-    if (!route.view && page !== 'Attendance' && page !== 'Maintenance') navigate(page)
+    if (!route.view && (page === 'Dashboard' || page === 'Activity' || page === 'Projects'))
+      navigate(page)
     if (target !== route.page) change(target)
     drawer(false)
   }
   function show(next?: Panel) {
     drawer(false)
+    if (next === 'team') {
+      openTool(teamRoute)
+      return
+    }
     if (next === 'login' || next === 'register') {
       change(next === 'login' ? 'login' : 'signup')
       return
@@ -307,17 +322,8 @@ function Workspace({
           >
             <Plus /> Create account
           </button>
-          <hr />
         </>
       )}
-      <button
-        onClick={() => {
-          close()
-          show('settings')
-        }}
-      >
-        <Settings /> Workspace settings
-      </button>
       {!demo && (
         <button
           onClick={() => {
@@ -329,12 +335,6 @@ function Workspace({
         </button>
       )}
     </>
-  )
-  const settingsButton = (
-    <button title="Settings" onClick={() => show('settings')}>
-      <Settings />
-      <span>Settings</span>
-    </button>
   )
 
   return (
@@ -381,7 +381,7 @@ function Workspace({
                 title="Attendance"
                 aria-current={page === 'Attendance' ? 'page' : undefined}
                 className={page === 'Attendance' ? 'selected' : ''}
-                onClick={(event) => openTool(event, 'attendance')}
+                onClick={(event) => openTool('attendance', event)}
               >
                 <CalendarCheck />
                 <span>Attendance</span>
@@ -399,23 +399,28 @@ function Workspace({
               <Activity />
               <span>Activity</span>
             </button>
-            <button title="Team" onClick={() => show('team')}>
+            <a
+              href={routePath(teamRoute)}
+              title="Team"
+              aria-current={page === 'Team' ? 'page' : undefined}
+              className={page === 'Team' ? 'selected' : ''}
+              onClick={(event) => openTool(teamRoute, event)}
+            >
               <Users />
               <span>Team</span>
-            </button>
+            </a>
             {canMaintain && (
               <a
                 href="/maintenance"
                 title="Maintenance"
                 aria-current={page === 'Maintenance' ? 'page' : undefined}
                 className={page === 'Maintenance' ? 'selected' : ''}
-                onClick={(event) => openTool(event, 'maintenance')}
+                onClick={(event) => openTool('maintenance', event)}
               >
                 <Wrench />
                 <span>Maintenance</span>
               </a>
             )}
-            {!demo && settingsButton}
           </SidebarNavigationGroup>
         </nav>
         <div className="projects-label">
@@ -458,7 +463,6 @@ function Workspace({
           )}
         </nav>
         <nav className="side-nav bottom" aria-label="Account">
-          {demo && settingsButton}
           <button title="Help & support" onClick={() => show('help')}>
             <CircleHelp />
             <span>Help & support</span>
@@ -511,7 +515,7 @@ function Workspace({
             label="Account menu"
             width={224}
             className="account"
-            trigger={<Avatar member={user} size={33} />}
+            trigger={<Avatar member={members.find((m) => m.id === user.id) ?? user} size={33} />}
           >
             {profileActions}
           </Popover>
@@ -523,6 +527,17 @@ function Workspace({
           </button>
         )}
         {page === 'Attendance' && <Attendance store={store} />}
+        {page === 'Team' && (
+          <Suspense
+            fallback={
+              <div className="section-area" role="status">
+                Opening Team…
+              </div>
+            }
+          >
+            <TeamPage store={store} onTask={open} />
+          </Suspense>
+        )}
         {page === 'Maintenance' &&
           (canMaintain ? (
             <Suspense
@@ -592,21 +607,8 @@ function Workspace({
           close={() => show()}
         />
       )}
-      {panel === 'settings' && (
-        <SettingsDialog store={store} signOut={() => void signOut()} show={show} />
-      )}
       {panel === 'search' && <CommandSearch data={data} close={() => show()} go={go} open={open} />}
-      {panel === 'team' && !demo && user.role === 'owner' ? (
-        <ManageMembers
-          onClose={() => show()}
-          onInvite={() => show('invite')}
-          onRefresh={() => store.refresh()}
-        />
-      ) : (
-        (panel === 'team' || panel === 'invite') && (
-          <Team store={store} invite={panel === 'invite'} show={show} />
-        )
-      )}
+      {panel === 'invite' && <InviteMembers store={store} show={show} />}
       {panel === 'help' && <Help close={() => show()} />}
       {editor && (
         <TaskEditor

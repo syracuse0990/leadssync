@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Check, Copy, Globe, Search, Trash2 } from 'lucide-react'
 import { format, formatDistanceToNow, parseISO } from 'date-fns'
 import { Avatar, priorities } from './shared'
-import { statusFor, taskSummary } from './workflow'
+import { statusFor } from './workflow'
 import { StatusIcon } from './Board'
 import { request } from './api'
 import type { Member, Project, Snapshot, Task } from './types'
-import { LogoUpload, VerificationNotice } from './account/Branding'
+import { VerificationNotice } from './account/Branding'
+import { AvatarColor } from './account/AvatarColor'
 import { Modal } from './ui'
 import { errorMessage, type WorkspaceStore } from './workspace'
 
@@ -15,7 +16,6 @@ export type Panel =
   | 'register'
   | 'team'
   | 'invite'
-  | 'settings'
   | 'project'
   | 'newProject'
   | 'search'
@@ -200,172 +200,169 @@ export function ProjectForm({
   )
 }
 
-export function Team({
+export function InviteMembers({
   store,
   show,
-  invite,
+  onCreated,
 }: {
   store: WorkspaceStore
   show: ShowPanel
-  invite: boolean
+  onCreated?: () => void
 }) {
   const [link, setLink] = useState('')
   const [copied, setCopied] = useState(false)
+  const [email, setEmail] = useState('')
+  const [requireApproval, setApproval] = useState(false)
+  const [avatarColor, setAvatarColor] = useState<string | null>(null)
   const { busy, perform, message } = useSubmit()
-  const owner = store.data.user.role === 'owner'
-  const assigned = new Map<string, number>()
-  if (!invite) {
-    for (const { assigneeId } of taskSummary(store.data).active) {
-      if (assigneeId) assigned.set(assigneeId, (assigned.get(assigneeId) ?? 0) + 1)
-    }
+  const { user, workspace } = store.data
+  const dismiss = () => {
+    if (!busy) show()
   }
-  return (
-    <Modal title={invite ? 'Invite members' : 'Team members'} onClose={() => show()}>
-      <div className="stack">
-        {invite ? (
-          store.demo ? (
-            <>
-              <p>
-                This demo is saved in your browser. Create a workspace or sign in to invite your team and
-                sync tasks across devices.
-              </p>
-              <button className="primary" onClick={() => show('register')}>
-                Create account
-              </button>
-              <button className="text-link" onClick={() => show('login')}>
-                Sign in
-              </button>
-            </>
-          ) : owner && !store.data.user.verified && store.data.user.verificationRequired ? (
-            <>
-              <p>Confirm your email address before inviting people to this workspace.</p>
-              <VerificationNotice user={store.data.user} />
-            </>
-          ) : owner ? (
-            <>
-              <p>
-                Invite one new member to <strong>{store.data.workspace.name}</strong>. Each single-use
-                link expires after seven days.
-              </p>
-              {link ? (
-                <>
-                  <label>
-                    Private invitation link
-                    <input readOnly value={link} onFocus={(e) => e.target.select()} />
-                  </label>
-                  <button
-                    className="primary"
-                    onClick={() =>
-                      void perform(async () => {
-                        await navigator.clipboard.writeText(link)
-                        setCopied(true)
-                      })
-                    }
-                  >
-                    {copied ? <Check /> : <Copy />}
-                    {copied ? 'Copied' : 'Copy link'}
-                  </button>
-                </>
-              ) : (
-                <button
-                  className="primary"
-                  disabled={busy}
-                  onClick={() =>
-                    void perform(async () => {
-                      const { token } = await request<{ token: string }>('invites', 'POST', {})
-                      setLink(location.origin + '/invite?token=' + encodeURIComponent(token))
-                    })
-                  }
-                >
-                  Create invite link
-                </button>
-              )}
-              {message}
-            </>
-          ) : (
-            <p>Ask the workspace owner for an invitation link.</p>
-          )
-        ) : (
-          <>
-            {store.data.members.map((m) => (
-              <div key={m.id} className="team-row">
-                <Avatar member={m} size={32} />
-                {m.name}
-                {m.id === store.data.user.id && ' (you)'}
-                <span className="spacer" />
-                <small>{assigned.get(m.id) ?? 0} active</small>
-              </div>
-            ))}
-            {owner && (
-              <button className="primary" onClick={() => show('invite')}>
-                Invite members
-              </button>
-            )}
-          </>
-        )}
-      </div>
-    </Modal>
-  )
-}
 
-export function Settings({
-  store,
-  show,
-  signOut,
-}: {
-  store: WorkspaceStore
-  show: ShowPanel
-  signOut: () => void
-}) {
-  const [name, setName] = useState(store.data.workspace.name)
-  const { busy, perform, message } = useSubmit()
-  const owner = store.data.user.role === 'owner'
+  async function createInvite() {
+    const { token } = await request<{ token: string }>('invites', 'POST', {
+      email: email.trim() || undefined,
+      avatarColor: avatarColor ?? undefined,
+      requireApproval,
+    })
+    setLink(location.origin + '/invite?token=' + encodeURIComponent(token))
+    onCreated?.()
+  }
+
   return (
-    <Modal title="Workspace settings" onClose={() => show()}>
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void perform(async () => {
-            await store.rename(name.trim())
-            show()
-          })
-        }}
-      >
-        {owner && !store.demo && <LogoUpload store={store} />}
-        <label>
-          Workspace name
-          <input
-            value={name}
-            disabled={!owner}
-            maxLength={80}
-            required
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <p>
-          {store.demo
-            ? 'Demo changes are saved only in this browser. Create a separate workspace to collaborate with your team.'
-            : store.data.user.email + ' · ' + (owner ? 'Account Holder' : 'User')}
-        </p>
-        {message}
-        <footer>
-          {store.demo ? (
-            <button type="button" className="text-link" onClick={() => show('register')}>
-              Create account
+    <Modal title="Invite members" onClose={dismiss}>
+      {store.demo ? (
+        <div className="stack">
+          <p>
+            This demo is saved in your browser. Create a workspace or sign in to invite your team and
+            sync tasks across devices.
+          </p>
+          <button className="primary" onClick={() => show('register')}>
+            Create account
+          </button>
+          <button className="text-link" onClick={() => show('login')}>
+            Sign in
+          </button>
+        </div>
+      ) : user.role !== 'owner' ? (
+        <p>Ask the Account Holder for an invitation link.</p>
+      ) : !user.verified && user.verificationRequired ? (
+        <div className="stack">
+          <p>Confirm your email address before inviting people to this workspace.</p>
+          <VerificationNotice user={user} />
+        </div>
+      ) : link ? (
+        <div className="stack">
+          <p role="status">
+            Share this link privately
+            {email.trim() && (
+              <>
+                {' '}
+                with <strong>{email.trim()}</strong>
+              </>
+            )}
+            .
+            {requireApproval
+              ? ' Review the request on the Team page before they can join.'
+              : ' They can join as soon as they sign up.'}
+          </p>
+          <div className="invite-field">
+            <label htmlFor="invite-url">Private invitation link</label>
+            <input
+              id="invite-url"
+              autoFocus
+              readOnly
+              value={link}
+              aria-describedby="invite-url-help"
+              onFocus={(event) => {
+                event.currentTarget.select()
+                event.currentTarget.scrollLeft = 0
+              }}
+            />
+            <small id="invite-url-help">Copy the link before closing. It’s shown only once.</small>
+          </div>
+          {message}
+          <footer>
+            <button className="secondary" disabled={busy} onClick={dismiss}>
+              Done
             </button>
-          ) : (
-            <button type="button" className="text-link" onClick={signOut}>
-              Sign out
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() =>
+                void perform(async () => {
+                  try {
+                    await navigator.clipboard.writeText(link)
+                    setCopied(true)
+                  } catch {
+                    throw new Error('Select the invitation link and copy it manually.')
+                  }
+                })
+              }
+            >
+              {copied ? <Check /> : <Copy />}
+              {copied ? 'Copied' : 'Copy link'}
             </button>
-          )}
-          {owner && (
-            <button className="primary" disabled={busy || !name.trim()}>
-              Save changes
+          </footer>
+        </div>
+      ) : (
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void perform(createInvite)
+          }}
+        >
+          <p>
+            Invite one person to <strong>{workspace.name}</strong>. This single-use link expires in seven
+            days.
+          </p>
+          <div className="invite-field">
+            <label htmlFor="invite-email">Email address</label>
+            <input
+              id="invite-email"
+              aria-describedby="invite-email-help"
+              data-focus
+              disabled={busy}
+              autoComplete="off"
+              autoCapitalize="none"
+              type="email"
+              maxLength={254}
+              placeholder="Optional"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+            <small id="invite-email-help">Leave blank to let anyone with the link sign up.</small>
+          </div>
+          <AvatarColor value={avatarColor} disabled={busy} onChange={setAvatarColor} />
+          <label className="invite-approval">
+            <input
+              type="checkbox"
+              disabled={busy}
+              aria-label="Require approval"
+              aria-describedby="invite-approval-help"
+              checked={requireApproval}
+              onChange={(event) => setApproval(event.target.checked)}
+            />
+            <span>
+              Require approval
+              <small id="invite-approval-help">
+                Review the request before granting workspace access.
+              </small>
+            </span>
+          </label>
+          {message}
+          <footer>
+            <button type="button" className="secondary" disabled={busy} onClick={dismiss}>
+              Cancel
             </button>
-          )}
-        </footer>
-      </form>
+            <button className="primary" disabled={busy}>
+              {busy ? 'Creating…' : 'Create invite link'}
+            </button>
+          </footer>
+        </form>
+      )}
     </Modal>
   )
 }

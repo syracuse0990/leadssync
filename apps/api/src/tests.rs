@@ -129,6 +129,7 @@ fn registration(user: &str) -> Value {
 mod attendance;
 mod maintenance;
 mod saas;
+mod team;
 
 // Use a disposable PostgreSQL admin DATABASE_URL and cargo test -- --include-ignored.
 // SQLx creates a database for each test and applies the embedded migrations.
