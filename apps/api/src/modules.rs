@@ -38,6 +38,21 @@ struct Input {
     name: String,
 }
 
+impl Input {
+    fn normalized_name(&self) -> Result<String> {
+        let mut name = self.name.trim().to_owned();
+        if let Some((start, letter)) = name.char_indices().find(|(_, c)| c.is_alphabetic()) {
+            name.replace_range(
+                start..start + letter.len_utf8(),
+                &letter.to_uppercase().to_string(),
+            );
+        }
+        // Uppercasing one Unicode letter can expand it into multiple characters.
+        check_name(&name)?;
+        Ok(name)
+    }
+}
+
 async fn create(
     State(app): State<App>,
     actor: Actor,
@@ -45,7 +60,7 @@ async fn create(
     Json(input): Json<Input>,
 ) -> Result<Json<Module>> {
     let mut tx = projects::write(&app, &actor, project).await?;
-    check_name(&input.name)?;
+    let name = input.normalized_name()?;
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM project_modules WHERE workspace_id = $1 AND project_id = $2",
     )
@@ -62,7 +77,7 @@ async fn create(
     )
     .bind(actor.workspace_id)
     .bind(project)
-    .bind(input.name.trim())
+    .bind(name)
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -76,7 +91,7 @@ async fn rename(
     Json(input): Json<Input>,
 ) -> Result<Json<Module>> {
     let mut tx = projects::write(&app, &actor, project).await?;
-    check_name(&input.name)?;
+    let name = input.normalized_name()?;
     let module = sqlx::query_as(
         "UPDATE project_modules SET name = $4
          WHERE workspace_id = $1 AND project_id = $2 AND id = $3
@@ -85,7 +100,7 @@ async fn rename(
     .bind(actor.workspace_id)
     .bind(project)
     .bind(id)
-    .bind(input.name.trim())
+    .bind(name)
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;

@@ -1,6 +1,7 @@
 import { addDays, format } from 'date-fns'
 import type { Activity, Member, Priority, Project, Snapshot, Status, Task } from './types'
 import { projectSlug } from './modules/slugs'
+import { legacyStars } from './modules/order'
 
 export const demoKey = 'leadssync.demo.v1'
 export const demoId = 'preview'
@@ -11,6 +12,8 @@ export function generalModule(id: string) {
 
 // Deterministic IDs keep old browser-local tasks linked before the next save.
 export function upgradeDemo(data: Snapshot) {
+  data.starredProjects ??=
+    legacyStars(demoId, data.projects) ?? data.projects.filter((p) => p.id === 'web').map((p) => p.id)
   for (const project of data.projects) {
     project.slug ||= projectSlug(data.projects, project.name)
     if (!project.modules?.length) project.modules = [generalModule(project.id)]
@@ -283,6 +286,7 @@ export function sampleWorkspace(): Snapshot {
       email: 'alex@example.com',
     },
     projects,
+    starredProjects: ['web'],
     tasks,
     comments,
     activities,
@@ -295,6 +299,7 @@ export function readDemo(): Snapshot {
     const raw = localStorage.getItem(demoKey)
     if (raw) return upgradeDemo(JSON.parse(raw))
     const data = sampleWorkspace()
+    data.starredProjects = legacyStars(demoId, data.projects) ?? data.starredProjects
     if (location.pathname === '/demo') localStorage.setItem(demoKey, JSON.stringify(data))
     return data
   } catch {

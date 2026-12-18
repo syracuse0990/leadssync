@@ -182,7 +182,7 @@ function Workspace({
   const teamRoute = demo ? 'demo/users' : 'users'
   const section = route.taskId ? 'Task' : (tool ?? route.view?.section ?? 'Projects')
   const canMaintain = !demo && user.role === 'owner'
-  const [favorites, star] = useLocalState<string[]>(pref + 'favorites', demo ? ['web'] : [])
+  const favorites = data.starredProjects
   const [mobile, drawer] = useState(false)
   const [collapsed, collapse] = useLocalState('leadssync.sidebar.collapsed.' + user.id, false)
   const [panel, setPanel] = useState<Panel>()
@@ -490,6 +490,8 @@ function Workspace({
           activeProjectId={currentProject?.id}
           activeModuleId={currentModule?.id}
           favorites={favorites}
+          ordering={store.ordering}
+          onOrder={store.changeOrder}
           userId={user.id}
           onProject={go}
           onModule={go}
@@ -690,12 +692,13 @@ function Workspace({
                 deleteColumn={store.deleteColumn}
                 notify={notify}
                 favorites={favorites}
+                ordering={store.ordering}
                 toggleFavorite={() =>
-                  star(
-                    favorites.includes(project.id)
-                      ? favorites.filter((id) => id !== project.id)
-                      : [...favorites, project.id],
-                  )
+                  void store.changeOrder({
+                    kind: 'star',
+                    projectId: project.id,
+                    starred: !favorites.includes(project.id),
+                  })
                 }
               />
             </KeepView>

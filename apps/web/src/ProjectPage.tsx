@@ -60,6 +60,7 @@ type Props = {
   module: ProjectModule
   manageModule: (project: Project, module?: ProjectModule) => void
   favorites: string[]
+  ordering: boolean
   toggleFavorite: () => void
   show: ShowPanel
   open: (task: Task) => void
@@ -75,6 +76,7 @@ export function ProjectPage({
   module,
   manageModule,
   favorites,
+  ordering,
   toggleFavorite,
   show,
   open,
@@ -140,6 +142,7 @@ export function ProjectPage({
               className="icon-btn"
               title={starred ? 'Unstar project' : 'Star project'}
               aria-pressed={starred}
+              disabled={ordering}
               onClick={toggleFavorite}
             >
               <Star
@@ -176,6 +179,7 @@ export function ProjectPage({
                     <Pencil /> Project settings
                   </button>
                   <button
+                    disabled={ordering}
                     onClick={() => {
                       close()
                       toggleFavorite()

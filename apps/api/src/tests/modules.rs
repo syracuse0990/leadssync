@@ -41,7 +41,7 @@ async fn slugs_follow_names_and_are_unique_within_their_scope(db: PgPool) {
         first["slug"]
     );
 
-    let login = module(&user, &first, "  Login Page  ").await;
+    let login = module(&user, &first, "  login Page  ").await;
     assert_eq!(
         login,
         json!({"id":id(&login),"name":"Login Page","slug":"login-page"})
@@ -75,15 +75,37 @@ async fn slugs_follow_names_and_are_unique_within_their_scope(db: PgPool) {
         .1;
     assert_eq!(kept["slug"], "login-page-2");
     let updated = user
-        .check("PUT", &rename, json!({"name":"Registration"}), 200)
+        .check("PUT", &rename, json!({"name":"  registration  "}), 200)
         .await
         .1;
+    assert_eq!(updated["name"], "Registration");
     assert_eq!(updated["slug"], "registration");
     first["name"] = json!("Mobile App");
     let renamed = user.check("PUT", &path, first, 200).await.1;
     assert_eq!(renamed["slug"], "mobile-app");
     assert_eq!(renamed["modules"][1], updated);
     assert_eq!(user.snapshot().await["projects"][0], renamed);
+}
+
+#[sqlx::test]
+#[ignore = "requires a disposable PostgreSQL instance"]
+async fn capitalizes_only_the_first_letter_before_allocating_the_slug(db: PgPool) {
+    let app = api(db);
+    let user = account(&app, "owner").await;
+    let project = project(&user, "Mobile", "DM").await;
+    let created = module(&user, &project, "  2. écran for iOS  ").await;
+    assert_eq!(created["name"], "2. Écran for iOS");
+    assert_eq!(created["slug"], "2-ecran-for-ios");
+    let path = format!("projects/{}/modules/{}", id(&project), id(&created));
+    let renamed = user
+        .check("PUT", &path, json!({"name":"ßeta API"}), 200)
+        .await
+        .1;
+    assert_eq!(renamed["name"], "SSeta API");
+    assert_eq!(renamed["slug"], "sseta-api");
+    let expanded = format!("ß{}", "a".repeat(79));
+    user.check("PUT", &path, json!({"name":expanded}), 422)
+        .await;
 }
 
 #[sqlx::test]

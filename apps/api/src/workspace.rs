@@ -7,7 +7,7 @@ use crate::{
     App,
     auth::Actor,
     error::{Result, check_name},
-    projects, tasks,
+    ordering, projects, tasks,
 };
 
 #[derive(Serialize, FromRow)]
@@ -28,11 +28,13 @@ struct Named {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     user: Actor,
     workspace: Workspace,
     members: Vec<Named>,
     projects: Vec<projects::Project>,
+    starred_projects: Vec<Uuid>,
     tasks: Vec<tasks::Task>,
     comments: Vec<tasks::Entry>,
     activities: Vec<tasks::Entry>,
@@ -57,11 +59,13 @@ pub async fn snapshot(State(app): State<App>, actor: Actor) -> Result<Json<Snaps
     .fetch_all(&mut *tx)
     .await?;
     let visible = projects::visible_ids(&mut tx, &actor).await?;
+    let stars = ordering::stars(&mut tx, &actor, &visible).await?;
     let snapshot = Snapshot {
         user: actor,
         workspace,
         members,
         projects: projects::list(&mut tx, id, &visible).await?,
+        starred_projects: stars.into_iter().map(|(id, _)| id).collect(),
         tasks: tasks::list(&mut tx, id, &visible).await?,
         comments: tasks::comments(&mut tx, id, &visible).await?,
         activities: tasks::activities(&mut tx, id, &visible).await?,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   Attachment,
   Comment,
@@ -22,6 +22,8 @@ import { validateColumnValue } from './columns/validation'
 import { ApiError, currentWorkspace, request } from './api'
 import { demoId, demoKey, generalModule, readDemo } from './demo'
 import { maxModules, moduleSlug, projectSlug } from './modules/slugs'
+import { capitalizeModuleName } from './modules/names'
+import { applyOrder, importStars, persistOrder, pinnedFirst, type OrderChange } from './modules/order'
 
 export const rank = (task: Task) => task.rank ?? task.number
 
@@ -57,6 +59,7 @@ export function errorMessage(reason: unknown) {
 
 export function useWorkspace() {
   const [data, setData] = useState<Snapshot>()
+  const [pendingOrder, setPendingOrder] = useState<OrderChange>()
   const [problem, setProblem] = useState('')
   const [toast, setToast] = useState('')
   const seq = useRef(0)
@@ -75,6 +78,14 @@ export function useWorkspace() {
       try {
         const workspace = await currentWorkspace()
         if (ticket !== seq.current) return
+        if (
+          workspace &&
+          workspace.user.id !== last.current?.user.id &&
+          workspace.user.role !== 'super_admin'
+        ) {
+          await importStars(workspace).catch(() => notify('Could not transfer all saved stars.'))
+          if (ticket !== seq.current) return
+        }
         if (!workspace && last.current && last.current.workspace.id !== demoId) {
           notify('Session ended. Sign in again to continue.')
         }
@@ -158,7 +169,7 @@ export function useWorkspace() {
   }
   async function saveModule(projectId: string, name: string, id?: string) {
     const url = 'projects/' + projectId + '/modules'
-    name = name.trim()
+    name = capitalizeModuleName(name.trim())
     if (!name || [...name].length > 80) throw Error('Enter a module name of up to 80 characters.')
     return mutate(
       () => request<ProjectModule>(id ? url + '/' + id : url, id ? 'PUT' : 'POST', { name }),
@@ -193,6 +204,7 @@ export function useWorkspace() {
       () => request('projects/' + id, 'DELETE'),
       (s) => {
         s.projects = s.projects.filter((p) => p.id !== id)
+        s.starredProjects = s.starredProjects.filter((star) => star !== id)
         removeTasks(s, new Set(s.tasks.filter((t) => t.projectId === id).map((t) => t.id)))
       },
     )
@@ -389,8 +401,33 @@ export function useWorkspace() {
       throw error
     }
   }
+  async function changeOrder(change: OrderChange) {
+    if (pendingOrder) return
+    setPendingOrder(change)
+    try {
+      await mutate(
+        () => persistOrder(change),
+        (s) => {
+          const next = applyOrder(s, change)
+          if (!next) throw Error('The list changed. Refresh and try again.')
+          Object.assign(s, next)
+        },
+      )
+    } catch {
+      // mutate displays the error. Clearing the preview restores the saved order.
+    } finally {
+      setPendingOrder(undefined)
+    }
+  }
+  const display = useMemo(() => {
+    if (!data) return
+    const next = pendingOrder ? (applyOrder(data, pendingOrder) ?? data) : data
+    return { ...next, projects: pinnedFirst(next.projects, next.starredProjects) }
+  }, [data, pendingOrder])
   return {
-    data,
+    data: display,
+    changeOrder,
+    ordering: !!pendingOrder,
     problem,
     demo,
     toast,

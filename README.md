@@ -31,6 +31,10 @@ Only the Account Holder sees **Pending** and **Invites** in [Team](docs/saas-api
 
 Projects contain modules. Each module has its own tasks and subtasks. Use the chevron beside a project to expand or collapse it. Choose **+** on the project row to add a module, or use the menu beside a module to rename it. Account Holders can remove empty modules while keeping at least one per project.
 
+Drag a project name to reorder projects or a module name to reorder modules within its project. On a touchscreen, drag the colored project initial or the dot beside a module. With the keyboard, focus a name and press **Alt+↑** or **Alt+↓**. The team shares this order. New items appear last. When you create or rename a module, LeadsSync capitalizes the first letter and preserves the rest of the name.
+
+Select the star beside a project to put it first in your list. You can reorder starred projects among themselves. Your stars and their order follow your account across devices. Removing a star returns the project to its position in the shared order.
+
 Each project starts with **General**, including projects created before modules were added. The Board, List, Timeline and Calendar show the selected module. Statuses, columns, project access and task numbering apply across its modules. Changing **Module** in a task moves its subtasks with it. Moving a subtask to a different module detaches it from its former parent.
 
 LeadsSync generates a URL from the names. For example, **Digisaka Mobile** → **Login Page** opens at `/digisaka-mobile/login-page/`. A task opens at `/digisaka-mobile/login-page/tasks/{id}`. After renaming a project or module, copy its updated module link. Task links continue to resolve by ID, including older `/app/tasks/{id}` links. Demo URLs use the `/demo/` prefix.

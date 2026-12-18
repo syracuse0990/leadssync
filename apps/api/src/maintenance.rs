@@ -89,9 +89,14 @@ async fn index(State(app): State<App>, actor: Actor) -> Result<Json<Maintenance>
                   JOIN users u ON u.workspace_id = m.workspace_id AND u.id = m.user_id
                   WHERE m.workspace_id = p.workspace_id AND m.project_id = p.id
                     AND u.role = 'member' AND NOT u.suspended ORDER BY m.user_id) AS member_ids
-         FROM projects p WHERE p.workspace_id = $1 ORDER BY p.created_at, p.id",
+         FROM projects p
+         LEFT JOIN project_stars s ON s.workspace_id = p.workspace_id
+                                    AND s.project_id = p.id AND s.user_id = $2
+         WHERE p.workspace_id = $1
+         ORDER BY s.position DESC NULLS LAST, p.sidebar_position",
     )
     .bind(actor.workspace_id)
+    .bind(actor.id)
     .fetch_all(&mut *tx)
     .await?;
     tx.commit().await?;

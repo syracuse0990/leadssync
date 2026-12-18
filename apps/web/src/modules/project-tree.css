@@ -13,7 +13,7 @@
 }
 .project-branch-head {
   color: #444d64;
-  padding-right: 3px;
+  padding-right: 1px;
   border-radius: 8px;
 }
 .project-branch-head:is(:hover, :focus-within),
@@ -31,10 +31,10 @@
   flex: 1;
   min-height: 36px;
   gap: 6px;
-  padding: 0 3px 0 6px;
+  padding: 0 1px 0 5px;
   text-align: left;
-  font-size: 13px;
-  letter-spacing: -0.01em;
+  font-size: 12.5px;
+  letter-spacing: -0.015em;
   font-weight: 535;
   border-radius: 7px;
 }
@@ -64,6 +64,53 @@
 .project-branch-action:hover {
   background: #e2e5f0;
   color: var(--ink);
+}
+.project-pin[aria-pressed='true'] {
+  color: #f6a818;
+}
+.project-pin:hover {
+  color: #de8804;
+  background: #ffefcd;
+}
+.project-tree [draggable='true'] {
+  user-select: none;
+  cursor: grab;
+}
+.project-tree [draggable='true']:active {
+  cursor: grabbing;
+}
+.project-tree [draggable='true'] [data-grip] {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.project-tree [data-sort='dragging'] {
+  opacity: 0.45;
+}
+.project-tree [data-sort] {
+  position: relative;
+}
+.project-tree :is([data-sort='before'], [data-sort='after'])::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+  inset-inline: 4px;
+  z-index: 1;
+}
+.project-tree [data-sort='before']::after {
+  top: -2px;
+}
+.project-tree [data-sort='after']::after {
+  bottom: -2px;
+}
+.tree-sort-notice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .project-branch-toggle svg {
   transition: transform 150ms ease;
@@ -95,7 +142,15 @@
   font-size: 12px;
   letter-spacing: -0.01em;
 }
-.project-modules a::before {
+.project-modules a i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 -7px;
+}
+.project-modules a i::before {
   content: '';
   flex: none;
   width: 6px;
@@ -115,13 +170,19 @@
 .project-modules a[aria-current] {
   font-weight: 575;
 }
-.project-modules a[aria-current]::before {
+.project-modules a[aria-current] i::before {
   background: var(--accent);
 }
 .project-modules a:focus-visible {
   outline: 2px solid var(--accent);
 }
 @media (hover: hover) and (pointer: fine) {
+  .project-branch-action {
+    width: 21px;
+  }
+  .project-branch-head:not(:hover, :focus-within) .project-pin[aria-pressed='false'] {
+    opacity: 0;
+  }
   .project-modules li {
     position: relative;
   }
@@ -133,7 +194,7 @@
 }
 @media (pointer: coarse), (max-width: 1050px) {
   .project-branch-action {
-    width: 32px;
+    width: 28px;
     height: 32px;
   }
   .project-branch-name {
@@ -141,6 +202,14 @@
   }
   .project-modules a {
     min-height: 36px;
+  }
+  .project-modules a i {
+    height: 30px;
+  }
+}
+@media (pointer: coarse) and (min-width: 1051px) {
+  .shell:not(.collapsed) .sidebar {
+    min-width: 244px;
   }
 }
 @media (min-width: 1051px) {

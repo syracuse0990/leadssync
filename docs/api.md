@@ -22,6 +22,9 @@ Send `X-LeadsSync: 1` on mutations. Production validates the browser origin and 
 | POST /projects/{id}/modules | name | 200 ProjectModule |
 | PUT /projects/{id}/modules/{moduleId} | name | 200 ProjectModule |
 | DELETE /projects/{id}/modules/{moduleId} | None | 204, owner only |
+| PUT /projects/{id}/star | starred (boolean) | 204 |
+| PUT /projects/order | starred (boolean), ids (ordered project UUIDs) | 204 |
+| PUT /projects/{id}/modules/order | ids (ordered module UUIDs) | 204 |
 | POST /tasks | TaskInput | 200 Task with project number and version |
 | PUT /tasks/{id} | Full TaskInput plus version | 200 Task or 409 on a stale version |
 | DELETE /tasks/{id} | None | 204 |
@@ -34,7 +37,11 @@ The authenticated session supplies the workspace ID. Members can create projects
 
 ## Project modules
 
-Projects in the workspace snapshot include `slug` and an ordered array of `modules`. Each ProjectModule contains `{id,name,slug}`. Project members can add and rename modules. Deleting a nonempty module or the last module returns 409. New and migrated projects start with a General module.
+Projects in the workspace snapshot include `slug` and an ordered array of `modules`. Each ProjectModule contains `{id,name,slug}`. Project members can add and rename modules. The API capitalizes the first letter of a module name when saving it. Deleting a nonempty module or the last module returns 409. New and migrated projects start with a General module.
+
+The workspace snapshot returns `projects` in shared order and `starredProjects` as the signed-in user's ordered list of visible starred project IDs. Display those projects first, followed by the remaining projects in shared order. A newly starred project goes to the front. Starring an already starred project keeps its position.
+
+For project reordering, send all visible project IDs in the selected group exactly once. Use `starred: true` for personal star order and `starred: false` for the shared order of unstarred projects. Other positions stay fixed. For module reordering, send all module IDs from one project. Module order is shared. Empty or duplicate lists return 422. A different set of IDs returns 409 and the client should refresh the workspace.
 
 PostgreSQL generates lowercase slugs from names. Collisions within a workspace for projects or a project for modules receive a numeric suffix such as `-2`. The web client uses the returned slugs for `/{projectSlug}/{moduleSlug}/` and `/{projectSlug}/{moduleSlug}/tasks/{taskId}`. These links require project access. A task's UUID stays the same if either name changes or the task moves.
 
@@ -42,7 +49,7 @@ PostgreSQL generates lowercase slugs from names. Collisions within a workspace f
 
 TaskInput includes `projectId`, `title`, `description`, `status`, `priority`, `tag` and a `checklist` of `{id,text,done}` entries. Optional fields include `assigneeId`, `startDate`, `dueDate`, `cover`, `rank`, `parentId` and `customValues`. Priority accepts `low`, `medium`, `high` or `urgent`.
 
-Send `moduleId` from the selected project's modules. Omitting it defaults to the first module on creation or a project move and preserves the existing module on edits within a project. Moving a task between modules in one project also moves its descendants and increments their versions. Send `parentId: null` to detach a subtask when moving it, or select a new parent in the destination module.
+Send `moduleId` from the selected project's modules. Omitting it defaults to the earliest-created remaining module on creation or a project move and preserves the existing module on edits within a project. Moving a task between modules in one project also moves its descendants and increments their versions. Send `parentId: null` to detach a subtask when moving it, or select a new parent in the destination module.
 
 Tasks include a read-only `createdBy` user ID, or null for older tasks without a recorded creator. Set `parentId` to another task ID in the same module or null for a top-level task. Omitting it on PUT preserves the current parent. A task cannot become its own ancestor. Detach a task from its parent and children before moving it to another project. Deleting a parent promotes its direct children to the top level and increments their versions.
 

@@ -105,6 +105,7 @@ export interface Snapshot {
   workspace: { id: string; name: string; kind: 'company' | 'group' | 'individual'; logoVersion: number }
   members: Member[]
   projects: Project[]
+  starredProjects: string[]
   tasks: Task[]
   comments: Comment[]
   activities: Activity[]

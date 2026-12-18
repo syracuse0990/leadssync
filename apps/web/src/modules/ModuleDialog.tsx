@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { FolderClosed, Link2, Trash2 } from 'lucide-react'
 import type { Project, ProjectModule } from '../types'
 import { Modal } from '../ui'
 import { errorMessage } from '../workspace'
+import { capitalizeModuleName } from './names'
 import { maxModules, moduleSlug } from './slugs'
 import './module-dialog.css'
 
@@ -27,19 +28,36 @@ export function ModuleDialog({
   onDelete,
   onClose,
 }: Props) {
-  const [name, setName] = useState(module?.name ?? '')
+  const [name, setName] = useState(() => capitalizeModuleName(module?.name ?? ''))
+  const composing = useRef(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const trimmed = name.trim()
+  const trimmed = capitalizeModuleName(name.trim())
+  const tooLong = [...trimmed].length > 80
   const full = !module && project.modules.length >= maxModules
-  const canSave = !busy && !full && trimmed !== '' && trimmed !== module?.name
+  const canSave = !busy && !full && !tooLong && trimmed !== '' && trimmed !== module?.name
   const deleteReason =
     project.modules.length <= 1
       ? 'Keep at least one module in this project.'
       : taskCount
         ? 'Move all tasks to another module before deleting this one.'
         : ''
+
+  function changeName(input: HTMLInputElement) {
+    const raw = input.value
+    const next = composing.current ? raw : capitalizeModuleName(raw)
+    if (next !== raw) {
+      // Preserve edits in the middle, including when one letter grows (ß to SS).
+      const { selectionStart, selectionEnd, selectionDirection } = input
+      const offset = (at: number | null) =>
+        at === null ? null : capitalizeModuleName(raw.slice(0, at)).length
+      input.value = next
+      input.setSelectionRange(offset(selectionStart), offset(selectionEnd), selectionDirection ?? 'none')
+    }
+    setError('')
+    setName(next)
+  }
 
   function close() {
     if (!busy) onClose()
@@ -104,7 +122,7 @@ export function ModuleDialog({
         className="stack module-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (canSave) void perform(() => onSave(trimmed))
+          if (canSave && !composing.current) void perform(() => onSave(trimmed))
         }}
       >
         <div className="module-project">
@@ -126,10 +144,14 @@ export function ModuleDialog({
             disabled={busy || full}
             placeholder="e.g. Login page"
             autoComplete="off"
-            onChange={(event) => {
-              setError('')
-              setName(event.target.value)
+            onCompositionStart={() => {
+              composing.current = true
             }}
+            onCompositionEnd={(event) => {
+              composing.current = false
+              changeName(event.currentTarget)
+            }}
+            onChange={(event) => changeName(event.currentTarget)}
           />
         </label>
         <div className="module-path">
@@ -140,6 +162,7 @@ export function ModuleDialog({
           </span>
         </div>
         {full && <p role="alert">This project already has the maximum of {maxModules} modules.</p>}
+        {tooLong && <p role="alert">Use up to 80 characters for the module name.</p>}
         {module && canDelete && deleteReason && <small>{deleteReason}</small>}
         {message}
         <footer>

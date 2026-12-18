@@ -131,6 +131,7 @@ mod attendance;
 mod columns;
 mod maintenance;
 mod modules;
+mod ordering;
 mod saas;
 mod shares;
 mod task_modules;

@@ -9,6 +9,7 @@ mod error;
 mod limits;
 mod maintenance;
 mod modules;
+mod ordering;
 mod projects;
 mod recovery;
 mod shares;
@@ -129,6 +130,7 @@ fn router(app: App) -> Router {
         .merge(attendance::routes())
         .merge(maintenance::routes())
         .merge(modules::routes())
+        .merge(ordering::routes())
         .merge(shares::routes())
         .merge(team::routes())
         .merge(columns::routes())

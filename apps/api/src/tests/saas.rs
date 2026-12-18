@@ -109,6 +109,18 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
         .execute(&db)
         .await
         .unwrap();
+    sqlx::query(
+        "INSERT INTO project_modules (workspace_id, project_id, name, created_at)
+         SELECT workspace_id, project_id, 'Archive', created_at + interval '1 minute'
+         FROM project_modules",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::raw_sql(include_str!("../../migrations/0014_sidebar_order.sql"))
+        .execute(&db)
+        .await
+        .unwrap();
     let app = api(db.clone());
     let mut user = Client::new(&app);
     user.cookie = format!("__Host-leadssync={old_token}");
@@ -116,12 +128,14 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
     assert_eq!(original["workspace"]["kind"], "group");
     assert_eq!(original["user"]["role"], "owner");
     assert_eq!(original["user"]["verified"], false);
+    assert_eq!(original["starredProjects"], json!([]));
     assert_eq!(original["projects"][0]["name"], "Launch");
     assert_eq!(original["projects"][0]["slug"], "launch");
     assert_eq!(original["projects"][1]["slug"], "launch-2");
     let module = &original["projects"][0]["modules"][0];
     assert_eq!(module["name"], "General");
     assert_eq!(module["slug"], "general");
+    assert_eq!(original["projects"][0]["modules"][1]["slug"], "archive");
     assert_ne!(module["id"], original["projects"][1]["modules"][0]["id"]);
     assert_eq!(original["tasks"][0]["moduleId"], module["id"]);
     assert_eq!(original["tasks"][1]["moduleId"], module["id"]);
