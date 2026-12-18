@@ -125,6 +125,82 @@ test('prompting for Customers reuses the Analytics sidebar and links both screen
   expect(calls).toHaveLength(1)
 })
 
+test('fills Frame 2 with six editable customer columns, round avatars and pagination', async ({
+  page,
+}) => {
+  const columns = ['First Name', 'Last Name', 'Occupation', 'Platformed Used', 'Age', 'Action']
+  const { button, calls, ai, dialog, inspector } = await dashboard(page, {
+    name: 'Customers',
+    background: '#f5f6fb',
+    layers: [],
+    sourceLabel: 'Customers',
+    returnLabel: 'Overview',
+    table: {
+      title: 'Customers',
+      subtitle: 'Manage customer profiles.',
+      action: 'Add customer',
+      columns,
+      rows: [
+        ['Ana', 'Reyes', 'Designer', 'Web', '29', 'View'],
+        ['Sam', 'Lee', 'Developer', 'iOS', '32', 'View'],
+        ['Jo', 'Chen', 'Analyst', 'Android', '38', 'View'],
+        ['Pia', 'Santos', 'Manager', 'Web', '41', 'View'],
+        ['Rae', 'King', 'Artist', 'iOS', '35', 'View'],
+        ['Kim', 'Diaz', 'Engineer', 'Android', '28', 'View'],
+        ['Max', 'Park', 'Writer', 'Web', '42', 'View'],
+        ['Lou', 'Cruz', 'Teacher', 'iOS', '37', 'View'],
+      ],
+      accent: '#6459e9',
+      pagination: true,
+    },
+  })
+  await inspector.getByRole('button', { name: 'Insert Laptop frame' }).click()
+  const field = (name: string) => inspector.getByLabel(name, { exact: true })
+  for (const [name, value] of [
+    ['Layer name', 'Frame 2'],
+    ['W', '1207'],
+    ['H', '756'],
+  ]) {
+    await field(name).fill(value)
+    await field(name).press('Enter')
+  }
+  await expect(button('Select Frame 2')).toHaveAttribute('aria-pressed', 'true')
+  await ai.click()
+  const prompt =
+    'Create a Customer page use same design on Analytics Desktop, the Main content will be a modern design table, with column names: First Name, Last Name, Occupation, Platformed Used, Age and Action. add a pagination, and add rounded avatar before the First name Column.'
+  await dialog.getByLabel('Frame prompt').fill(prompt)
+  const selected = (label: string) => dialog.getByLabel(label).locator('option:checked')
+  await expect(selected('Destination')).toHaveText('Fill Frame 2')
+  await expect(selected('Reference frame')).toContainText(analytics)
+  await dialog.getByRole('button', { name: 'Generate frame' }).click()
+  await expect(selected('Open from')).toHaveText('Customers')
+  await expect(selected('Return from')).toHaveText('Overview')
+  expect(calls).toMatchObject([
+    {
+      method: 'POST',
+      body: { prompt, width: 1207, height: 756, reference: { name: analytics, sidebar: 222 } },
+    },
+  ])
+  await dialog.getByRole('button', { name: 'Fill frame' }).click()
+  await expect(field('Layer name')).toHaveValue('Customers')
+  await expect(field('W')).toHaveValue('1207')
+  await expect(field('H')).toHaveValue('756')
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+  await page.reload()
+  await expect(button('Select Previous')).toBeVisible()
+  await expect(button('Select Current page')).toBeVisible()
+  await expect(button('Select Next')).toBeVisible()
+  await expect(button('Select Row action').first()).toBeVisible()
+  await button('Select Avatar').first().click()
+  await expect(inspector.getByRole('heading', { name: 'Ellipse' })).toBeVisible()
+  await expect(field('H')).toHaveValue(await field('W').inputValue())
+  for (const column of columns) {
+    await button('Select ' + column).click()
+    await expect(field('Text content')).toHaveValue(column)
+    await expect(field('Text content')).toBeEditable()
+  }
+})
+
 test('fresh design omits reference data and fills the selected empty frame in place', async ({
   page,
 }) => {

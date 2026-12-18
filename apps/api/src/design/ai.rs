@@ -217,7 +217,6 @@ async fn keyframes(
         Ok(provider::chat(
             motion::INSTRUCTIONS,
             json!(brief.prompt.trim()),
-            1600,
         ))
     })
     .await?;

@@ -53,7 +53,7 @@ fn refinements_and_provider_outputs_share_the_whitelist() {
         "data:image/jpeg;base64,/9j/Adn/2Q=="
     );
     assert_eq!(body["model"], "deepseek-flash");
-    assert_eq!(body["max_tokens"], 3600);
+    assert_eq!(body["max_tokens"], 393_216);
     assert!(body.get("tools").is_none());
 }
 

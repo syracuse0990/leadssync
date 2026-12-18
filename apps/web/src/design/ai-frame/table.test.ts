@@ -26,6 +26,38 @@ const customers: TableData = {
 }
 
 describe('AI table content', () => {
+  it('fits six customer columns, initials, actions and numbered pagination inside the Analytics content area', () => {
+    const table: TableData = {
+      ...customers,
+      pagination: true,
+      columns: ['First Name', 'Last Name', 'Occupation', 'Platformed Used', 'Age', 'Action'],
+      rows: Array.from({ length: 8 }, (_, i) =>
+        i % 2
+          ? ['Luis', 'Andrade', 'Product designer', 'Android', '25', 'Edit']
+          : ['Ana', 'Reyes', 'Software engineer', 'Web', '31', 'View'],
+      ),
+    }
+    const layers = tableDrawing(table, 985, 756, theme)
+    const first = (name: string) => layers.find((l) => l.name === name)!
+    for (const heading of table.columns) expect(first(heading).text).toBe(heading)
+    const avatars = layers.filter((l) => l.name === 'Avatar')
+    expect(avatars).toHaveLength(6)
+    expect(avatars[0].kind).toBe('ellipse')
+    expect(avatars[0].x + avatars[0].w).toBeLessThan(first('Ana').x)
+    expect(first('AR').text).toBe('AR')
+    expect(first('LA').text).toBe('LA')
+    expect(layers.filter((l) => l.name === 'Row action')).toHaveLength(6)
+    expect(first('View').align).toBe('center')
+    expect(first('Edit').text).toBe('Edit')
+    expect(first('1–6 of 8')).toBeDefined()
+    expect(first('Current page').fill).toBe(theme.accent)
+    expect(first('Previous').x).toBeLessThan(first('1').x)
+    expect(first('1').x).toBeLessThan(first('2').x)
+    expect(first('2').x).toBeLessThan(first('Next').x)
+    expect(first('Next page').x + first('Next page').w).toBeLessThan(985)
+    expect(first('Next page').y + first('Next page').h).toBeLessThan(756)
+  })
+
   it('keeps the reference styling and generates individually editable controls and cells', () => {
     const layers = tableDrawing(customers, 978, 800, theme)
     const page = sheet(0)
@@ -66,7 +98,7 @@ describe('AI table content', () => {
 
   it('maintains readable color contrast in a dark theme and on light action buttons', () => {
     const dark = { ...theme, background: '#141426', surface: '#252544', accent: '#90fabc' }
-    const layers = tableDrawing(customers, 900, 700, dark)
+    const layers = tableDrawing({ ...customers, pagination: true }, 900, 700, dark)
     for (const l of layers) {
       if (l.kind !== 'text') continue
       const bg = layers
@@ -84,11 +116,12 @@ describe('AI table content', () => {
     }
   })
 
-  it('fits extreme sizes and long variable text with no overlapping labels', () => {
+  it.each([true, false])('fits long labels at extreme sizes, pagination=%s', (pagination) => {
     const long = 'An exceptionally long name with no short form'
     for (const count of [2, 4, 6]) {
       const data = {
         ...customers,
+        pagination,
         title: long,
         action: 'Add ' + long,
         columns: customers.columns.slice(0, count),

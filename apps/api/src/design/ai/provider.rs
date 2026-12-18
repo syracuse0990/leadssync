@@ -16,6 +16,10 @@ const UNAVAILABLE: ApiError = ApiError(
     "Could not reach the AI provider. Please try again later.",
 );
 
+// DeepSeek Flash defaults to 8K in non-thinking mode when max_tokens is omitted.
+// Use the model ceiling from /models so a complex design can finish in one call.
+const FLASH_MAX_OUTPUT: u32 = 393_216;
+
 struct Transport {
     endpoint: &'static str,
     seconds: u64,
@@ -27,8 +31,9 @@ impl Provider {
         match self {
             Self::Chat(ChatProvider::DeepSeek) => Transport {
                 endpoint: "https://api.deepseek.com/chat/completions",
-                seconds: 45,
-                max_response: 128 * 1024,
+                seconds: 180,
+                // Bound the raw wire response separately from design validation.
+                max_response: 8 * 1024 * 1024,
             },
             Self::Sunburst => Transport {
                 endpoint: "https://api.openai.com/v1/images/generations",
@@ -73,7 +78,7 @@ pub(super) fn payload(brief: &Brief) -> Value {
     };
     let instruction = format!("{INSTRUCTIONS}\n{style} Width: {} px.", brief.width);
     let user = reference(brief.prompt.trim(), brief.image.as_deref());
-    chat(&instruction, user, 3600)
+    chat(&instruction, user)
 }
 
 pub(super) fn reference(prompt: &str, image: Option<&str>) -> Value {
@@ -86,11 +91,11 @@ pub(super) fn reference(prompt: &str, image: Option<&str>) -> Value {
     }
 }
 
-pub(super) fn chat(instruction: &str, user: Value, tokens: u16) -> Value {
+pub(super) fn chat(instruction: &str, user: Value) -> Value {
     json!({
         "model":"deepseek-flash",
         "thinking":{"type":"disabled"},
-        "max_tokens": tokens,
+        "max_tokens": FLASH_MAX_OUTPUT,
         "messages":[{"role":"system","content":instruction}, {"role":"user","content":user}],
         "response_format":{"type":"json_object"},
     })
@@ -225,8 +230,8 @@ mod tests {
     fn chat_and_image_generation_have_distinct_endpoints_and_limits() {
         let chat = Provider::Chat(ChatProvider::DeepSeek).transport();
         assert_eq!(chat.endpoint, "https://api.deepseek.com/chat/completions");
-        assert_eq!(chat.max_response, 128 * 1024);
-        assert_eq!(chat.seconds, 45);
+        assert_eq!(chat.max_response, 8 * 1024 * 1024);
+        assert_eq!(chat.seconds, 180);
         let image = Provider::Sunburst.transport();
         assert_eq!(
             image.endpoint,
@@ -253,7 +258,7 @@ mod tests {
             assert_eq!(body["response_format"]["type"], "json_object");
             assert!(body.get("tools").is_none());
             assert_eq!(body["model"], "deepseek-flash");
-            assert_eq!(body["max_tokens"], 3600);
+            assert_eq!(body["max_tokens"], 393_216);
             assert_eq!(body["thinking"]["type"], "disabled");
         }
     }

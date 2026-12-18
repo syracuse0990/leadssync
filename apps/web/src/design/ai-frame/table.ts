@@ -9,6 +9,7 @@ export interface TableData {
   columns: string[]
   rows: string[][]
   accent: string
+  pagination?: boolean
 }
 
 type Theme = {
@@ -181,12 +182,15 @@ export function tableDrawing(
     ) &&
     !/\b(id|code|number|email|phone)\b/i.test(columns[0]) &&
     width >= 320
-  function identity(name: string, x: number, cy: number, w: number, i: number) {
+  const surname = columns.findIndex(
+    (name, i) => i > 0 && /^(?:last name|surname|family name)$/i.test(name.trim()),
+  )
+  function identity(x: number, cy: number, w: number, i: number) {
+    const name = rows[i][0]
     if (avatar) {
       const parts = name.trim().split(/\s+/)
-      const initials =
-        (Array.from(parts[0])[0] ?? '') +
-        (parts.length > 1 ? Array.from(parts[parts.length - 1])[0] : '')
+      const last = rows[i][surname]?.trim() || (parts.length > 1 ? parts[parts.length - 1] : '')
+      const initials = (Array.from(parts[0])[0] ?? '') + (Array.from(last)[0] ?? '')
       const colors = [accent, '#078373', '#bb6421', '#326bc8', '#a23b7b']
       const tone = colors[i % colors.length],
         fill = mix(surface, tone, 0.14)
@@ -195,6 +199,14 @@ export function tableDrawing(
     }
     const offset = avatar ? 42 : 0
     text(name, x + offset, cy, w - offset, bodySize, ink, 605)
+  }
+
+  function rowAction(value: string, x: number, cy: number, w: number) {
+    const bg = mix(surface, accent, 0.09)
+    const size = Math.min(w, Math.max(32, Math.ceil(measure(value, 12, 600)) + 28))
+    const start = x + Math.round((w - size) / 2)
+    box('Row action', start, cy - 14, size, 28, bg, corner)
+    text(value, start + 6, cy, size - 12, 12, readable(accent, bg), 600, 'center')
   }
 
   const titleY = short ? 28 : narrow ? 39 : 64
@@ -241,7 +253,11 @@ export function tableDrawing(
   const cellSpace = inner - gap * (columns.length - 1)
   const digits = /^(?:amount|total|balance|cost|value|spent|price|quantity|qty|count|orders)\b/i
   const badge = columns.findIndex((name, i) => i > 0 && /\b(status|stage|priority|state)\b/i.test(name))
-  const minimum = columns.map((_, i) => (i === badge ? 90 : i === 0 && avatar ? 142 : 80))
+  const actions = columns.findIndex((name, i) => i > 0 && /^actions?$/i.test(name.trim()))
+  const minimum = columns.map((name, i) => {
+    const base = i === badge ? 90 : i === 0 && avatar ? 142 : 80
+    return Math.max(base, Math.min(140, Math.ceil(measure(name, 13, 590)) + 4))
+  })
   const spare = cellSpace - minimum.reduce((a, b) => a + b, 0)
   // A narrow screen groups fields under each record to keep the text readable.
   const stacked = narrow || spare < 32
@@ -250,7 +266,9 @@ export function tableDrawing(
   const bodyY = top + toolbar + heading
   const available = height - margin - bodyY - footer
   const cardHeight = 52 + details.length * 23
-  const shown = Math.max(1, Math.min(rows.length, Math.floor(available / (stacked ? cardHeight : 38))))
+  const capacity = Math.floor(available / (stacked ? cardHeight : 38))
+  const pageSize = table.pagination ? Math.min(6, capacity) : capacity
+  const shown = Math.max(1, Math.min(rows.length, pageSize))
   const rowH = Math.min(stacked ? cardHeight : 70, Math.floor(available / shown))
   const end = bodyY + shown * rowH
   box('Table', margin, top, width - margin * 2, end + footer - top, surface, radius, border)
@@ -279,20 +297,30 @@ export function tableDrawing(
       const y = bodyY + i * rowH
       box('Row divider', left, y, inner, 1, border)
       const center = y + Math.min(25, rowH / 2)
-      identity(row[0], left, center, inner - (badge < 0 ? 0 : chipW + 8), i)
+      identity(left, center, inner - (badge < 0 ? 0 : chipW + 8), i)
       if (badge >= 0) status(row[badge], right - chipW, center, chipW, true)
       details.forEach((idx, j) => {
         const line = y + 54 + j * 23
         if (line + 11 > y + rowH) return
         text(columns[idx], left, line, labelW - 6, 12, muted)
-        text(row[idx], left + labelW, line, inner - labelW, 13, ink, 480, 'right')
+        const color = idx === actions ? readable(accent, surface) : ink
+        text(
+          row[idx],
+          left + labelW,
+          line,
+          inner - labelW,
+          13,
+          color,
+          idx === actions ? 600 : 480,
+          'right',
+        )
       })
     })
   } else {
     box('Table header', margin + 1, bodyY - heading, width - margin * 2 - 2, heading, strip)
     const headingColor = readable(muted, strip)
     const demand = columns.map((name, i) => {
-      const extra = i === badge ? 32 : i === 0 && avatar ? 42 : 0
+      const extra = i === badge ? 32 : i === 0 && avatar ? 42 : i === actions ? 28 : 0
       const need = Math.max(
         measure(name, 13, 590),
         ...rows.map((row) => measure(row[i], bodySize, 530) + extra),
@@ -307,13 +335,14 @@ export function tableDrawing(
         col === columns.length - 1
           ? right - x
           : minimum[col] + Math.floor(even + Math.min(1, spare / total) * demand[col])
-      const align = col > 0 && digits.test(name) ? 'right' : 'left'
+      const align = col === actions ? 'center' : col > 0 && digits.test(name) ? 'right' : 'left'
       text(name, x, bodyY - heading / 2, w, 13, headingColor, 590, align)
       rows.slice(0, shown).forEach((row, i) => {
         const center = bodyY + (i + 0.5) * rowH
         const value = row[col]
-        if (col === 0) identity(value, x, center, w, i)
+        if (col === 0) identity(x, center, w, i)
         else if (col === badge) status(value, x, center, w)
+        else if (col === actions) rowAction(value, x, center, w)
         else
           text(
             value,
@@ -338,9 +367,27 @@ export function tableDrawing(
     pages > 1
       ? '1–' + shown + ' of ' + rows.length
       : rows.length + (rows.length === 1 ? ' record' : ' records')
-  text(count, left, baseline, inner - 108, 12, muted)
-  icon('Previous', right - 104, baseline, disabled)
-  text('1 / ' + pages, right - 81, baseline, 58, 12, ink, 570, 'center')
-  icon('Next', right - 17, baseline, pages > 1 ? ink : disabled)
+  const labels =
+    pages > 4 ? ['1', '2', '…', String(pages)] : Array.from({ length: pages }, (_, i) => String(i + 1))
+  const pagerWidth = (labels.length + 2) * 36 - 6
+  if (table.pagination && inner >= pagerWidth + 88) {
+    const start = right - pagerWidth
+    const active = readable(accent, surface, 3)
+    text(count, left, baseline, inner - pagerWidth - 10, 12, muted)
+    box('Previous page', start, baseline - 15, 30, 30, surface, corner, border)
+    icon('Previous', start + 7, baseline, disabled, 16)
+    labels.forEach((label, i) => {
+      const x = start + 36 * (i + 1)
+      if (i === 0) box('Current page', x, baseline - 15, 30, 30, active, corner)
+      text(label, x, baseline, 30, 12, i === 0 ? readable('#ffffff', active) : ink, 600, 'center')
+    })
+    box('Next page', right - 30, baseline - 15, 30, 30, surface, corner, border)
+    icon('Next', right - 23, baseline, pages > 1 ? ink : disabled, 16)
+  } else {
+    text(count, left, baseline, inner - 108, 12, muted)
+    icon('Previous', right - 104, baseline, disabled)
+    text('1 / ' + pages, right - 81, baseline, 58, 12, ink, 570, 'center')
+    icon('Next', right - 17, baseline, pages > 1 ? ink : disabled)
+  }
   return layers
 }

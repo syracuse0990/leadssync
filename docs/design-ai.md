@@ -19,7 +19,7 @@ LoadCredential=deepseek.key:/etc/leadssync/deepseek.key
 LoadCredential=openai.key:/etc/leadssync/openai.key
 ```
 
-After a unit change run `systemctl daemon-reload` and restart `leadssync-api`. To rotate a key, replace the protected file and restart the API. Keep keys out of source control, command arguments, client-side variables and logs. DeepSeek handles all structured drafts through Chat Completions. OpenAI handles only PNG generation through the Images API. Each endpoint and model is fixed in Rust. A missing key disables its tools. The API supplies the credential and JSON through a private stdin pipe to the system curl executable, disables user curl configuration and does not follow redirects. The API allows 45 seconds for DeepSeek and 180 seconds for Sunburst. The LeadsSync proxy allows 200 seconds for design file requests. The existing 256 KiB body limit is sufficient.
+After a unit change run `systemctl daemon-reload` and restart `leadssync-api`. To rotate a key, replace the protected file and restart the API. Keep keys out of source control, command arguments, client-side variables and logs. DeepSeek handles all structured drafts through Chat Completions. OpenAI handles only PNG generation through the Images API. Each endpoint and model is fixed in Rust. A missing key disables its tools. The API supplies the credential and JSON through a private stdin pipe to the system curl executable, disables user curl configuration and does not follow redirects. The API allows 180 seconds for each provider. The LeadsSync proxy allows 200 seconds for design file requests. The existing 256 KiB body limit is sufficient.
 
 ## API
 
@@ -57,7 +57,7 @@ A successful response contains `name`, `height`, `background` and `layers`. Each
 
 The editor matches frames locally on the current page. The optional `reference` contains one frame's `name`, inline JPEG `image` (up to 180,000 characters), `colors` (up to 12), `navigation` labels (up to 16), optional `active` label and reserved `sidebar` width. Start fresh omits this object. When the editor detects a reusable sidebar, it copies the visible navigation locally and leaves the remaining width for generated content.
 
-The response includes `name`, `background` and validated `layers`. An optional `table` supplies 2–6 columns and 1–10 rows of example data. The client renders as many rows as fit. The optional `sourceLabel` and `returnLabel` are suggestions. The editor resolves them against available layers, preserves existing links and lets the user test the draft before applying it. Generating a draft does not update the stored file.
+The response includes `name`, `background` and validated `layers`. For an explicit data table, the API requests a single `table` object with 2–12 columns and 1–10 rows of example data. It preserves comma-separated headings, converts numeric and boolean cells to text and discards decorative avatar data. The editor draws initials, action buttons and pagination locally. With `pagination` enabled the preview shows up to six rows on the first page. The optional `sourceLabel` and `returnLabel` are suggestions. The editor resolves them against available layers, preserves existing links and lets the user test the draft before applying it. Generating a draft does not update the stored file.
 
 ## Generate a PNG
 
@@ -111,7 +111,7 @@ The server rejects unsupported structures, malformed arithmetic and truncated re
 
 ## Cost and failure handling
 
-Per API process, both providers and all five generation routes share limits of 6 attempts per minute and 60 per rolling 24 hours per workspace. Across all workspaces the limits are 20 per minute and 300 per rolling 24 hours. Up to four requests may run concurrently. Screen, frame and Make generation allow 3,600 completion tokens and motion allows 1,600. The provider reply limit is 128 KiB for structured drafts and 14 MiB for the encoded image response. Failures after contacting a provider count toward the limits. There is no automatic retry or automatic transfer to another provider.
+Per API process, both providers and all five generation routes share limits of 6 attempts per minute and 60 per rolling 24 hours per workspace. Across all workspaces the limits are 20 per minute and 300 per rolling 24 hours. Up to four requests may run concurrently. All Design calls to DeepSeek Flash request the [model maximum of 393,216 output tokens](https://api-docs.deepseek.com/api/create-chat-completion/). Omitting `max_tokens` would select the smaller default. The model can finish earlier. The API still checks the returned structure and bounds the wire response at 8 MiB for structured drafts and 14 MiB for encoded images. Failures after contacting a provider count toward the limits. There is no automatic retry or automatic transfer to another provider.
 
 These limits reset at service restart. Use provider billing controls and enforce shared limits if running multiple API replicas. The service keeps only workspace IDs and timestamps for rate limiting. Provider-side data handling follows the chosen provider's policies.
 

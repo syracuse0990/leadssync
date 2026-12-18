@@ -82,7 +82,7 @@ fn payload(request: Request) -> Result<Value> {
         instruction["current"] = json!(current);
     }
     let user = provider::reference(&instruction.to_string(), request.image.as_deref());
-    Ok(provider::chat(INSTRUCTIONS, user, 3600))
+    Ok(provider::chat(INSTRUCTIONS, user))
 }
 
 fn parse(body: &[u8]) -> Result<Spec> {
