@@ -1,0 +1,135 @@
+.module-tabs {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(13px, 1.7vw, 34px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.module-tabs nav {
+  flex: none;
+}
+.module-summary-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  height: 50px;
+  color: #636c7e;
+  font-weight: 520;
+}
+.module-summary-tab:is([aria-pressed='true'], :hover) {
+  color: var(--accent);
+}
+.module-summary-tab[aria-pressed='true'] {
+  box-shadow: inset 0 -2.5px var(--accent);
+}
+.module-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+.module-summary.dash {
+  height: auto;
+  overflow: visible;
+}
+.module-summary > header {
+  margin-bottom: 16px;
+}
+.module-summary > header h2 {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.module-summary > header p {
+  color: var(--muted);
+  margin-top: 5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ms-progress {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ms-progress h2 {
+  color: var(--ink);
+}
+.ms-progress .dash-meter {
+  margin: 0 20px;
+  height: 8px;
+}
+.ms-progress .dash-meter span {
+  background: #20af82;
+}
+.ms-counts {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+}
+.ms-counts strong {
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 15px;
+  margin-right: 3px;
+}
+.ms-counts [data-late='true'] strong {
+  color: #bd3d3d;
+}
+.embedded-tasks {
+  padding-top: 10px;
+}
+.embedded-tasks .heading {
+  justify-content: flex-end;
+  margin-bottom: 2px;
+}
+@media (max-width: 1250px) {
+  .project-actions .module-gear {
+    width: 35px;
+    padding: 0;
+  }
+  .module-gear span {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .module-tabs {
+    width: 100%;
+    border-bottom: 1px solid var(--edge);
+    gap: 15px;
+  }
+  .module-tabs nav {
+    width: auto;
+    flex: 1;
+    gap: 16px;
+    border: 0;
+  }
+  .module-summary-tab {
+    height: 43px;
+    font-size: 13px;
+  }
+  .module-tabs nav button,
+  .module-summary-tab {
+    white-space: nowrap;
+  }
+  .module-tabs nav button svg,
+  .module-summary-tab svg {
+    display: none;
+  }
+  .ms-counts {
+    padding: 12px;
+    gap: 9px;
+  }
+}
+@media (max-width: 420px) {
+  .module-tabs,
+  .module-tabs nav {
+    gap: 10px;
+  }
+  .module-tabs nav button,
+  .module-summary-tab {
+    font-size: 12px;
+    padding: 0;
+  }
+  .project-actions:has(.module-gear) .avatars,
+  .embedded-tasks .project-actions .avatars {
+    display: none;
+  }
+}

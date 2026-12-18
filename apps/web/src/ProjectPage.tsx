@@ -5,6 +5,8 @@ import {
   Ellipsis,
   FolderPlus,
   FolderPen,
+  LayoutDashboard,
+  Settings,
   Pencil,
   Plus,
   Search,
@@ -23,6 +25,8 @@ import { rank, type WorkspaceStore } from './workspace'
 import { Popover, useLocalState } from './ui'
 import { matches, type ShowPanel } from './dialogs'
 import { allViews, projectViews, selectedView, viewIcons, type ViewPreference } from './projects/views'
+import { ModuleSummary } from './modules/ModuleSummary'
+import { DexModule } from './dex/DexModule'
 
 const otherViews = { Calendar: CalendarView, Timeline: TimelineView }
 const sortLabels = {
@@ -50,6 +54,7 @@ const fields: Record<keyof DisplayOptions, string> = {
 }
 type Filters = { status?: Status; priority?: Priority; assignee?: string; tag?: string }
 type Props = {
+  demo: boolean
   data: Snapshot
   project: Project
   module: ProjectModule
@@ -65,7 +70,26 @@ type Props = {
   deleteColumn: WorkspaceStore['deleteColumn']
   notify: WorkspaceStore['notify']
 }
-export function ProjectPage({
+export function ProjectPage(props: Props) {
+  const { data, project, module, manageModule, demo, open } = props
+  if (module.methodology === 'dex')
+    return (
+      <DexModule
+        data={data}
+        project={project}
+        module={module}
+        demo={demo}
+        open={open}
+        settings={() => manageModule(project, module)}
+      >
+        <TaskViews {...props} embedded />
+      </DexModule>
+    )
+  return <TaskViews {...props} />
+}
+
+function TaskViews({
+  embedded,
   data,
   project,
   module,
@@ -80,7 +104,8 @@ export function ProjectPage({
   saveColumn,
   deleteColumn,
   notify,
-}: Props) {
+}: Props & { embedded?: boolean }) {
+  const [summary, showSummary] = useState(false)
   const views = projectViews(project.views)
   const configuration = views.join(',')
   const [preference, remember] = useLocalState<ViewPreference>('view.' + project.id, {
@@ -137,65 +162,79 @@ export function ProjectPage({
 
   return (
     <>
-      <section className="project-header">
+      <section className={'project-header' + (embedded ? ' embedded-tasks' : '')}>
         <div className="heading">
-          <div className="heading-title">
-            <h1 title={project.description || project.name}>{project.name}</h1>
-            <button
-              className="icon-btn"
-              title={starred ? 'Unstar project' : 'Star project'}
-              aria-pressed={starred}
-              disabled={ordering}
-              onClick={toggleFavorite}
-            >
-              <Star
-                size={19}
-                fill={starred ? '#ffc44e' : 'none'}
-                color={starred ? '#f3ab29' : 'currentColor'}
-              />
-            </button>
-            <Popover label="Project options" trigger={<Ellipsis size={20} />} align="left">
-              {(close) => (
-                <>
-                  <button
-                    onClick={() => {
-                      close()
-                      manageModule(project)
-                    }}
-                  >
-                    <FolderPlus /> Add module
-                  </button>
-                  <button
-                    onClick={() => {
-                      close()
-                      manageModule(project, module)
-                    }}
-                  >
-                    <FolderPen /> Edit module
-                  </button>
-                  <button
-                    onClick={() => {
-                      close()
-                      show('project')
-                    }}
-                  >
-                    <Pencil /> Project settings
-                  </button>
-                  <button
-                    disabled={ordering}
-                    onClick={() => {
-                      close()
-                      toggleFavorite()
-                    }}
-                  >
-                    <Star />
-                    {starred ? 'Unstar' : 'Star'} project
-                  </button>
-                </>
-              )}
-            </Popover>
-          </div>
+          {!embedded && (
+            <div className="heading-title">
+              <h1 title={project.description || project.name}>{project.name}</h1>
+              <button
+                className="icon-btn"
+                title={starred ? 'Unstar project' : 'Star project'}
+                aria-pressed={starred}
+                disabled={ordering}
+                onClick={toggleFavorite}
+              >
+                <Star
+                  size={19}
+                  fill={starred ? '#ffc44e' : 'none'}
+                  color={starred ? '#f3ab29' : 'currentColor'}
+                />
+              </button>
+              <Popover label="Project options" trigger={<Ellipsis size={20} />} align="left">
+                {(close) => (
+                  <>
+                    <button
+                      onClick={() => {
+                        close()
+                        manageModule(project)
+                      }}
+                    >
+                      <FolderPlus /> Add module
+                    </button>
+                    <button
+                      onClick={() => {
+                        close()
+                        manageModule(project, module)
+                      }}
+                    >
+                      <FolderPen /> Edit module
+                    </button>
+                    <button
+                      onClick={() => {
+                        close()
+                        show('project')
+                      }}
+                    >
+                      <Pencil /> Project settings
+                    </button>
+                    <button
+                      disabled={ordering}
+                      onClick={() => {
+                        close()
+                        toggleFavorite()
+                      }}
+                    >
+                      <Star />
+                      {starred ? 'Unstar' : 'Star'} project
+                    </button>
+                  </>
+                )}
+              </Popover>
+            </div>
+          )}
           <div className="project-actions">
+            {!embedded && (
+              <button
+                type="button"
+                title="Module settings"
+                aria-label="Module settings"
+                className="secondary module-gear"
+                onClick={() => manageModule(project, module)}
+              >
+                <Settings size={16} />
+                <span>Module settings</span>
+              </button>
+            )}
             <button className="avatars" aria-label="View team members" onClick={() => show('team')}>
               {data.members.slice(0, 4).map((m) => (
                 <Avatar key={m.id} member={m} size={32} />
@@ -216,223 +255,251 @@ export function ProjectPage({
           </div>
         </div>
         <div className="view-nav">
-          <nav aria-label="Project views">
-            {allViews
-              .filter((key) => views.includes(key))
-              .map((key) => {
-                const Icon = viewIcons[key]
-                return (
-                  <button
-                    key={key}
-                    className={key === view ? 'active' : ''}
-                    aria-pressed={key === view}
-                    onClick={() => remember({ configuration, view: key })}
-                  >
-                    <Icon size={17} />
-                    {key}
-                  </button>
-                )
-              })}
-          </nav>
-          <div className="tools">
-            {search ? (
-              <div className="quick-find">
-                <input
-                  aria-label="Search tasks"
-                  placeholder="Search tasks…"
-                  autoFocus
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      searching(false)
-                      setQuery('')
-                    }
-                  }}
-                />
-                <button
-                  className="icon-btn"
-                  onClick={() => {
-                    searching(false)
-                    setQuery('')
-                  }}
-                  aria-label="Close search"
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            ) : (
-              <button className="icon-btn" title="Search tasks" onClick={() => searching(true)}>
-                <Search size={17} />
+          <div className="module-tabs">
+            {!embedded && (
+              <button
+                type="button"
+                className="module-summary-tab"
+                aria-pressed={summary}
+                onClick={() => showSummary(true)}
+              >
+                <LayoutDashboard size={16} />
+                Summary
               </button>
             )}
-            <Popover
-              label="Filter tasks"
-              trigger={
-                <>
-                  <SlidersHorizontal size={16} />
-                  <span>Filter{filterCount ? ' (' + filterCount + ')' : ''}</span>
-                </>
-              }
-              className={'tool' + (filterCount ? ' applied' : '')}
-              width={246}
-            >
-              {(close) => (
-                <div className="stack filter">
-                  <strong>Filter tasks</strong>
-                  <label>
-                    Assignee
-                    <select
-                      value={filters.assignee ?? ''}
-                      onChange={(e) => setFilters({ ...filters, assignee: e.target.value || undefined })}
+            <nav aria-label="Project views">
+              {allViews
+                .filter((key) => views.includes(key))
+                .map((key) => {
+                  const Icon = viewIcons[key]
+                  return (
+                    <button
+                      key={key}
+                      className={!summary && key === view ? 'active' : ''}
+                      aria-pressed={!summary && key === view}
+                      onClick={() => {
+                        showSummary(false)
+                        remember({ configuration, view: key })
+                      }}
                     >
-                      <option value="">Everyone</option>
-                      <option value="unassigned">Unassigned</option>
-                      {data.members.map((m) => (
-                        <option value={m.id} key={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Priority
-                    <select
-                      value={filters.priority ?? ''}
-                      onChange={(e) =>
-                        setFilters({ ...filters, priority: (e.target.value || undefined) as Priority })
+                      <Icon size={17} />
+                      {key}
+                    </button>
+                  )
+                })}
+            </nav>
+          </div>
+          {!summary && (
+            <div className="tools">
+              {search ? (
+                <div className="quick-find">
+                  <input
+                    aria-label="Search tasks"
+                    placeholder="Search tasks…"
+                    autoFocus
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        searching(false)
+                        setQuery('')
                       }
-                    >
-                      <option value="">Any priority</option>
-                      {priorityKeys.map((p) => (
-                        <option key={p} value={p}>
-                          {priorities[p].label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Status
-                    <select
-                      value={filters.status ?? ''}
-                      onChange={(e) => setFilters({ ...filters, status: e.target.value || undefined })}
-                    >
-                      <option value="">All statuses</option>
-                      {projectStatuses(project).map((status) => (
-                        <option key={status.id} value={status.id}>
-                          {status.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Tag
-                    <select
-                      value={filters.tag ?? ''}
-                      onChange={(e) => setFilters({ ...filters, tag: e.target.value || undefined })}
-                    >
-                      <option value="">All tags</option>
-                      {tags.map((t) => (
-                        <option key={t}>{t}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <footer>
-                    <button className="text-link" onClick={clear}>
-                      Reset
-                    </button>
-                    <button className="primary" onClick={close}>
-                      Done
-                    </button>
-                  </footer>
+                    }}
+                  />
+                  <button
+                    className="icon-btn"
+                    onClick={() => {
+                      searching(false)
+                      setQuery('')
+                    }}
+                    aria-label="Close search"
+                  >
+                    <X size={15} />
+                  </button>
                 </div>
+              ) : (
+                <button className="icon-btn" title="Search tasks" onClick={() => searching(true)}>
+                  <Search size={17} />
+                </button>
               )}
-            </Popover>
-            {!['Timeline', 'Calendar'].includes(view) && (
               <Popover
-                label="Sort tasks"
+                label="Filter tasks"
                 trigger={
                   <>
-                    <ArrowDownUp size={16} />
-                    <span>Sort</span>
+                    <SlidersHorizontal size={16} />
+                    <span>Filter{filterCount ? ' (' + filterCount + ')' : ''}</span>
                   </>
                 }
-                className={'tool' + (sort !== 'manual' ? ' applied' : '')}
+                className={'tool' + (filterCount ? ' applied' : '')}
+                width={246}
               >
                 {(close) => (
-                  <>
-                    <small>Sort by</small>
-                    {(Object.keys(sortLabels) as Sort[]).map((key) => (
-                      <button
-                        key={key}
-                        onClick={() => {
-                          setSort(key)
-                          close()
-                        }}
+                  <div className="stack filter">
+                    <strong>Filter tasks</strong>
+                    <label>
+                      Assignee
+                      <select
+                        value={filters.assignee ?? ''}
+                        onChange={(e) =>
+                          setFilters({ ...filters, assignee: e.target.value || undefined })
+                        }
                       >
-                        {sortLabels[key]}
-                        {sort === key && <Check className="trailing" />}
+                        <option value="">Everyone</option>
+                        <option value="unassigned">Unassigned</option>
+                        {data.members.map((m) => (
+                          <option value={m.id} key={m.id}>
+                            {m.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Priority
+                      <select
+                        value={filters.priority ?? ''}
+                        onChange={(e) =>
+                          setFilters({ ...filters, priority: (e.target.value || undefined) as Priority })
+                        }
+                      >
+                        <option value="">Any priority</option>
+                        {priorityKeys.map((p) => (
+                          <option key={p} value={p}>
+                            {priorities[p].label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Status
+                      <select
+                        value={filters.status ?? ''}
+                        onChange={(e) => setFilters({ ...filters, status: e.target.value || undefined })}
+                      >
+                        <option value="">All statuses</option>
+                        {projectStatuses(project).map((status) => (
+                          <option key={status.id} value={status.id}>
+                            {status.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Tag
+                      <select
+                        value={filters.tag ?? ''}
+                        onChange={(e) => setFilters({ ...filters, tag: e.target.value || undefined })}
+                      >
+                        <option value="">All tags</option>
+                        {tags.map((t) => (
+                          <option key={t}>{t}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <footer>
+                      <button className="text-link" onClick={clear}>
+                        Reset
                       </button>
-                    ))}
-                  </>
+                      <button className="primary" onClick={close}>
+                        Done
+                      </button>
+                    </footer>
+                  </div>
                 )}
               </Popover>
-            )}
-            {view === 'Board' && (
-              <>
-                <span className="divider" />
-                <Popover label="Board settings" trigger={<Settings2 size={18} />}>
-                  {() => (
+              {!['Timeline', 'Calendar'].includes(view) && (
+                <Popover
+                  label="Sort tasks"
+                  trigger={
                     <>
-                      <small>Show on cards</small>
-                      {(Object.keys(fields) as (keyof DisplayOptions)[]).map((key) => (
+                      <ArrowDownUp size={16} />
+                      <span>Sort</span>
+                    </>
+                  }
+                  className={'tool' + (sort !== 'manual' ? ' applied' : '')}
+                >
+                  {(close) => (
+                    <>
+                      <small>Sort by</small>
+                      {(Object.keys(sortLabels) as Sort[]).map((key) => (
                         <button
                           key={key}
-                          aria-pressed={options[key]}
-                          onClick={() => setOptions({ ...options, [key]: !options[key] })}
+                          onClick={() => {
+                            setSort(key)
+                            close()
+                          }}
                         >
-                          {fields[key]}
-                          {options[key] && <Check className="trailing" />}
+                          {sortLabels[key]}
+                          {sort === key && <Check className="trailing" />}
                         </button>
                       ))}
                     </>
                   )}
                 </Popover>
-              </>
-            )}
-          </div>
+              )}
+              {view === 'Board' && (
+                <>
+                  <span className="divider" />
+                  <Popover label="Board settings" trigger={<Settings2 size={18} />}>
+                    {() => (
+                      <>
+                        <small>Show on cards</small>
+                        {(Object.keys(fields) as (keyof DisplayOptions)[]).map((key) => (
+                          <button
+                            key={key}
+                            aria-pressed={options[key]}
+                            onClick={() => setOptions({ ...options, [key]: !options[key] })}
+                          >
+                            {fields[key]}
+                            {options[key] && <Check className="trailing" />}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </Popover>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </section>
-      {(filterCount > 0 || query) && (
-        <div className="filtered">
-          {tasks.length} of {moduleTasks.length} tasks
-          <button className="text-link" onClick={clear}>
-            Clear filters <X size={13} />
-          </button>
+      {summary ? (
+        <div className="section-area flow">
+          <ModuleSummary data={data} project={project} module={module} open={open} />
         </div>
+      ) : (
+        <>
+          {(filterCount > 0 || query) && (
+            <div className="filtered">
+              {tasks.length} of {moduleTasks.length} tasks
+              <button className="text-link" onClick={clear}>
+                Clear filters <X size={13} />
+              </button>
+            </div>
+          )}
+          <div className="canvas">
+            {view === 'List' ? (
+              <ListView
+                {...shared}
+                allTasks={moduleTasks}
+                add={add}
+                saveColumn={saveColumn}
+                deleteColumn={deleteColumn}
+                notify={notify}
+              />
+            ) : Alternate ? (
+              <Alternate {...shared} />
+            ) : (
+              <Board
+                {...shared}
+                comments={comments}
+                options={options}
+                manual={sort === 'manual'}
+                createIn={(status) => add({ status })}
+              />
+            )}
+          </div>
+        </>
       )}
-      <div className="canvas">
-        {view === 'List' ? (
-          <ListView
-            {...shared}
-            allTasks={moduleTasks}
-            add={add}
-            saveColumn={saveColumn}
-            deleteColumn={deleteColumn}
-            notify={notify}
-          />
-        ) : Alternate ? (
-          <Alternate {...shared} />
-        ) : (
-          <Board
-            {...shared}
-            comments={comments}
-            options={options}
-            manual={sort === 'manual'}
-            createIn={(status) => add({ status })}
-          />
-        )}
-      </div>
     </>
   )
 }

@@ -62,6 +62,8 @@ runuser -u leadssync -- /usr/lib/postgresql/16/bin/psql \
 5. Apply both LeadsSync virtual host files for public links. Exclude `/s/` and `/api/shared/` paths from proxy, analytics and access logs. Test with a synthetic 64-character lowercase hex token. The page must load the unavailable-link screen with no indexing or referrer and the API must return 404. The token should be absent from the access log.
 6. Migration 0013 needs PostgreSQL 13+ and UTF-8. Check that each existing task has a module in its project after migration. Install the updated LeadsSync HTTPS rewrite rules and test the overview `/demo/website-redesign/`, module `/demo/website-redesign/general/` and task `/demo/website-redesign/general/tasks/web-18` on refresh. The old demo task URL must resolve to the last path. Signed-in URLs omit the demo prefix. Keep reserved namespaces aligned with the migration and `apps/web/src/modules/slugs.ts`.
 
+7. Migrations 0016–0018 add module settings, Dex documents, public reviews and evidence storage. Use PostgreSQL 15 or newer for column-specific foreign key actions. Existing modules start with Default. Apply the updated HTTPS site rule for `/s/ui/{token}` and the 25 MiB upload exception for `/api/modules/{id}/files`. Check an invalid synthetic review token loads the unavailable screen and that both the page and API URL are excluded from access logs. Keep the remaining request limits unchanged.
+
 The tested Windows cross-build uses the Rust-provided linker and a static musl target.
 
 ```powershell

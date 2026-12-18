@@ -355,6 +355,7 @@ function Workspace({
       } else if (
         e.key === 'c' &&
         visible &&
+        activeModule?.methodology !== 'dex' &&
         project &&
         activeModule &&
         !e.ctrlKey &&
@@ -726,7 +727,8 @@ function Workspace({
           (visible || (route.taskId && route.view?.section === 'Projects')) && (
             <KeepView mode={visible ? 'visible' : 'hidden'}>
               <ProjectPage
-                key={activeModule.id}
+                key={activeModule.id + (activeModule.methodology ?? 'default')}
+                demo={demo}
                 project={project}
                 module={activeModule}
                 manageModule={manageModule}
@@ -777,17 +779,18 @@ function Workspace({
           key={managedModule?.id ?? managedProject.id}
           demo={demo}
           project={managedProject}
+          members={data.members}
           module={managedModule}
           taskCount={
             managedModule ? data.tasks.filter((t) => t.moduleId === managedModule.id).length : 0
           }
           canDelete={user.role === 'owner'}
           onClose={() => manage(undefined)}
-          onSave={async (name) => {
-            const saved = await store.saveModule(managedProject.id, name, managedModule?.id)
+          onSave={async (name, settings) => {
+            const saved = await store.saveModule(managedProject.id, name, settings, managedModule?.id)
             manage(undefined)
             if (!managedModule) go(managedProject, saved)
-            notify(managedModule ? 'Module renamed' : 'Module created')
+            notify(managedModule ? 'Module settings saved' : 'Module created')
           }}
           onDelete={async () => {
             if (!managedModule) return

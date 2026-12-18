@@ -5,6 +5,7 @@ mod auth;
 mod branding;
 mod columns;
 mod delivery;
+mod dex;
 mod error;
 mod limits;
 mod maintenance;
@@ -137,6 +138,7 @@ fn router(app: App) -> Router {
         .merge(attendance::routes())
         .merge(maintenance::routes())
         .merge(modules::routes())
+        .merge(dex::routes())
         .merge(ordering::routes())
         .merge(shares::routes())
         .merge(team::routes())

@@ -29,6 +29,10 @@ Only the Account Holder sees **Pending** and **Invites** in [Team](docs/saas-api
 
 ### Projects and modules
 
+Each module has a **Summary** with its own task progress, deadlines and workload. Open **Module settings** from the module header or use the menu beside its sidebar link. Give the module a description and select a methodology. **Default** keeps the project's task views. **Dex** adds requirements, design review, delivery and user journey documentation. A single project can use both methodologies in different modules.
+
+See [Using Dex](docs/dex.md) for reviewer access, revisions and what each handoff records.
+
 Select a project name to open its overview. Choose a task count to list the matching work, or open a module to see its tasks and subtasks. **People** includes anyone who has an assignment, created a task or commented on one. Filter by module and expand a person to see the tasks behind those numbers. Completed and overdue counts in each person's row refer to assigned work. An open task becomes overdue the day after its due date in the viewer's local calendar.
 
 Use the chevron beside a project to expand or collapse it. Choose **+** on the project row to add a module, or use the menu beside a module to rename it. Account Holders can remove empty modules while keeping at least one per project.

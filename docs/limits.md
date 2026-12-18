@@ -17,6 +17,8 @@ Each account belongs to a single workspace. The owner counts as a member.
 | Dropdown column | 1–50 unique choices | Update affected tasks before removing an option in use. |
 | Workspace | 1,000 tasks | New task creation stops. Existing tasks remain editable. |
 | Project | 1–100 modules | Names accept 1–80 characters. Only empty modules can be removed. |
+| Module | 1,000 characters of description | Each Dex document supports up to 100 stakeholders, 300 requirements and 100 UI revisions within a 1 MiB document. Binary files are stored separately. |
+| Dex | 12 files per requirement or revision | Files use the same size limits and workspace quota as task attachments. Draft files expire after 24 hours. |
 | Task | 12 task attachments | Comment images have their own limit. |
 | Comment | 6 images, 25 MiB combined | PNG, JPEG, GIF, WebP or AVIF. Images count against workspace storage and file count. |
 | Task | One public link, 1 to 8,760 hours | Creating another link invalidates the previous one. |

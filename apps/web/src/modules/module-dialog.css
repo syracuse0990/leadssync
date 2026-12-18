@@ -29,6 +29,70 @@
   border-top: 1px solid var(--edge);
   padding-top: 16px;
 }
+.module-form textarea {
+  min-height: 58px;
+}
+.module-method {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.module-method legend {
+  font-weight: 560;
+  font-size: 13px;
+  padding: 0 0 6px;
+}
+.module-method > div,
+.module-leads {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.module-method button {
+  text-align: left;
+  border-radius: 9px;
+  border: 1px solid var(--edge);
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 570;
+}
+.module-method button svg {
+  margin-right: 5px;
+}
+.module-method small {
+  display: block;
+  margin-top: 5px;
+}
+.module-method button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: #f7f6ff;
+  color: var(--accent);
+}
+.module-leads {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.module-leads small {
+  grid-column: 1/-1;
+}
+.module-leads select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+@media (max-width: 540px) {
+  .module-leads {
+    grid-template-columns: 1fr;
+  }
+  .module-leads label {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .module-method button {
+    padding: 9px;
+  }
+}
 @media (max-width: 390px) {
   .module-form footer {
     gap: 6px;

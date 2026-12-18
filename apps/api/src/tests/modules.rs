@@ -25,6 +25,47 @@ async fn module(client: &Client, project: &Value, name: &str) -> Value {
 
 #[sqlx::test]
 #[ignore = "requires a disposable PostgreSQL instance"]
+async fn module_settings_survive_renames_and_reject_external_roles(db: PgPool) {
+    let app = api(db);
+    let owner = account(&app, "owner").await;
+    let other = account(&app, "other").await;
+    let project = project(&owner, "Portal", "CP").await;
+    let url = format!("projects/{}/modules", id(&project));
+    let analyst = owner.snapshot().await["user"]["id"].clone();
+    let settings = json!({"name":"Sales","methodology":"dex","analystId":analyst,"qaId":analyst,"description":"New sales flow"});
+    let created = owner.check("POST", &url, settings, 200).await.1;
+    let path = format!("{url}/{}", id(&created));
+    owner
+        .check(
+            "PUT",
+            &path,
+            json!({"name":"test","methodology":"unknown"}),
+            422,
+        )
+        .await;
+    owner
+        .check(
+            "PUT",
+            &path,
+            json!({"name":"test","developerId":other.snapshot().await["user"]["id"]}),
+            422,
+        )
+        .await;
+    let saved = owner
+        .check("PUT", &path, json!({"name":"CRM","qaId":null}), 200)
+        .await
+        .1;
+    assert_eq!(saved["methodology"], "dex");
+    assert_eq!(saved["analystId"], analyst);
+    assert!(saved["qaId"].is_null());
+    assert_eq!(saved["description"], "New sales flow");
+    let modules = &owner.snapshot().await["projects"][0]["modules"];
+    assert_eq!(modules[0]["methodology"], "default");
+    assert_eq!(modules[1], saved);
+}
+
+#[sqlx::test]
+#[ignore = "requires a disposable PostgreSQL instance"]
 async fn slugs_follow_names_and_are_unique_within_their_scope(db: PgPool) {
     let app = api(db);
     let user = account(&app, "owner").await;
@@ -44,7 +85,8 @@ async fn slugs_follow_names_and_are_unique_within_their_scope(db: PgPool) {
     let login = module(&user, &first, "  login Page  ").await;
     assert_eq!(
         login,
-        json!({"id":id(&login),"name":"Login Page","slug":"login-page"})
+        json!({"id":id(&login),"name":"Login Page","slug":"login-page",
+        "description":"","methodology":"default","analystId":null,"developerId":null,"qaId":null})
     );
     assert_eq!(
         module(&user, &second, "Login Page").await["slug"],

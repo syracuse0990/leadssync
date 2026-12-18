@@ -1,6 +1,7 @@
-//! Private task files. PostgreSQL controls visibility and durable cleanup,
+//! Private task and module files. PostgreSQL controls visibility and durable cleanup,
 //! including uploads interrupted before the new metadata becomes visible.
 mod comments;
+pub(crate) mod dex;
 mod media;
 mod storage;
 
@@ -53,17 +54,23 @@ pub fn routes() -> Router<App> {
             post(comments::post).layer(DefaultBodyLimit::max(comments::MAX_BODY)),
         )
         .route("/api/attachments/{id}", get(read).delete(delete))
+        .merge(dex::routes())
 }
 
-#[derive(Serialize, FromRow)]
+#[derive(Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct Attachment {
-    #[serde(skip)]
-    pub(crate) task_id: Uuid,
     pub(crate) id: Uuid,
     pub(crate) name: String,
     pub(crate) size: i32,
     pub(crate) mime_type: String,
+}
+
+#[derive(FromRow)]
+struct TaskFile {
+    task_id: Uuid,
+    #[sqlx(flatten)]
+    file: Attachment,
 }
 
 pub async fn populate(
@@ -76,7 +83,7 @@ pub async fn populate(
     }
     let mut by_id: HashMap<_, _> = tasks.iter_mut().map(|task| (task.id, task)).collect();
     let ids: Vec<_> = by_id.keys().copied().collect();
-    let files = sqlx::query_as::<_, Attachment>(
+    let files = sqlx::query_as::<_, TaskFile>(
         "SELECT * FROM task_attachments WHERE workspace_id = $1 AND task_id = ANY($2) AND comment_id IS NULL
          ORDER BY created_at, id",
     )
@@ -84,9 +91,9 @@ pub async fn populate(
     .bind(ids)
     .fetch_all(conn)
     .await?;
-    for file in files {
-        if let Some(task) = by_id.get_mut(&file.task_id) {
-            task.attachments.push(file);
+    for row in files {
+        if let Some(task) = by_id.get_mut(&row.task_id) {
+            task.attachments.push(row.file);
         }
     }
     Ok(())
@@ -122,9 +129,20 @@ struct Upload {
     bytes: Bytes,
 }
 
+#[derive(Clone, Copy)]
 enum Destination {
-    Task,
-    Comment,
+    Task(Uuid),
+    Comment(Uuid),
+    Module(Uuid),
+}
+
+impl Destination {
+    async fn authorize(self, conn: &mut PgConnection, actor: &Actor) -> Result<()> {
+        match self {
+            Self::Task(id) | Self::Comment(id) => check_task(conn, actor, id).await,
+            Self::Module(id) => dex::check_module(conn, actor, id).await,
+        }
+    }
 }
 
 // Reserve bytes under the workspace lock, including uncollected objects in the
@@ -132,17 +150,21 @@ enum Destination {
 async fn reserve(
     db: &PgPool,
     actor: &Actor,
-    task_id: Uuid,
     uploads: &[Upload],
     target: Destination,
 ) -> Result<()> {
     let mut tx = db.begin().await?;
     limits::lock_workspace(&mut tx, actor.workspace_id).await?;
-    check_task(&mut tx, actor, task_id).await?;
+    target.authorize(&mut tx, actor).await?;
+    let task_id = match target {
+        Destination::Task(id) => Some(id),
+        _ => None,
+    };
     let (count, total, bytes): (i64, i64, i64) = sqlx::query_as(
         "SELECT count(*) FILTER (WHERE task_id = $2 AND comment_id IS NULL),
                 count(*), coalesce(sum(size), 0) FROM (
              SELECT task_id, comment_id, size FROM task_attachments WHERE workspace_id = $1
+             UNION ALL SELECT NULL, NULL, size FROM dex_files WHERE workspace_id = $1
              UNION ALL SELECT NULL, NULL, size FROM attachment_cleanup WHERE workspace_id = $1
          ) AS objects",
     )
@@ -150,7 +172,7 @@ async fn reserve(
     .bind(task_id)
     .fetch_one(&mut *tx)
     .await?;
-    if matches!(target, Destination::Task) && count >= 12 {
+    if count >= 12 {
         return Err(ApiError::conflict("A task can have up to 12 attachments."));
     }
     let requested: i64 = uploads.iter().map(|u| i64::from(u.file.size)).sum();
@@ -179,11 +201,10 @@ async fn reserve(
 async fn transfer(
     db: &PgPool,
     actor: &Actor,
-    task_id: Uuid,
     uploads: &[Upload],
     target: Destination,
 ) -> Result<Transaction<'static, Postgres>> {
-    reserve(db, actor, task_id, uploads, target).await?;
+    reserve(db, actor, uploads, target).await?;
     let workspace_id = actor.workspace_id;
     let mut ids = Vec::with_capacity(uploads.len());
     // Bound the complete batch, even when individual PUTs are slow. Leave
@@ -199,7 +220,7 @@ async fn transfer(
     }
     let mut tx = db.begin().await?;
     limits::lock_workspace(&mut tx, workspace_id).await?;
-    check_task(&mut tx, actor, task_id).await?;
+    target.authorize(&mut tx, actor).await?;
     let result = sqlx::query(
         "DELETE FROM attachment_cleanup WHERE id = ANY($1) AND workspace_id = $2 AND attempts = 0",
     )
@@ -221,14 +242,14 @@ struct UploadName {
 async fn prepare_upload(
     app: &App,
     actor: Result<Actor>,
-    task_id: Uuid,
+    target: Destination,
 ) -> Result<(Actor, SemaphorePermit<'static>)> {
     let actor = actor?;
     actor.require_customer()?;
     actor.require_verified()?;
     {
         let mut conn = app.db.acquire().await?;
-        check_task(&mut conn, &actor, task_id).await?;
+        target.authorize(&mut conn, &actor).await?;
     }
     // Acquire before any request body is buffered, including chunked requests.
     Ok((actor, slot().await?))
@@ -248,17 +269,17 @@ async fn discard_body(mut body: Body, mut remaining: usize) {
     }
 }
 
-async fn upload(
-    State(app): State<App>,
+async fn receive(
+    app: &App,
     actor: Result<Actor>,
-    Path(task_id): Path<Uuid>,
-    Query(input): Query<UploadName>,
+    target: Destination,
+    name: &str,
     request: Request,
-) -> Result<Json<Attachment>> {
-    let ready = prepare_upload(&app, actor, task_id)
+) -> Result<(Actor, Upload, SemaphorePermit<'static>)> {
+    let ready = prepare_upload(app, actor, target)
         .await
-        .and_then(|(actor, permit)| Ok((actor, media::file_name(&input.name)?.to_owned(), permit)));
-    let (actor, name, _permit) = match ready {
+        .and_then(|(actor, permit)| Ok((actor, media::file_name(name)?.to_owned(), permit)));
+    let (actor, name, permit) = match ready {
         Ok(ready) => ready,
         Err(error) => {
             let _ = timeout(
@@ -270,7 +291,7 @@ async fn upload(
         }
     };
     let headers = request.headers().clone();
-    let bytes = timeout(Duration::from_secs(25), Bytes::from_request(request, &app))
+    let bytes = timeout(Duration::from_secs(25), Bytes::from_request(request, app))
         .await
         .map_err(|_| ApiError(StatusCode::REQUEST_TIMEOUT, "File upload timed out."))?
         .map_err(|err| ApiError(err.status(), "Upload a file of up to 25 MiB."))?;
@@ -279,21 +300,24 @@ async fn upload(
     }
     let file = Attachment {
         id: Uuid::new_v4(),
-        task_id,
         name,
         size: bytes.len() as i32,
         mime_type: media::mime_type(&headers, &bytes).to_owned(),
     };
+    Ok((actor, Upload { file, bytes }, permit))
+}
+
+async fn upload(
+    State(app): State<App>,
+    actor: Result<Actor>,
+    Path(task_id): Path<Uuid>,
+    Query(input): Query<UploadName>,
+    request: Request,
+) -> Result<Json<Attachment>> {
+    let target = Destination::Task(task_id);
+    let (actor, upload, _permit) = receive(&app, actor, target, &input.name, request).await?;
     let workspace_id = actor.workspace_id;
-    let upload = Upload { file, bytes };
-    let mut tx = transfer(
-        &app.db,
-        &actor,
-        task_id,
-        std::slice::from_ref(&upload),
-        Destination::Task,
-    )
-    .await?;
+    let mut tx = transfer(&app.db, &actor, std::slice::from_ref(&upload), target).await?;
     let file = upload.file;
     let inserted = sqlx::query(
         "INSERT INTO task_attachments (id, workspace_id, task_id, name, size, mime_type)
@@ -457,6 +481,7 @@ async fn delete(State(app): State<App>, actor: Actor, Path(id): Path<Uuid>) -> R
 // Claim a job in one statement. If DELETE fails or the process stops, another
 // worker can safely retry the same object after the lease expires.
 pub(crate) async fn cleanup_one(db: &PgPool) -> Result<bool> {
+    dex::expire_drafts(db).await?;
     let job: Option<(Uuid, Uuid)> = sqlx::query_as(
         "UPDATE attachment_cleanup
          SET attempts = attempts + 1, available_at = now() + interval '5 minutes'

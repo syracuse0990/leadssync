@@ -119,7 +119,9 @@ pub async fn list(
 ) -> Result<Vec<Project>> {
     Ok(sqlx::query_as(
         "SELECT p.id, p.name, p.slug, p.key, p.color, p.description, p.views,
-            (SELECT json_agg(json_build_object('id', m.id, 'name', m.name, 'slug', m.slug)
+            (SELECT json_agg(json_build_object('id', m.id, 'name', m.name, 'slug', m.slug,
+                             'methodology',m.methodology,'description',m.description,
+                             'analystId',m.analyst_id,'developerId',m.developer_id,'qaId',m.qa_id)
                              ORDER BY m.sidebar_position)
              FROM project_modules m
              WHERE m.workspace_id = p.workspace_id AND m.project_id = p.id) AS modules,

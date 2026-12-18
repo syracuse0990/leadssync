@@ -80,7 +80,7 @@ fn parse_error(error: MultipartError) -> ApiError {
     }
 }
 
-async fn parse(app: &App, task_id: Uuid, request: Request) -> Result<(String, Vec<Upload>)> {
+async fn parse(app: &App, request: Request) -> Result<(String, Vec<Upload>)> {
     // Count multipart overhead even on chunked uploads, without retaining a
     // second copy of the image data. The extractor also limits the whole body.
     let declared = request
@@ -141,7 +141,6 @@ async fn parse(app: &App, task_id: Uuid, request: Request) -> Result<(String, Ve
                 }
                 let file = Attachment {
                     id: Uuid::new_v4(),
-                    task_id,
                     name,
                     size: bytes.len() as i32,
                     mime_type: mime_type.to_owned(),
@@ -170,7 +169,8 @@ pub(super) async fn post(
     Path(task_id): Path<Uuid>,
     request: Request,
 ) -> Result<Json<Entry>> {
-    let (actor, _permit) = match prepare_upload(&app, actor, task_id).await {
+    let target = Destination::Comment(task_id);
+    let (actor, _permit) = match prepare_upload(&app, actor, target).await {
         Ok(ready) => ready,
         Err(error) => {
             let _ = timeout(
@@ -181,10 +181,10 @@ pub(super) async fn post(
             return Err(error);
         }
     };
-    let (text, uploads) = timeout(Duration::from_secs(25), parse(&app, task_id, request))
+    let (text, uploads) = timeout(Duration::from_secs(25), parse(&app, request))
         .await
         .map_err(|_| ApiError(StatusCode::REQUEST_TIMEOUT, "Comment upload timed out."))??;
-    let mut tx = transfer(&app.db, &actor, task_id, &uploads, Destination::Comment).await?;
+    let mut tx = transfer(&app.db, &actor, &uploads, target).await?;
     let mut comment = tasks::insert_comment(&mut tx, &actor, task_id, &text).await?;
     let mut files = Vec::with_capacity(uploads.len());
     for (position, upload) in uploads.into_iter().enumerate() {

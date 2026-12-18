@@ -38,7 +38,7 @@ type TaskListProps = Pick<Props, 'project' | 'onTask'> & {
   empty?: string
 }
 
-function TaskList({ tasks, project, onTask, today, members, empty }: TaskListProps) {
+export function TaskList({ tasks, project, onTask, today, members, empty }: TaskListProps) {
   const [limit, show] = useState(30)
   const modules = new Map(project.modules.map((m) => [m.id, m.name]))
   if (!tasks.length) return <p className="po-empty">{empty ?? 'No matching tasks.'}</p>
@@ -146,7 +146,7 @@ function Contributions({ person, ...props }: { person: PersonSummary } & Omit<Ta
   )
 }
 
-function People({
+export function People({
   summary,
   data,
   ...props

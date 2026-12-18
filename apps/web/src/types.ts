@@ -18,7 +18,14 @@ export interface User extends Member {
   verified: boolean
   verificationRequired: boolean
 }
-export interface ProjectModule {
+export interface ModuleSettings {
+  methodology: 'default' | 'dex'
+  description: string
+  analystId: string | null
+  developerId: string | null
+  qaId: string | null
+}
+export interface ProjectModule extends Partial<ModuleSettings> {
   id: string
   name: string
   slug: string

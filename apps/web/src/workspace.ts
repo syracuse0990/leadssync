@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   Attachment,
+  ModuleSettings,
   Comment,
   CustomColumn,
   Project,
@@ -167,19 +168,25 @@ export function useWorkspace() {
       },
     )
   }
-  async function saveModule(projectId: string, name: string, id?: string) {
+  async function saveModule(projectId: string, name: string, settings: ModuleSettings, id?: string) {
     const url = 'projects/' + projectId + '/modules'
     name = capitalizeModuleName(name.trim())
     if (!name || [...name].length > 80) throw Error('Enter a module name of up to 80 characters.')
     return mutate(
-      () => request<ProjectModule>(id ? url + '/' + id : url, id ? 'PUT' : 'POST', { name }),
+      () =>
+        request<ProjectModule>(id ? url + '/' + id : url, id ? 'PUT' : 'POST', { name, ...settings }),
       (s) => {
         const project = s.projects.find((p) => p.id === projectId)
         const current = project?.modules.find((m) => m.id === id)
         if (!project || (id && !current)) throw Error('This module is no longer available.')
         if (!id && project.modules.length >= maxModules)
           throw Error('This project has reached its module limit.')
-        const module = { id: id ?? crypto.randomUUID(), name, slug: moduleSlug(project, name, current) }
+        const module = {
+          ...settings,
+          id: id ?? crypto.randomUUID(),
+          name,
+          slug: moduleSlug(project, name, current),
+        }
         if (id) project.modules = project.modules.map((m) => (m.id === id ? module : m))
         else project.modules.push(module)
         return module

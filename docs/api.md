@@ -19,8 +19,8 @@ Send `X-LeadsSync: 1` on mutations. Production validates the browser origin and 
 | POST /projects | name, key, color, description, optional views | 200 Project |
 | PUT /projects/{id} | name, key, color, description, optional views | 200 Project |
 | DELETE /projects/{id} | None | 204, owner only |
-| POST /projects/{id}/modules | name | 200 ProjectModule |
-| PUT /projects/{id}/modules/{moduleId} | name | 200 ProjectModule |
+| POST /projects/{id}/modules | name, optional module settings | 200 ProjectModule |
+| PUT /projects/{id}/modules/{moduleId} | name, optional module settings | 200 ProjectModule |
 | DELETE /projects/{id}/modules/{moduleId} | None | 204, owner only |
 | PUT /projects/{id}/star | starred (boolean) | 204 |
 | PUT /projects/order | starred (boolean), ids (ordered project UUIDs) | 204 |
@@ -39,7 +39,7 @@ The authenticated session supplies the workspace ID. Members can create projects
 
 Each project returns `views`, a nonempty list of unique strings chosen from `Board`, `List`, `Timeline` and `Calendar`. The first entry is the default tab for that project's modules. Omitting the field on creation enables all four with Board first. Omitting it on update preserves the saved selection. For example, `"views": ["List", "Board"]` opens List by default and also offers Board. View settings control presentation only. They do not change project permissions.
 
-Projects in the workspace snapshot include `slug` and an ordered array of `modules`. Each ProjectModule contains `{id,name,slug}`. Project members can add and rename modules. The API capitalizes the first letter of a module name when saving it. Deleting a nonempty module or the last module returns 409. New and migrated projects start with a General module.
+Projects in the workspace snapshot include `slug` and an ordered array of `modules`. Each ProjectModule contains `{id,name,slug,description,methodology,analystId,developerId,qaId}`. The methodology is `default` or `dex`. Role fields reference active users with project access. Send null to clear an assignment. Omitted settings survive a rename. Project members can add and rename modules. The API capitalizes the first letter of a module name when saving it. Deleting a module with tasks or Dex documentation, or the last module, returns 409. New and migrated projects start with a General module. The [Dex API](dex.md#api) serves module documentation separately.
 
 The workspace snapshot returns `projects` in shared order and `starredProjects` as the signed-in user's ordered list of visible starred project IDs. Display those projects first, followed by the remaining projects in shared order. A newly starred project goes to the front. Starring an already starred project keeps its position.
 

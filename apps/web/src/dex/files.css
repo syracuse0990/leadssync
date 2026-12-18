@@ -1,0 +1,95 @@
+.dx-upload label[tabindex] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  border: 1px dashed #c4c4ea;
+  border-radius: 8px;
+  padding: 11px;
+  font-size: 12px;
+  font-weight: 520;
+  gap: 8px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.dx-upload label:hover,
+.dx-upload label:focus-visible {
+  background: #f7f7ff;
+  outline: 1px solid var(--accent);
+}
+.dx-upload label small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.dx-upload input[hidden] {
+  display: none;
+}
+.dx-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+  margin: 9px 0;
+}
+.dx-file,
+.dx-file > button:first-child,
+.dx-file > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  min-width: 0;
+}
+.dx-file {
+  padding: 7px;
+  border: 1px solid var(--edge);
+  background: white;
+  border-radius: 9px;
+  gap: 6px;
+}
+.dx-file > button:first-child,
+.dx-file > span {
+  flex: 1;
+  color: #43495f;
+}
+.dx-file a {
+  color: var(--muted);
+  padding: 4px;
+}
+.dx-file > button:hover,
+.dx-file > a:hover {
+  color: var(--accent);
+}
+.dx-file > button img {
+  width: 68px;
+  height: 50px;
+  object-fit: contain;
+  background: #f5f6fa;
+  border-radius: 5px;
+}
+.dx-file-text {
+  display: grid;
+  min-width: 0;
+}
+.dx-file-text strong {
+  font-size: 12px;
+  font-weight: 540;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dx-file-text small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.modal.wide:has(.dx-preview) {
+  width: min(1150px, 96vw);
+}
+.modal.wide:has(.dx-preview) h2 {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.dx-preview :is(video, audio, img) {
+  display: block;
+  max-width: 100%;
+  max-height: 74dvh;
+  margin: auto;
+}
