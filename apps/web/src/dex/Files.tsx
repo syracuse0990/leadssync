@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { ArrowDownToLine, FileText, Paperclip, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ArrowDownToLine, FileText, PanelsTopLeft, Paperclip, X } from 'lucide-react'
 import {
   clipboardFiles,
   fileSize,
@@ -13,6 +14,8 @@ import type { Attachment } from '../types'
 import { errorMessage } from '../workspace'
 import { Modal } from '../ui'
 import './files.css'
+
+const AttachFrame = lazy(() => import('../design/AttachFrame'))
 
 type Source = { demo?: boolean; token?: string }
 type ListProps = Source & { files: Attachment[]; remove?: (file: Attachment) => void }
@@ -164,7 +167,9 @@ export function FilePicker({
 }: PickerProps) {
   const [problem, fail] = useState('')
   const [uploading, working] = useState(false)
+  const [picking, pick] = useState(false)
   const disabled = busy || uploading
+  const full = files.length >= maxFiles
   async function add(batch: File[]) {
     if (disabled || !batch.length) return
     fail('')
@@ -229,6 +234,39 @@ export function FilePicker({
         {uploading ? 'Uploading…' : 'Attach, drop or paste files'}
         <small>25 MB each</small>
       </label>
+      {purpose === 'design' && (
+        <button
+          className="text-link"
+          type="button"
+          style={{ marginTop: 8 }}
+          disabled={disabled || full}
+          aria-haspopup="dialog"
+          title={
+            full ? 'Remove a file to attach another snapshot' : 'Attach a PNG from your Design library'
+          }
+          onClick={() => pick(true)}
+        >
+          <PanelsTopLeft size={15} /> From Design
+        </button>
+      )}
+      {picking &&
+        purpose === 'design' &&
+        createPortal(
+          <Modal wide title="Attach from Design" onClose={() => pick(false)}>
+            <Suspense fallback={<p role="status">Opening Design…</p>}>
+              <AttachFrame
+                demo={demo}
+                disabled={disabled || full}
+                close={() => pick(false)}
+                attach={(file) => {
+                  pick(false)
+                  void add([file])
+                }}
+              />
+            </Suspense>
+          </Modal>,
+          document.body,
+        )}
       {problem && (
         <p role="alert" className="error">
           {problem}

@@ -52,7 +52,7 @@ const teams = [
 const faq = [
   [
     'What can I use today?',
-    'Start a project, assign tasks, add checklists and discuss work with your team. Use the board, list, timeline or calendar to plan work and the dashboard to track progress. Open Workspace to plan team schedules in Attendance. Look for the Planned label on features still in development.',
+    'Start a project, assign tasks and discuss work with your team. Use the board, list, timeline or calendar to plan work. In Workspace, open Design to build a prototype or Attendance to plan shifts. Features still in development have a Planned label.',
   ],
   [
     'Can I explore LeadsSync before signing up?',

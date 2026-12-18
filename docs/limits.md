@@ -19,6 +19,9 @@ Each account belongs to a single workspace. The owner counts as a member.
 | Project | 1–100 modules | Names accept 1–80 characters. Only empty modules can be removed. |
 | Module | 1,000 characters of description | Each Dex document supports up to 100 stakeholders, 300 requirements and 100 UI revisions within a 1 MiB document. Binary files are stored separately. |
 | Dex | 12 files per requirement or revision | Files use the same size limits and workspace quota as task attachments. Draft files expire after 24 hours. |
+| Design library | 50 design projects, 200 files and 64 MiB of documents and previews per workspace | Archives count toward all three limits. See [Design storage](design.md#limits-and-retention). |
+| Design file | 4 MiB of Base64 content and a 48 KiB JPEG preview | The create and save endpoints accept JSON bodies of up to 5 MiB. |
+| Design image | 10 MiB | PNG, JPEG, WebP or GIF. Uses the shared attachment quota. |
 | Task | 12 task attachments | Comment images have their own limit. |
 | Comment | 6 images, 25 MiB combined | PNG, JPEG, GIF, WebP or AVIF. Images count against workspace storage and file count. |
 | Task | One public link, 1 to 8,760 hours | Creating another link invalidates the previous one. |
@@ -37,7 +40,8 @@ Storage checks run inside the same database transaction as each write.
 Exceeding a quota returns HTTP 409 with an explanation. The rejected
 operation rolls back, including any allocated task number or invite redemption.
 Only activity history rolls off automatically. User-initiated deletion of a
-project or task also removes its related records. Expired sign-in sessions
+project or task also removes its related task records. A linked design
+project becomes accessible only to the Account Holder. Expired sign-in sessions
 and invitation tokens are cleaned up as new ones are issued.
 
 Attachment storage is separate from the task content budget. The quota
@@ -51,6 +55,7 @@ than five seconds for a slot returns 429.
 | Field | Maximum characters |
 | --- | ---: |
 | Workspace, project or member name | 80 |
+| Design project or file name | 100 |
 | Custom column name or dropdown option | 80 |
 | Custom column value | 2,048, subject to type-specific validation |
 | Email | 254 |

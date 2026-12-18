@@ -1,0 +1,36 @@
+[Unit]
+Description=LeadsSync design cursor cache
+After=local-fs.target
+
+[Service]
+Type=simple
+User=leadssync
+Group=leadssync
+RuntimeDirectory=leadssync-presence
+RuntimeDirectoryMode=0700
+WorkingDirectory=/run/leadssync-presence
+UMask=0077
+ExecStart=/usr/bin/redis-server --port 0 --unixsocket /run/leadssync-presence/redis.sock --unixsocketperm 600 --save "" --appendonly no --daemonize no --maxmemory 16mb --maxmemory-policy allkeys-lru --maxclients 128 --timeout 3
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+CPUQuota=15%
+MemoryMax=48M
+TasksMax=16
+Nice=5
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+PrivateTmp=true
+PrivateNetwork=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

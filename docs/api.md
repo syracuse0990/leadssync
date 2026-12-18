@@ -31,7 +31,7 @@ Send `X-LeadsSync: 1` on mutations. Production validates the browser origin and 
 | POST /tasks/{id}/comments | text | 200 Comment |
 | POST /tasks/{id}/comment-images | Multipart form with optional `text` and repeated `images` | 200 Comment with ordered `attachments` |
 
-A task may select the built-in cover `landscape`, `palette` or `pricing`. Omitting the cover on a full replacement or passing null clears it. If rank is omitted, creation appends a task and an edit preserves its position. Moving to another project assigns the next task number there. Task changes populate activity history. Deleting a project or task also removes its associated records.
+A task may select the built-in cover `landscape`, `palette` or `pricing`. Omitting the cover on a full replacement or passing null clears it. If rank is omitted, creation appends a task and an edit preserves its position. Moving to another project assigns the next task number there. Task changes populate activity history. Deleting a project or task removes its task records. Linked design projects survive as Account Holder–only collections. See the [Design service](design.md) for library, document, image and presence endpoints.
 
 The authenticated session supplies the workspace ID. Members can create projects, edit visible projects and manage their tasks. Owners can rename the workspace, issue invitations, delete projects and [manage access and default statuses](maintenance.md). See the [API service guide](../apps/api/README.md) for environment variables, tests and internals.
 

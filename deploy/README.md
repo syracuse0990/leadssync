@@ -14,7 +14,8 @@ The active installation uses Ubuntu 24.04, Apache, systemd and the installed Pos
 | PostgreSQL service | `leadssync-db.service`, user `leadssync-pg`, data in `/var/lib/leadssync-pg` |
 | Database access | `/run/leadssync-pg`, socket 55438, database and role `leadssync` |
 | TLS | Certbot webroot `/var/www/leadssync-acme` with renewal through the existing timer |
-| Logs | Journald for the two services, `/var/log/apache2/leadssync-*.log` for the site |
+| Design cursors | `leadssync-presence.service`, Redis on `/run/leadssync-presence/redis.sock` |
+| Logs | Journald for LeadsSync services, `/var/log/apache2/leadssync-*.log` for the site |
 
 The private database uses [PostgreSQL peer authentication](https://www.postgresql.org/docs/16/auth-peer.html). The OS account identifies the database role. There is no database password in the repo. The database has no TCP listener. The service files cap CPU and memory. The frontend has no direct connection to PostgreSQL.
 
@@ -64,13 +65,16 @@ runuser -u leadssync -- /usr/lib/postgresql/16/bin/psql \
 
 7. Migrations 0016–0018 add module settings, Dex documents, public reviews and evidence storage. Use PostgreSQL 15 or newer for column-specific foreign key actions. Existing modules start with Default. Apply the updated HTTPS site rule for `/s/ui/{token}` and the 25 MiB upload exception for `/api/modules/{id}/files`. Check an invalid synthetic review token loads the unavailable screen and that both the page and API URL are excluded from access logs. Keep the remaining request limits unchanged.
 
+8. Migration 0019 adds [Design](../docs/design.md). On the build machine install the Rust target `wasm32-unknown-unknown` before building the frontend. Include the hashed WASM files. Update the LeadsSync HTTPS rules for `/app/design`, its demo and deep links, WebAssembly execution, 5 MiB file saves and 10 MiB design image uploads. Verify that `/demo/app/design` opens on a fresh load and `/api/design` requires authentication. Retain the other upload exceptions above.
+9. For cursor presence, check that the Redis binaries are installed. Install [leadssync-presence.service](leadssync-presence.service) under `/etc/systemd/system`, then run `systemctl daemon-reload` and `systemctl enable --now leadssync-presence`. This dedicated ephemeral service has no TCP listener. Check `runuser -u leadssync -- redis-cli -s /run/leadssync-presence/redis.sock ping` returns PONG. Validate cursor visibility with two team members. Design edits sync independently of presence.
+
 The tested Windows cross-build uses the Rust-provided linker and a static musl target.
 
 ```powershell
 rustup target add x86_64-unknown-linux-musl
 $env:CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER = 'rust-lld'
 $env:CARGO_TARGET_DIR = 'target/linux'
-cargo build --release --target x86_64-unknown-linux-musl --locked
+cargo build -p leadssync-api --release --target x86_64-unknown-linux-musl --locked
 ```
 
 For an already uploaded release, set the shell variable `release` to the new directory name. Record the previous release for rollback.

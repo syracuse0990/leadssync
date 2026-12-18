@@ -1,6 +1,7 @@
 //! Private task and module files. PostgreSQL controls visibility and durable cleanup,
 //! including uploads interrupted before the new metadata becomes visible.
 mod comments;
+mod design;
 pub(crate) mod dex;
 mod media;
 mod storage;
@@ -54,6 +55,7 @@ pub fn routes() -> Router<App> {
             post(comments::post).layer(DefaultBodyLimit::max(comments::MAX_BODY)),
         )
         .route("/api/attachments/{id}", get(read).delete(delete))
+        .merge(design::routes())
         .merge(dex::routes())
 }
 
@@ -134,6 +136,7 @@ enum Destination {
     Task(Uuid),
     Comment(Uuid),
     Module(Uuid),
+    Design(Uuid),
 }
 
 impl Destination {
@@ -141,6 +144,7 @@ impl Destination {
         match self {
             Self::Task(id) | Self::Comment(id) => check_task(conn, actor, id).await,
             Self::Module(id) => dex::check_module(conn, actor, id).await,
+            Self::Design(id) => crate::design::check_project(conn, actor, id, true).await,
         }
     }
 }
@@ -165,6 +169,7 @@ async fn reserve(
                 count(*), coalesce(sum(size), 0) FROM (
              SELECT task_id, comment_id, size FROM task_attachments WHERE workspace_id = $1
              UNION ALL SELECT NULL, NULL, size FROM dex_files WHERE workspace_id = $1
+             UNION ALL SELECT NULL, NULL, size FROM design_images WHERE workspace_id = $1
              UNION ALL SELECT NULL, NULL, size FROM attachment_cleanup WHERE workspace_id = $1
          ) AS objects",
     )
@@ -294,7 +299,15 @@ async fn receive(
     let bytes = timeout(Duration::from_secs(25), Bytes::from_request(request, app))
         .await
         .map_err(|_| ApiError(StatusCode::REQUEST_TIMEOUT, "File upload timed out."))?
-        .map_err(|err| ApiError(err.status(), "Upload a file of up to 25 MiB."))?;
+        .map_err(|err| {
+            ApiError(
+                err.status(),
+                match target {
+                    Destination::Design(_) => "Upload an image of up to 10 MiB.",
+                    _ => "Upload a file of up to 25 MiB.",
+                },
+            )
+        })?;
     if bytes.is_empty() {
         return Err(ApiError::invalid("Choose a non-empty file."));
     }

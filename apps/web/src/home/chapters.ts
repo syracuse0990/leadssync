@@ -5,7 +5,8 @@ export const roadmap = [
     Icon: PenTool,
     title: 'Collaborative design',
     lead: 'Draw the interface beside the brief.',
-    copy: 'Sketch screens on a shared canvas, leave comments and link the chosen design to its implementation task. Designers and developers will be able to work from the same revision.',
+    available: true,
+    copy: 'Open Design in Workspace to draw screens, reuse components and connect frames into a clickable prototype. Pin comments on the canvas and send a snapshot to Dex for review.',
   },
   {
     Icon: Video,

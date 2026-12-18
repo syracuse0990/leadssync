@@ -64,8 +64,8 @@ PostgreSQL holds [task attachment](api.md#task-attachments) metadata. The API re
 
 An upload reserves space before the storage request. The API rechecks access and commits file metadata after upload. A durable PostgreSQL queue tracks interrupted uploads and files removed by deleting an attachment, task, project or workspace. The cleanup worker retries failed object deletions.
 
-## Planned design editor
+## Design editor
 
-Keep design collaboration separate from task transactions. Introduce an editor app and a Rust crate for the WASM canvas engine only when editor development starts. Use project IDs to link design documents to work. Evaluate **yrs** and **Loro** on representative scene edits, concurrent moves, offline recovery, document size and export fidelity before selecting one.
+React loads the [Design module](../apps/web/src/design) separately from the task board. Browser Canvas 2D handles painting, text and PNGs. The [Rust engine](../crates/design-engine) compiles to WebAssembly for geometry, snapping, selection and layout. A TypeScript fallback implements the same operations. Loro tracks document changes in the browser, including undo and concurrent edits. Each save sends a versioned snapshot. A stale writer merges the newer snapshot before retrying. Open editors poll for updates.
 
-Proposed storage responsibilities are PostgreSQL for document metadata, access rules and durable change records, Wasabi for large assets and compacted snapshots, and Redis for ephemeral presence and cross-process delivery. Authorize document operations against workspace membership. Keep object storage credentials on the server. Test replay and snapshot restoration before relying on compaction. The design editor and its sync infrastructure are still planned.
+The [Design service](design.md) keeps project and file metadata, previews and Loro snapshots in PostgreSQL. The existing private attachment service stores images in Wasabi or a development directory. A dedicated local Redis instance exchanges short-lived cursor positions. Redis outages leave document saves available. Project links reuse the work project's permissions. Dex can copy a rendered PNG into a review, keeping the editable document and its access rules independent of the review link.

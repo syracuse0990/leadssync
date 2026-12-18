@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "engine": "node scripts/build-engine.mjs",
+    "predev": "npm run engine",
+    "prebuild": "npm run engine",
+    "pretest": "npm run engine",
     "dev": "vite",
     "render:tour": "node scripts/render-tour.mjs",
     "build": "tsc --noEmit && vite build",
@@ -16,6 +20,7 @@
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource/instrument-serif": "^5.3.1",
     "date-fns": "^4.4.0",
+    "loro-crdt": "^1.21.1",
     "lucide-react": "^1.94.0",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-history": "^1.5.3",

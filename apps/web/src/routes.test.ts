@@ -4,6 +4,21 @@ import { readRoute, routePath } from './routes'
 const at = (link: string) => readRoute(new URL(link, 'https://example.test'))
 
 describe('application links', () => {
+  it('opens the design library and preserves project slugs and demo file links', () => {
+    const id = '97a07fec-aa90-4840-b116-769ceae48fe3'
+    for (const page of ['app/design', 'demo/app/design'] as const) {
+      expect(at('/' + page).page).toBe(page)
+      for (const kind of ['files', 'projects'] as const) {
+        const design = { kind, id }
+        const url = routePath(page, undefined, undefined, design)
+        expect(url).toBe('/' + page + '/' + kind + '/' + id)
+        expect(at(url)).toMatchObject({ page, design })
+      }
+    }
+    expect(at('/design/').scope).toEqual({ projectSlug: 'design' })
+    expect(at('/app/design/files/invalid%2Fid').design).toBeUndefined()
+  })
+
   it('handles project overviews without swallowing modules or reserved pages', () => {
     const scope = { projectSlug: 'digisaka-mobile' }
     for (const page of ['app', 'demo'] as const) {

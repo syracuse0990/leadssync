@@ -1,0 +1,60 @@
+.ds-attach .ds-attach-controls {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 100px;
+}
+.ds-attach label,
+.ds-attach select {
+  min-width: 0;
+}
+.ds-attach figure {
+  margin: 0;
+}
+.ds-attach figure img {
+  display: block;
+  width: 100%;
+  height: clamp(140px, 35dvh, 330px);
+  object-fit: contain;
+  padding: 10px;
+  background: #f4f5fa;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.ds-attach figcaption {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ds-attach .ds-attach-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 10px 12px;
+  color: #524d87;
+  background: #f3f2ff;
+  border-radius: 8px;
+}
+.ds-attach .ds-attach-hint svg {
+  margin-top: 1px;
+}
+@media (max-width: 420px), (max-height: 730px) {
+  .ds-attach.stack {
+    gap: 10px;
+  }
+  .ds-attach figure img {
+    height: clamp(128px, 27dvh, 230px);
+  }
+}
+@media (max-width: 420px) {
+  .ds-attach footer {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ds-attach footer button {
+    padding-inline: 9px;
+  }
+}

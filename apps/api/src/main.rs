@@ -5,6 +5,7 @@ mod auth;
 mod branding;
 mod columns;
 mod delivery;
+mod design;
 mod dex;
 mod error;
 mod limits;
@@ -144,6 +145,7 @@ fn router(app: App) -> Router {
         .merge(team::routes())
         .merge(columns::routes())
         .layer(DefaultBodyLimit::max(256 * 1024))
+        .merge(design::routes())
         .merge(attachments::routes())
         .layer(middleware::from_fn_with_state(app.clone(), request_policy))
         .with_state(app)

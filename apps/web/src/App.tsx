@@ -19,6 +19,7 @@ import {
   LogOut,
   Menu,
   PanelLeft,
+  PenTool,
   Plus,
   Search,
   Users,
@@ -49,6 +50,7 @@ const AttendancePage = lazy(async () => ({
 }))
 const MaintenancePage = lazy(() => import('./maintenance/MaintenancePage'))
 const TeamPage = lazy(() => import('./team/TeamPage'))
+const DesignPage = lazy(() => import('./design/DesignPage'))
 const TaskEditor = lazy(async () => ({ default: (await import('./editor/TaskEditor')).TaskEditor }))
 
 function Attendance({ store }: { store: WorkspaceStore }) {
@@ -87,7 +89,7 @@ export function App() {
     )
 
   const { token } = route
-  const demoRoute = page === 'demo' || page === 'demo/users'
+  const demoRoute = page === 'demo' || page === 'demo/users' || page === 'demo/app/design'
   const needsLogin = store.demo && !demoRoute && (page === 'app' || isTool(page))
   if (authRoutes.includes(page) || needsLogin) {
     return (
@@ -100,7 +102,7 @@ export function App() {
         }}
         onSuccess={async () => {
           await store.refresh()
-          change(isTool(page) ? page : 'app', true, route.view, route.taskId, route.scope)
+          change(isTool(page) ? page : 'app', true, route.view, route.taskId, route.scope, route.design)
         }}
       />
     )
@@ -181,6 +183,7 @@ function Workspace({
       ) ?? project?.modules[0])
   const tool = isTool(route.page) ? tools[route.page] : undefined
   const teamRoute = demo ? 'demo/users' : 'users'
+  const designRoute = demo ? 'demo/app/design' : 'app/design'
   const section = route.taskId
     ? 'Task'
     : scoped && !route.scope?.moduleSlug
@@ -288,7 +291,7 @@ function Workspace({
       return
     event?.preventDefault()
     // Preserve the current board or dashboard when following a tool link.
-    if (target !== route.page) leave(() => change(target))
+    if (target !== route.page || route.design) leave(() => change(target))
     drawer(false)
   }
   function show(next?: Panel) {
@@ -347,6 +350,7 @@ function Workspace({
       title +
       ' · LeadsSync'
     function shortcuts(e: KeyboardEvent) {
+      if (route.design?.kind === 'files') return
       if (e.key === 'Escape') drawer(false)
       if (panel || managing || creation || document.querySelector('dialog[open]')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -369,7 +373,18 @@ function Workspace({
     }
     document.addEventListener('keydown', shortcuts)
     return () => document.removeEventListener('keydown', shortcuts)
-  }, [panel, managing, creation, title, visible, project, task, activeModule, currentModule])
+  }, [
+    panel,
+    managing,
+    creation,
+    title,
+    visible,
+    project,
+    task,
+    activeModule,
+    currentModule,
+    route.design,
+  ])
 
   const profileActions = (close: () => void) => (
     <>
@@ -408,7 +423,10 @@ function Workspace({
   )
 
   return (
-    <div className={'shell' + (collapsed ? ' collapsed' : '') + (mobile ? ' mobile-open' : '')}>
+    <div
+      className={'shell' + (collapsed ? ' collapsed' : '') + (mobile ? ' mobile-open' : '')}
+      data-design-editor={route.design?.kind === 'files'}
+    >
       {mobile && (
         <button aria-label="Close navigation" className="scrim" onClick={() => drawer(false)} />
       )}
@@ -457,6 +475,16 @@ function Workspace({
                 <span>Attendance</span>
               </a>
             )}
+            <a
+              href={routePath(designRoute)}
+              title="Design"
+              aria-current={page === 'Design' ? 'page' : undefined}
+              className={page === 'Design' ? 'selected' : ''}
+              onClick={(event) => openTool(designRoute, event)}
+            >
+              <PenTool />
+              <span>Design</span>
+            </a>
             <button
               title="Activity"
               aria-current={page === 'Activity' ? 'page' : undefined}
@@ -598,6 +626,25 @@ function Workspace({
           </button>
         )}
         {page === 'Attendance' && <Attendance store={store} />}
+        {page === 'Design' && (
+          <Suspense
+            fallback={
+              <div className="section-area" role="status">
+                Opening Design…
+              </div>
+            }
+          >
+            <DesignPage
+              data={data}
+              demo={demo}
+              guard={guard}
+              path={route.design}
+              navigate={(destination) =>
+                leave(() => change(designRoute, false, undefined, undefined, undefined, destination))
+              }
+            />
+          </Suspense>
+        )}
         {page === 'Team' && (
           <Suspense
             fallback={

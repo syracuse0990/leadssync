@@ -1,4 +1,5 @@
 node_modules/
+apps/web/src/design/generated/
 dist/
 target/
 .env

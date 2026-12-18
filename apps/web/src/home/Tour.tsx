@@ -109,7 +109,7 @@ export function Tour({ open, ref }: { open: () => void; ref: Ref<TourPlayer> }) 
           preload="metadata"
           poster="/leadssync-tour.webp"
           src={src}
-          aria-label="Website Redesign project board and six planned features"
+          aria-label="Website Redesign project board and six product previews"
           aria-describedby="tour-description"
           onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime)}
           onError={() => setFailed(true)}

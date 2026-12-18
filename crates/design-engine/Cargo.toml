@@ -1,0 +1,13 @@
+[package]
+name = "leadssync-design-engine"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Edition 2024 requires an exception for the fixed WebAssembly export names.
+[lints.rust]
+unsafe_code = "deny"

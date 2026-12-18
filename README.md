@@ -12,6 +12,7 @@ The [homepage](https://rust.leadstasker.online) offers an [interactive demo](htt
 2. Choose **New project** and add tasks. Confirm your email before sending invitations or uploading files and logos.
 3. Expand **Workspace** and open [Team](https://rust.leadstasker.online/users) to find people and review workloads. Account Holders can select **Invite members**, optionally restrict a link to an email address and choose **Require approval**. Share the single-use link privately within seven days.
 4. Under **Workspace**, choose **Activity** for recent changes or [Attendance](https://rust.leadstasker.online/attendance) to view or plot shifts. The sidebar remembers your preference per user.
+5. In **Workspace → [Design](https://rust.leadstasker.online/app/design)**, create a design project and a file, then draw screens, prototype a flow and send a snapshot to Dex. Try the [browser demo](https://rust.leadstasker.online/demo/app/design) or read the [Design guide](docs/design-guide.md).
 5. Account Holders can open [Workspace → Maintenance](https://rust.leadstasker.online/maintenance) to [set default statuses, manage project access or update the workspace name and logo](docs/maintenance.md).
 6. Returning users can [open their workspace](https://rust.leadstasker.online/app), [log in](https://rust.leadstasker.online/login) or [request a reset](https://rust.leadstasker.online/forgot).
 
@@ -85,9 +86,10 @@ $env:LEADSSYNC_ATTACHMENT_DIR = Join-Path $env:LOCALAPPDATA 'LeadsSync\dev-attac
 cargo run --locked -p leadssync-api
 ```
 
-3. In a second terminal, start Vite. Open [the local site](http://127.0.0.1:5173). Vite proxies requests under `/api` to the API on port 4178.
+3. In a second terminal, install the Rust WebAssembly target once, then start Vite. The web dev, test and build scripts compile the canvas geometry automatically. Open [the local site](http://127.0.0.1:5173). Vite proxies requests under `/api` to the API on port 4178.
 
 ```powershell
+rustup target add wasm32-unknown-unknown
 Set-Location apps/web
 npm.cmd ci
 npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
@@ -131,4 +133,4 @@ The renderer uses a local Vite page and three headless Chrome tabs to capture fr
 
 ## Deferred integrations
 
-Collaborative design, meetings, meeting conflict detection, external activity capture, AI assistance and user journey mapping remain on the roadmap. The built-in task covers are bundled SVGs. See [asset credits](docs/assets.md). The [architecture notes](docs/architecture.md) describe how to add the design editor without coupling the board to its synchronization model.
+Meetings, meeting conflict detection, external activity capture, AI assistance and visual user journey mapping remain on the roadmap. The built-in task covers are bundled SVGs. See [asset credits](docs/assets.md) and [architecture notes](docs/architecture.md).

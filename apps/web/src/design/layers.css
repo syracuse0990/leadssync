@@ -1,0 +1,244 @@
+.ds-layers {
+  display: flex;
+  width: 232px;
+  max-width: 100%;
+  flex-direction: column;
+  flex: none;
+  height: 100%;
+  min-height: 0;
+  background: white;
+  font-size: 12px;
+  border-right: 1px solid var(--edge);
+  user-select: none;
+}
+.ds-layers nav,
+.ds-layers nav button,
+.ds-ly-heading,
+.ds-ly-heading button,
+.ds-ly-sheet,
+.ds-ly-tools,
+.ds-ly-row,
+.ds-ly-assets button {
+  display: flex;
+  align-items: center;
+}
+.ds-layers nav {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--edge);
+  gap: 4px;
+}
+.ds-layers nav button {
+  justify-content: center;
+  gap: 6px;
+  border-radius: 7px;
+  flex: 1;
+  font-weight: 550;
+  height: 29px;
+  color: #646e83;
+}
+.ds-layers nav button:hover,
+.ds-ly-row:hover,
+.ds-ly-sheet:hover,
+.ds-ly-assets button:hover {
+  background: #f5f6fa;
+}
+.ds-layers nav button[aria-pressed='true'],
+.ds-ly-sheet[data-current='true'],
+.ds-ly-row[data-selected='true'] {
+  background: var(--pale);
+  color: #5144b9;
+}
+.ds-ly-sheet[data-current='true'] {
+  font-weight: 570;
+}
+.ds-layers button:focus-visible {
+  outline-offset: -2px;
+}
+.ds-layers button[aria-expanded='false'] > .lucide-chevron-down {
+  transform: rotate(-90deg);
+}
+.ds-ly-pages {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--edge);
+  max-height: 32%;
+}
+.ds-ly-heading {
+  justify-content: space-between;
+  flex: none;
+}
+.ds-ly-heading button:first-child {
+  flex: 1;
+  font-weight: 600;
+  gap: 6px;
+  height: 30px;
+  padding-left: 4px;
+}
+.ds-ly-sheets,
+.ds-ly-scroll,
+.ds-ly-assets {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.ds-ly-sheets {
+  padding-bottom: 2px;
+}
+.ds-ly-sheet,
+.ds-ly-row {
+  min-height: 30px;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+  border-radius: 6px;
+  color: #3b4156;
+}
+.ds-ly-row {
+  gap: 4px;
+  min-height: 28px;
+}
+.ds-ly-row > svg,
+.ds-ly-sheet > svg {
+  color: #687186;
+}
+.ds-ly-name,
+.ds-ly-assets button span {
+  display: block;
+  text-align: left;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 28px;
+}
+.ds-ly-input {
+  min-width: 0;
+  width: 100%;
+  height: 23px;
+  padding: 0 3px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  outline: none;
+  user-select: text;
+}
+.ds-ly-row[data-component='true'],
+.ds-ly-row[data-component='true'] > svg,
+.ds-ly-assets button svg:first-child {
+  color: #8c45c2;
+}
+.ds-ly-row[data-muted='true'] > .ds-ly-name,
+.ds-ly-row[data-muted='true'] > svg {
+  opacity: 0.5;
+}
+.ds-ly-chevron {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 13px;
+  height: 22px;
+  color: #747b8c;
+}
+.ds-ly-tools .icon-btn,
+.ds-ly-sheet .icon-btn {
+  width: 21px;
+  height: 23px;
+  border-radius: 5px;
+}
+.ds-ly-tools .icon-btn:hover,
+.ds-ly-sheet .icon-btn:hover {
+  background: #191b3610;
+}
+.ds-ly-tree,
+.ds-ly-assets {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 7px;
+}
+.ds-ly-tree {
+  display: flex;
+  flex-direction: column;
+}
+.ds-ly-scroll {
+  flex: 1;
+}
+.ds-layers .search-box {
+  font-size: 12px;
+  width: calc(100% - 6px);
+  margin: 0 3px 9px;
+  padding: 0 8px;
+  height: 29px;
+  flex: none;
+  gap: 6px;
+  border-color: var(--edge);
+  border-radius: 7px;
+  box-shadow: none;
+}
+.ds-layers .search-box:focus-within {
+  border-color: var(--accent);
+}
+.ds-layers .search-box input {
+  width: 100%;
+  padding: 0;
+}
+.ds-ly-assets h3,
+.ds-ly-assets p,
+.ds-ly-tree p {
+  padding: 8px 6px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ds-ly-assets h3 {
+  font-weight: 570;
+  color: var(--ink);
+}
+.ds-ly-assets button {
+  width: 100%;
+  border-radius: 7px;
+  height: 34px;
+  gap: 7px;
+  padding: 0 7px;
+  color: #484b5a;
+}
+.ds-ly-drop {
+  margin-top: 7px;
+  border: 1px dashed #c8c7e8;
+  padding: 10px;
+  color: var(--accent);
+  text-align: center;
+  border-radius: 8px;
+}
+.ds-layers [data-drop='inside'] {
+  background-color: #e7e5ff;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ds-ly-row[data-drop='above'] {
+  border-radius: 0;
+  box-shadow: inset 0 2px var(--accent);
+}
+.ds-ly-row[data-drop='below'] {
+  border-radius: 0;
+  box-shadow: inset 0 -2px var(--accent);
+}
+@media (hover: hover) {
+  .ds-ly-row:not(:focus-within, :hover) .icon-btn:not([data-keep='true'], [aria-expanded='true']) {
+    width: 0;
+    overflow: hidden;
+    opacity: 0;
+  }
+  .ds-ly-sheet:not(:focus-within, :hover) .icon-btn:not([aria-expanded='true']) {
+    opacity: 0;
+  }
+}
+@media (hover: none) {
+  .ds-ly-row,
+  .ds-ly-sheet {
+    min-height: 34px;
+  }
+  .ds-ly-tools .icon-btn,
+  .ds-ly-sheet .icon-btn {
+    width: 23px;
+    height: 30px;
+  }
+}

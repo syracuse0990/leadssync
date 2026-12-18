@@ -129,6 +129,7 @@ fn registration(user: &str) -> Value {
 mod attachments;
 mod attendance;
 mod columns;
+mod design;
 mod dex;
 mod dex_files;
 mod maintenance;

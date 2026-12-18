@@ -5,6 +5,8 @@ import type { Project, ProjectModule } from './types'
 const sections = ['Dashboard', 'Activity', 'Projects', 'Overview'] as const
 export type Section = (typeof sections)[number]
 export const tools = {
+  'app/design': 'Design',
+  'demo/app/design': 'Design',
   attendance: 'Attendance',
   maintenance: 'Maintenance',
   users: 'Team',
@@ -16,12 +18,14 @@ export function isTool(page: string): page is keyof typeof tools {
 export type Route = AuthRoute | 'home' | 'app' | 'demo' | keyof typeof tools
 export type WorkspaceView = { section: Section; projectId?: string; moduleId?: string }
 export type ProjectPath = { projectSlug: string; moduleSlug?: string }
+export type DesignPath = { kind: 'projects' | 'files'; id: string }
 export type AppRoute = {
   page: Route
   token?: string
   view?: WorkspaceView
   taskId?: string
   scope?: ProjectPath
+  design?: DesignPath
 }
 export const authRoutes: string[] = ['login', 'signup', 'forgot', 'verify', 'reset', 'invite', 'setup']
 const tokenRoutes = new Set(['verify', 'reset', 'invite', 'setup'])
@@ -33,7 +37,9 @@ export const modulePath = (project: Project, module: ProjectModule): ProjectPath
   moduleSlug: module.slug,
 })
 
-export function routePath(page: Route, taskId?: string, scope?: ProjectPath) {
+export function routePath(page: Route, taskId?: string, scope?: ProjectPath, design?: DesignPath) {
+  if (design && (page === 'app/design' || page === 'demo/app/design') && taskIdPattern.test(design.id))
+    return '/' + page + '/' + design.kind + '/' + design.id
   if (scope && (page === 'app' || page === 'demo')) {
     const prefix = page === 'demo' ? '/demo/' : '/'
     if (!scope.moduleSlug) return prefix + scope.projectSlug + '/'
@@ -56,6 +62,12 @@ export function readRoute(url: URL, view?: WorkspaceView): AppRoute {
   // History entries may refer to sections removed in a later release.
   if (view && !sections.includes(view.section)) view = { section: 'Dashboard' }
   const path = url.pathname.slice(1).replace(/\/$/, '')
+  const studio = /^(demo\/)?app\/design\/(projects|files)\/([A-Za-z0-9_-]{1,64})$/.exec(path)
+  if (studio)
+    return {
+      page: studio[1] ? 'demo/app/design' : 'app/design',
+      design: { kind: studio[2] === 'files' ? 'files' : 'projects', id: studio[3] },
+    }
   const [workspace, resource, taskId, extra] = path.split('/')
   if (
     (workspace === 'app' || workspace === 'demo') &&
