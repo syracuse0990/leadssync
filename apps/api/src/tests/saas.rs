@@ -65,7 +65,10 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
            FROM w RETURNING id
          ), p AS (
            INSERT INTO projects (workspace_id, name, key, color, description)
-           SELECT id, 'Launch', 'NEW', '#333366', '' FROM w
+           SELECT id, 'Launch', 'NEW', '#333366', '' FROM w RETURNING workspace_id, id
+         ), t AS (
+           INSERT INTO tasks (workspace_id, project_id, number, rank, title, description, status, priority, tag, checklist)
+           SELECT workspace_id, id, 1, 1, 'Legacy task', '', 'review', 'low', '', '[]' FROM p
          )
          INSERT INTO sessions (user_id, token_hash, expires_at)
          SELECT id, $2, now() + interval '1 day' FROM u",
@@ -75,10 +78,13 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
     .execute(&db)
     .await
     .unwrap();
-    sqlx::raw_sql(include_str!("../../migrations/0004_saas_accounts.sql"))
-        .execute(&db)
-        .await
-        .unwrap();
+    for sql in [
+        include_str!("../../migrations/0004_saas_accounts.sql"),
+        include_str!("../../migrations/0005_attendance.sql"),
+        include_str!("../../migrations/0006_maintenance.sql"),
+    ] {
+        sqlx::raw_sql(sql).execute(&db).await.unwrap();
+    }
     let app = api(db.clone());
     let mut user = Client::new(&app);
     user.cookie = format!("__Host-leadssync={old_token}");
@@ -87,6 +93,8 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
     assert_eq!(original["user"]["role"], "owner");
     assert_eq!(original["user"]["verified"], false);
     assert_eq!(original["projects"][0]["name"], "Launch");
+    assert_eq!(original["projects"][0]["statuses"][2]["id"], "review");
+    assert_eq!(original["tasks"][0]["status"], "review");
     let same_date = sqlx::query_scalar::<_, bool>(
         "SELECT w.created_at=u.created_at FROM workspaces w JOIN users u ON u.workspace_id=w.id",
     )
@@ -125,6 +133,7 @@ async fn administration_and_tenant_boundaries(db: PgPool) {
         .check("POST", "admin/setup", credentials, 403)
         .await;
     let system = admin.snapshot().await;
+    admin.check("GET", "maintenance", Value::Null, 403).await;
     assert_eq!(system["user"]["role"], "super_admin");
     assert_eq!(system["workspace"]["kind"], "individual");
     assert_eq!(system["workspace"]["logoVersion"], 0);

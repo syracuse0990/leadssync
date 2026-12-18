@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Check, Copy, Globe, Search, Trash2 } from 'lucide-react'
 import { format, formatDistanceToNow, parseISO } from 'date-fns'
-import { Avatar, priorities, statuses } from './shared'
+import { Avatar, priorities } from './shared'
+import { statusFor, taskSummary } from './workflow'
 import { StatusIcon } from './Board'
 import { request } from './api'
 import type { Member, Project, Snapshot, Task } from './types'
@@ -212,6 +213,12 @@ export function Team({
   const [copied, setCopied] = useState(false)
   const { busy, perform, message } = useSubmit()
   const owner = store.data.user.role === 'owner'
+  const assigned = new Map<string, number>()
+  if (!invite) {
+    for (const { assigneeId } of taskSummary(store.data).active) {
+      if (assigneeId) assigned.set(assigneeId, (assigned.get(assigneeId) ?? 0) + 1)
+    }
+  }
   return (
     <Modal title={invite ? 'Invite members' : 'Team members'} onClose={() => show()}>
       <div className="stack">
@@ -237,8 +244,8 @@ export function Team({
           ) : owner ? (
             <>
               <p>
-                Invite one new member to all projects in <strong>{store.data.workspace.name}</strong>.
-                Each single-use link expires after seven days.
+                Invite one new member to <strong>{store.data.workspace.name}</strong>. Each single-use
+                link expires after seven days.
               </p>
               {link ? (
                 <>
@@ -286,10 +293,7 @@ export function Team({
                 {m.name}
                 {m.id === store.data.user.id && ' (you)'}
                 <span className="spacer" />
-                <small>
-                  {store.data.tasks.filter((t) => t.assigneeId === m.id && t.status !== 'done').length}{' '}
-                  active
-                </small>
+                <small>{assigned.get(m.id) ?? 0} active</small>
               </div>
             ))}
             {owner && (
@@ -383,13 +387,14 @@ function TaskRow({
   member?: Member
   open: () => void
 }) {
+  const status = statusFor(project, task.status)
   return (
     <button className="task-row" onClick={open}>
-      <StatusIcon status={task.status} />
+      <StatusIcon status={status} />
       <span>
         <strong>{task.title}</strong>
         <small>
-          {project.name} · {project.key}-{task.number} · {statuses[task.status].label}
+          {project.name} · {project.key}-{task.number} · {status.name}
         </small>
       </span>
       <span className="spacer" />

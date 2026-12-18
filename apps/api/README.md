@@ -79,8 +79,10 @@ cover registration, permissions, tenant boundaries, invite redemption,
 task ordering, version conflicts, comments, deletion, upgrade compatibility,
 administrator setup, suspension, recovery and session revocation. Attendance
 tests exercise concurrent bookings, editing and dragging runs, cross-month
-locks, holiday management and tenant selection. The tests use a private
-in-memory message sink for email operations.
+locks, holiday management and tenant selection. Maintenance tests cover
+workflow copies, status ordering, project access and unauthorized moves
+between projects. The tests use a private in-memory message sink for email
+operations.
 
 ## Code map
 
@@ -94,7 +96,8 @@ in-memory message sink for email operations.
 | `branding.rs` | Workspace-specific image validation, re-encoding and storage |
 | `workspace.rs` | Workspace settings and consistent reads across collections |
 | `attendance.rs`, `attendance/` | Calendar access, shifts, month locks, schedule colors and Philippine holidays |
-| `projects.rs` | Project metadata and owner-only project deletion |
+| `maintenance.rs` | Account Holder controls for default statuses and project access |
+| `projects.rs` | Project visibility, workflow retrieval, metadata and owner-only deletion |
 | `tasks.rs` | Task validation, numbering, ordering, revisions, comments and activity |
 | `error.rs` | Shared field checks and HTTP error mapping |
 | `limits.rs` | Transactional capacity checks and activity retention |
@@ -105,6 +108,18 @@ Super Admin must select an active customer workspace by passing
 `?workspaceId=<uuid>` on every attendance request. Composite foreign keys
 keep scheduled members within the selected workspace. Attendance writes
 take the workspace lock before checking overlapping times and month locks.
+
+Migration 0006 preserves each existing project's four status IDs. PostgreSQL
+copies the workspace's ordered defaults whenever a project is created. Clearing
+all defaults gives new projects the starter workflow with **For QA** before
+**Done**. A composite foreign key requires the task's status to belong to
+the destination project. Template changes leave older projects intact.
+
+The Account Holder sees all projects. Each new project is initially visible
+to all members. The owner can restrict a project to selected members or hide
+it from everyone else. Each workspace read filters projects, tasks, comments
+and activity together. Writers check the same permissions after acquiring the
+workspace lock, including both ends of a task move.
 
 A project row holds the next task number. Assigning a number,
 writing a task and recording its activity share one transaction. Moving

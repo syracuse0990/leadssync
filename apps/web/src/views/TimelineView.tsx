@@ -1,8 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, CalendarPlus } from 'lucide-react'
-import { Avatar, statuses } from '../shared'
-import type { Task } from '../types'
+import { Avatar } from '../shared'
+import { statusFor } from '../workflow'
+import type { Task, WorkflowStatus } from '../types'
 import { AddTask, DateNavigation } from './common'
 import type { ViewProps } from './common'
 import {
@@ -26,13 +27,14 @@ function rangeLabel(first: string, last: string) {
 
 interface BarProps {
   task: Task
+  status: WorkflowStatus
   first: string
   count: number
   onJump: (date: string) => void
   onOpen: (task: Task) => void
 }
 
-function TimelineBar({ task, first, count, onJump, onOpen }: BarProps) {
+function TimelineBar({ task, status, first, count, onJump, onOpen }: BarProps) {
   const start = task.startDate ?? task.dueDate
   const end = task.dueDate ?? task.startDate
   if (!start || !end) {
@@ -67,8 +69,7 @@ function TimelineBar({ task, first, count, onJump, onOpen }: BarProps) {
       </button>
     )
   }
-  const status = statuses[task.status]
-  const label = `${task.title} · ${status.label} · ${rangeLabel(start, end)}`
+  const label = `${task.title} · ${status.name} · ${rangeLabel(start, end)}`
   return (
     <button
       type="button"
@@ -86,7 +87,7 @@ function TimelineBar({ task, first, count, onJump, onOpen }: BarProps) {
       onClick={() => onOpen(task)}
     >
       {Math.min(count, right) - Math.max(0, left) > 1 && (
-        <span className="pv-ellipsis">{status.label}</span>
+        <span className="pv-ellipsis">{status.name}</span>
       )}
     </button>
   )
@@ -161,6 +162,7 @@ export function TimelineView({ tasks, members, project, onOpen, onCreate }: View
               <div className="pv-track">
                 <TimelineBar
                   task={task}
+                  status={statusFor(project, task.status)}
                   first={first}
                   count={count}
                   onJump={setAnchor}

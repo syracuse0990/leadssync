@@ -36,6 +36,7 @@ impl From<sqlx::Error> for ApiError {
             if db.is_unique_violation() {
                 return match db.constraint() {
                     Some("users_email_key") => Self::conflict("That email is already registered."),
+                    Some("default_status_names") => Self::conflict("That status name is in use."),
                     Some("projects_workspace_id_key_key") => {
                         Self::conflict("That project key is in use.")
                     }
@@ -71,4 +72,15 @@ pub fn check_text(value: &str, min: usize, max: usize, reason: &'static str) -> 
 
 pub fn check_name(name: &str) -> Result<()> {
     check_text(name.trim(), 1, 80, "Enter a name of up to 80 characters.")
+}
+
+pub fn check_color(color: &str) -> Result<()> {
+    if color.len() == 7
+        && color.starts_with('#')
+        && color[1..].bytes().all(|b| b.is_ascii_hexdigit())
+    {
+        Ok(())
+    } else {
+        Err(ApiError::invalid("Use a color in #rrggbb format."))
+    }
 }

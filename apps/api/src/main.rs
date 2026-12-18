@@ -5,6 +5,7 @@ mod branding;
 mod delivery;
 mod error;
 mod limits;
+mod maintenance;
 mod projects;
 mod recovery;
 mod tasks;
@@ -121,6 +122,7 @@ fn router(app: App) -> Router {
         .route("/api/tasks/{id}", put(tasks::update).delete(tasks::delete))
         .route("/api/tasks/{id}/comments", post(tasks::comment))
         .merge(attendance::routes())
+        .merge(maintenance::routes())
         .layer(DefaultBodyLimit::max(256 * 1024))
         .layer(middleware::from_fn_with_state(app.clone(), request_policy))
         .with_state(app)

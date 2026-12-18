@@ -10,7 +10,8 @@ use uuid::Uuid;
 use crate::{
     App,
     auth::Actor,
-    error::{ApiError, Result, check_name, check_text},
+    error::{ApiError, Result, check_color, check_name, check_text},
+    maintenance::Status,
 };
 
 #[derive(Serialize, FromRow)]
@@ -20,6 +21,8 @@ pub struct Project {
     key: String,
     color: String,
     description: String,
+    #[sqlx(json)]
+    statuses: Vec<Status>,
 }
 
 #[derive(Deserialize)]
@@ -48,23 +51,49 @@ impl ProjectInput {
                 "Use a 2–6 character key starting with a letter, using uppercase letters and digits.",
             ));
         }
-        if self.color.len() != 7
-            || !self.color.starts_with('#')
-            || !self.color[1..].bytes().all(|b| b.is_ascii_hexdigit())
-        {
-            return Err(ApiError::invalid("Use a color in #rrggbb format."));
-        }
-        Ok(())
+        check_color(&self.color)
     }
 }
 
-pub async fn list(conn: &mut PgConnection, workspace_id: Uuid) -> Result<Vec<Project>> {
-    Ok(sqlx::query_as(
-        "SELECT id, name, key, color, description FROM projects WHERE workspace_id = $1 ORDER BY created_at, id",
+// Compute one scope (at most 50 IDs) for the entire snapshot. Writers use
+// the same predicate after locking the workspace against permission changes.
+pub async fn visible_ids(conn: &mut PgConnection, actor: &Actor) -> Result<Vec<Uuid>> {
+    Ok(sqlx::query_scalar(
+        "SELECT p.id FROM projects p JOIN users u ON u.workspace_id = p.workspace_id
+         WHERE p.workspace_id = $1 AND u.id = $2 AND NOT u.suspended AND
+           (u.role = 'owner' OR (u.role = 'member' AND (p.visible_to_all OR EXISTS (
+              SELECT 1 FROM project_members m WHERE m.workspace_id = p.workspace_id
+              AND m.project_id = p.id AND m.user_id = u.id
+           ))))",
     )
-    .bind(workspace_id)
+    .bind(actor.workspace_id)
+    .bind(actor.id)
     .fetch_all(conn)
     .await?)
+}
+
+pub async fn list(
+    conn: &mut PgConnection,
+    workspace_id: Uuid,
+    ids: &[Uuid],
+) -> Result<Vec<Project>> {
+    Ok(sqlx::query_as(
+        "SELECT p.id, p.name, p.key, p.color, p.description,
+            (SELECT json_agg(s ORDER BY s.position) FROM project_statuses s
+             WHERE s.workspace_id = p.workspace_id AND s.project_id = p.id) AS statuses
+         FROM projects p WHERE p.workspace_id = $1 AND p.id = ANY($2) ORDER BY p.created_at, p.id",
+    )
+    .bind(workspace_id)
+    .bind(ids)
+    .fetch_all(conn)
+    .await?)
+}
+
+async fn read(conn: &mut PgConnection, workspace_id: Uuid, id: Uuid) -> Result<Project> {
+    list(conn, workspace_id, &[id])
+        .await?
+        .pop()
+        .ok_or(ApiError::NOT_FOUND)
 }
 
 pub async fn create(
@@ -76,9 +105,9 @@ pub async fn create(
     input.validate()?;
     let mut tx = app.db.begin().await?;
     crate::limits::project(&mut tx, actor.workspace_id).await?;
-    let project = sqlx::query_as(
+    let id = sqlx::query_scalar(
         "INSERT INTO projects (workspace_id, name, key, color, description)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id, name, key, color, description",
+         VALUES ($1, $2, $3, $4, $5) RETURNING id",
     )
     .bind(actor.workspace_id)
     .bind(input.name.trim())
@@ -87,6 +116,7 @@ pub async fn create(
     .bind(input.description)
     .fetch_one(&mut *tx)
     .await?;
+    let project = read(&mut tx, actor.workspace_id, id).await?;
     tx.commit().await?;
     Ok(Json(project))
 }
@@ -99,9 +129,14 @@ pub async fn update(
 ) -> Result<Json<Project>> {
     actor.require_customer()?;
     input.validate()?;
-    let project = sqlx::query_as(
+    let mut tx = app.db.begin().await?;
+    crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
+    if !visible_ids(&mut tx, &actor).await?.contains(&id) {
+        return Err(ApiError::NOT_FOUND);
+    }
+    sqlx::query(
         "UPDATE projects SET name = $3, key = $4, color = $5, description = $6
-         WHERE workspace_id = $1 AND id = $2 RETURNING id, name, key, color, description",
+         WHERE workspace_id = $1 AND id = $2",
     )
     .bind(actor.workspace_id)
     .bind(id)
@@ -109,8 +144,10 @@ pub async fn update(
     .bind(input.key)
     .bind(input.color)
     .bind(input.description)
-    .fetch_one(&app.db)
+    .execute(&mut *tx)
     .await?;
+    let project = read(&mut tx, actor.workspace_id, id).await?;
+    tx.commit().await?;
     Ok(Json(project))
 }
 
@@ -120,10 +157,13 @@ pub async fn delete(
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode> {
     actor.require_owner()?;
+    let mut tx = app.db.begin().await?;
+    crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
     sqlx::query("DELETE FROM projects WHERE workspace_id = $1 AND id = $2 RETURNING id")
         .bind(actor.workspace_id)
         .bind(id)
-        .fetch_one(&app.db)
+        .fetch_one(&mut *tx)
         .await?;
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

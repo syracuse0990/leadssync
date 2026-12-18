@@ -90,7 +90,7 @@ export function ConfirmAccess({ subject, name, email, suspended, onCancel, onCon
         ? 'The account holder and active users can sign in again. Individually suspended users will remain suspended.'
         : 'Everyone will be signed out on all devices. Existing invitations, verification links and password reset links will expire. Projects and tasks will be preserved.'
       : suspended
-        ? 'This member can sign in again and access all workspace projects.'
+        ? 'This member can sign in again and open projects shared with them.'
         : 'This member will be signed out on all devices and lose workspace access. Verification and password reset links will expire. Tasks and comments will be preserved.'
 
   async function apply() {

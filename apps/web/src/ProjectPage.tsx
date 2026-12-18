@@ -17,9 +17,10 @@ import {
   X,
 } from 'lucide-react'
 import { CalendarView, ListView, TimelineView } from './views'
-import { Board, statusKeys, type DisplayOptions } from './Board'
+import { Board, type DisplayOptions } from './Board'
 import type { Priority, Project, Snapshot, Status, Task, TaskInput } from './types'
-import { Avatar, priorities, statuses } from './shared'
+import { Avatar, priorities } from './shared'
+import { projectStatuses } from './workflow'
 import { rank, type WorkspaceStore } from './workspace'
 import { Popover, useLocalState } from './ui'
 import { matches, type ShowPanel } from './dialogs'
@@ -277,14 +278,12 @@ export function ProjectPage({
                     Status
                     <select
                       value={filters.status ?? ''}
-                      onChange={(e) =>
-                        setFilters({ ...filters, status: (e.target.value || undefined) as Status })
-                      }
+                      onChange={(e) => setFilters({ ...filters, status: e.target.value || undefined })}
                     >
                       <option value="">All statuses</option>
-                      {statusKeys.map((s) => (
-                        <option key={s} value={s}>
-                          {statuses[s].label}
+                      {projectStatuses(project).map((status) => (
+                        <option key={status.id} value={status.id}>
+                          {status.name}
                         </option>
                       ))}
                     </select>
@@ -385,7 +384,6 @@ export function ProjectPage({
             options={options}
             manual={sort === 'manual'}
             createIn={(status) => add({ status })}
-            projectKey={project.key}
           />
         )}
       </div>

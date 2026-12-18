@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import { statuses } from '../shared'
+import { statusFor } from '../workflow'
 import type { Task } from '../types'
 import { AddTask, DateNavigation } from './common'
 import type { ViewProps } from './common'
@@ -35,8 +35,8 @@ export function CalendarView({ tasks, project, onOpen, onCreate }: ViewProps) {
   const selectedTasks = groups.get(selected) ?? []
 
   function event(task: Task) {
-    const status = statuses[task.status]
-    const label = `${project.key}-${task.number} · ${task.title} · ${status.label}`
+    const status = statusFor(project, task.status)
+    const label = `${project.key}-${task.number} · ${task.title} · ${status.name}`
     return (
       <button
         key={task.id}
@@ -122,7 +122,7 @@ export function CalendarView({ tasks, project, onOpen, onCreate }: ViewProps) {
                       <i
                         className="pv-dot"
                         key={item.id}
-                        style={{ backgroundColor: statuses[item.status].color }}
+                        style={{ backgroundColor: statusFor(project, item.status).color }}
                       />
                     ))}
                   </span>

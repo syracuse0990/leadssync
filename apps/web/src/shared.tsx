@@ -1,12 +1,6 @@
 import { UserRound } from 'lucide-react'
-import type { Member, Status, Priority } from './types'
+import type { Member, Priority } from './types'
 
-export const statuses = {
-  todo: { label: 'To do', color: '#8991a3' },
-  progress: { label: 'In progress', color: '#4383ed' },
-  review: { label: 'In review', color: '#ed9823' },
-  done: { label: 'Done', color: '#22ab7c' },
-} satisfies Record<Status, { label: string; color: string }>
 export const priorities = {
   urgent: { label: 'Urgent', color: '#db334e' },
   high: { label: 'High', color: '#ed685e' },

@@ -99,14 +99,14 @@ export function useWorkspace() {
       throw error
     }
   }
-  async function saveProject(input: Omit<Project, 'id'>, id?: string) {
+  async function saveProject(input: Omit<Project, 'id' | 'statuses'>, id?: string) {
     return mutate(
       () => request<Project>(id ? 'projects/' + id : 'projects', id ? 'PUT' : 'POST', input),
       (s) => {
         if (s.projects.some((p) => p.id !== id && p.key === input.key))
           throw Error('This project key is already in use.')
         const project = { ...input, id: id ?? crypto.randomUUID() }
-        if (id) s.projects = s.projects.map((p) => (p.id === id ? project : p))
+        if (id) s.projects = s.projects.map((p) => (p.id === id ? { ...p, ...project } : p))
         else s.projects.push(project)
         return project
       },

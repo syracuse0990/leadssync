@@ -21,6 +21,7 @@ import {
   Square,
   Star,
   Users,
+  Wrench,
   X,
 } from 'lucide-react'
 import { useWorkspace, errorMessage, type WorkspaceStore } from './workspace'
@@ -50,6 +51,7 @@ import { SidebarNavigationGroup } from './SidebarNavigationGroup'
 const AttendancePage = lazy(async () => ({
   default: (await import('./attendance/AttendancePage')).AttendancePage,
 }))
+const MaintenancePage = lazy(() => import('./maintenance/MaintenancePage'))
 
 function Attendance({ store }: { store: WorkspaceStore }) {
   useEffect(() => {
@@ -77,14 +79,18 @@ const projectIcons: Record<string, typeof Globe> = {
   launch: Megaphone,
 }
 
-type Route = AuthRoute | 'home' | 'app' | 'demo' | 'attendance'
+const tools = { attendance: 'Attendance', maintenance: 'Maintenance' } as const
+type Route = AuthRoute | 'home' | 'app' | 'demo' | keyof typeof tools
 type WorkspaceView = { section: Section; projectId?: string }
 type AppRoute = { page: Route; token?: string; view?: WorkspaceView }
 const authRoutes = ['login', 'signup', 'forgot', 'verify', 'reset', 'invite', 'setup']
 function currentRoute(): AppRoute {
-  const [key, token] = location.hash.slice(1).split('=')
+  const [hash, token] = location.hash.slice(1).split('=')
+  const key = hash === 'default-statuses' ? 'maintenance' : hash
   const page =
-    authRoutes.includes(key) || ['app', 'demo', 'attendance'].includes(key) ? (key as Route) : 'home'
+    authRoutes.includes(key) || ['app', 'demo'].includes(key) || Object.hasOwn(tools, key)
+      ? (key as Route)
+      : 'home'
   const view = history.state?.view
   // Browser history can outlive a section removed in a newer release.
   if (view && !sections.includes(view.section)) {
@@ -128,7 +134,7 @@ export function App() {
     )
 
   const { page, token } = route
-  const needsLogin = store.demo && (page === 'app' || page === 'attendance')
+  const needsLogin = store.demo && (page === 'app' || Object.hasOwn(tools, page))
   if (authRoutes.includes(page) || needsLogin) {
     return (
       <AuthPage
@@ -140,7 +146,7 @@ export function App() {
         }}
         onSuccess={async () => {
           await store.refresh()
-          change(page === 'attendance' ? 'attendance' : 'app', true)
+          change(Object.hasOwn(tools, page) ? page : 'app', true)
         }}
       />
     )
@@ -192,13 +198,19 @@ function Workspace({
   const [lastProject, select] = useLocalState(pref + 'selected', projects[0]?.id ?? '')
   const projectId = route.view?.projectId ?? lastProject
   const project = projects.find((p) => p.id === projectId) ?? projects[0]
-  const attendance = route.page === 'attendance'
-  const section = attendance ? 'Attendance' : (route.view?.section ?? 'Projects')
+  const tool =
+    route.page === 'attendance' || route.page === 'maintenance' ? tools[route.page] : undefined
+  const section = tool ?? route.view?.section ?? 'Projects'
+  const canMaintain = !demo && user.role === 'owner'
   const [favorites, star] = useLocalState<string[]>(pref + 'favorites', demo ? ['web'] : [])
   const [mobile, drawer] = useState(false)
   const [collapsed, collapse] = useLocalState('leadssync.sidebar.collapsed.' + user.id, false)
   const [panel, setPanel] = useState<Panel>()
+  const [editingProjectId, setEditingProjectId] = useState<string>()
   const [editor, edit] = useState<{ task?: Task; project: Project; defaults: Partial<TaskInput> }>()
+  // A workspace refresh can revoke access while an editor is open.
+  if (editor && !projects.some((p) => p.id === editor.project.id)) edit(undefined)
+  if (panel === 'project' && editingProjectId !== project?.id) setPanel(undefined)
   const [seen, markRead] = useLocalState(pref + 'seen', '')
   const unread = [...data.activities, ...data.comments].some(
     (e) => e.authorId !== user.id && e.createdAt > seen,
@@ -207,9 +219,13 @@ function Workspace({
   const title = page === 'Projects' ? project.name : page
   const visible = page === 'Projects'
   function navigate(section: Section, id = project?.id) {
-    // Keep the current section on the app history entry when switching to and from Attendance.
-    change(attendance ? 'app' : route.page, !attendance, { section, projectId: id })
+    change(tool ? 'app' : route.page, !tool, { section, projectId: id })
     drawer(false)
+  }
+  function openTool() {
+    // Preserve the current board or dashboard when following a tool link.
+    if (!route.view && page !== 'Attendance' && page !== 'Maintenance') navigate(page)
+    else drawer(false)
   }
   function show(next?: Panel) {
     drawer(false)
@@ -218,6 +234,7 @@ function Workspace({
       return
     }
     if (next === 'notifications') markRead(new Date().toISOString())
+    if (next === 'project') setEditingProjectId(project?.id)
     setPanel(next)
   }
   function go(p?: Project) {
@@ -351,18 +368,15 @@ function Workspace({
           </button>
           <SidebarNavigationGroup
             userId={user.id}
-            activeLabel={page === 'Attendance' || page === 'Activity' ? page : ''}
+            activeLabel={tool ?? (page === 'Activity' ? 'Activity' : '')}
           >
             {!demo && (
               <a
                 href="#attendance"
                 title="Attendance"
-                aria-current={attendance ? 'page' : undefined}
-                className={attendance ? 'selected' : ''}
-                onClick={() => {
-                  if (page !== 'Attendance' && !route.view) navigate(page)
-                  else drawer(false)
-                }}
+                aria-current={page === 'Attendance' ? 'page' : undefined}
+                className={page === 'Attendance' ? 'selected' : ''}
+                onClick={openTool}
               >
                 <CalendarCheck />
                 <span>Attendance</span>
@@ -384,6 +398,18 @@ function Workspace({
               <Users />
               <span>Team</span>
             </button>
+            {canMaintain && (
+              <a
+                href="#maintenance"
+                title="Maintenance"
+                aria-current={page === 'Maintenance' ? 'page' : undefined}
+                className={page === 'Maintenance' ? 'selected' : ''}
+                onClick={openTool}
+              >
+                <Wrench />
+                <span>Maintenance</span>
+              </a>
+            )}
             {!demo && settingsButton}
           </SidebarNavigationGroup>
         </nav>
@@ -491,7 +517,27 @@ function Workspace({
             Couldn’t reach the server. Click to retry.
           </button>
         )}
-        {attendance && <Attendance store={store} />}
+        {page === 'Attendance' && <Attendance store={store} />}
+        {page === 'Maintenance' &&
+          (canMaintain ? (
+            <Suspense
+              fallback={
+                <div className="section-area" role="status">
+                  Opening Maintenance…
+                </div>
+              }
+            >
+              <MaintenancePage store={store} />
+            </Suspense>
+          ) : (
+            <div className="section-area flow">
+              <h1>Maintenance</h1>
+              <p>Only the Account Holder can manage project access and default statuses.</p>
+              <button className="text-link" onClick={() => navigate('Dashboard')}>
+                Back to dashboard
+              </button>
+            </div>
+          ))}
         {visible && (
           <ProjectPage
             key={project.id}

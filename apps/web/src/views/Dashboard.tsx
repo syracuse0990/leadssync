@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { ChevronRight, FolderPlus, Plus } from 'lucide-react'
-import { Avatar, priorities, statuses } from '../shared'
-import type { Member, Project, Snapshot, Status, Task } from '../types'
+import { Check, ChevronRight, FolderPlus, Plus } from 'lucide-react'
+import { Avatar, priorities } from '../shared'
+import { taskSummary } from '../workflow'
+import type { Member, Project, Snapshot, Task } from '../types'
 import { dueLabel, localToday, longDay } from './dates'
 import './dashboard.css'
 
@@ -12,25 +13,27 @@ interface DashboardProps {
   onCreateProject: () => void
 }
 
-const statusKeys = Object.keys(statuses) as Status[]
+type Summary = ReturnType<typeof taskSummary>
 
-function TaskOverview({ tasks }: { tasks: Task[] }) {
-  const counts = { todo: 0, progress: 0, review: 0, done: 0 }
-  for (const task of tasks) counts[task.status]++
+function TaskOverview({
+  groups,
+  active,
+  count,
+}: Pick<Summary, 'groups' | 'active'> & { count: number }) {
   let total = 0
   const segments: string[] = []
-  for (const key of statusKeys) {
-    if (!counts[key]) continue
+  for (const group of groups.values()) {
+    if (!group.count) continue
     const start = total
-    total += (100 * counts[key]) / tasks.length
-    segments.push(`${statuses[key].color} ${start}% ${total}%`)
+    total += (100 * group.count) / count
+    segments.push(`${group.color} ${start}% ${total}%`)
   }
 
   return (
     <section className="dash-card">
       <header>
         <h2>Task overview</h2>
-        <span className="dash-caption">{tasks.length - counts.done} active</span>
+        <span className="dash-caption">{active.length} active</span>
       </header>
       <div className="dash-summary">
         <div
@@ -38,18 +41,19 @@ function TaskOverview({ tasks }: { tasks: Task[] }) {
           style={{ background: segments.length ? `conic-gradient(${segments.join(',')})` : '#eef0f5' }}
         >
           <div>
-            <strong>{tasks.length}</strong>
+            <strong>{count}</strong>
             <span>Total tasks</span>
           </div>
         </div>
         <dl>
-          {statusKeys.map((key) => (
+          {[...groups].map(([key, group]) => (
             <div key={key}>
-              <dt>
-                <i style={{ background: statuses[key].color }} />
-                {statuses[key].label}
+              <dt title={group.name + (group.isClosed ? ' · Closed' : ' · Open')}>
+                <i style={{ background: group.color }} />
+                <span className="dash-cut">{group.name}</span>
+                {group.isClosed && <Check size={13} aria-label="Closed" />}
               </dt>
-              <dd>{counts[key]}</dd>
+              <dd>{group.count}</dd>
             </div>
           ))}
         </dl>
@@ -58,15 +62,11 @@ function TaskOverview({ tasks }: { tasks: Task[] }) {
   )
 }
 
-function ProjectProgress({ data, onOpenProject }: Pick<DashboardProps, 'data' | 'onOpenProject'>) {
-  const totals = new Map(data.projects.map((p) => [p.id, { count: 0, done: 0 }]))
-  for (const task of data.tasks) {
-    const stat = totals.get(task.projectId)
-    if (!stat) continue
-    stat.count++
-    if (task.status === 'done') stat.done++
-  }
-
+function ProjectProgress({
+  data,
+  onOpenProject,
+  progress,
+}: Pick<DashboardProps, 'data' | 'onOpenProject'> & Pick<Summary, 'progress'>) {
   return (
     <section className="dash-card">
       <header>
@@ -75,7 +75,7 @@ function ProjectProgress({ data, onOpenProject }: Pick<DashboardProps, 'data' | 
       </header>
       <div className="dash-projects">
         {data.projects.map((project) => {
-          const { done, count } = totals.get(project.id)!
+          const { done, count } = progress.get(project.id)!
           const percent = count ? Math.round((done / count) * 100) : 0
           return (
             <button
@@ -143,19 +143,19 @@ function DeadlineRow({
 
 function Deadlines({
   data,
+  active,
   onOpenTask,
   today,
-}: Pick<DashboardProps, 'data' | 'onOpenTask'> & { today: string }) {
+}: Pick<DashboardProps, 'data' | 'onOpenTask'> & Pick<Summary, 'active'> & { today: string }) {
   const [mine, setMine] = useState(false)
   const [late, setLate] = useState(false)
   const projects = new Map(data.projects.map((p) => [p.id, p]))
   const people = new Map(data.members.map((m) => [m.id, m]))
-  const active = data.tasks.filter(
-    (task): task is Deadline =>
-      task.status !== 'done' && !!task.dueDate && (!mine || task.assigneeId === data.user.id),
+  const deadlines = active.filter(
+    (task): task is Deadline => !!task.dueDate && (!mine || task.assigneeId === data.user.id),
   )
-  const overdue = active.filter((task) => task.dueDate < today)
-  const upcoming = active.filter((task) => task.dueDate >= today)
+  const overdue = deadlines.filter((task) => task.dueDate < today)
+  const upcoming = deadlines.filter((task) => task.dueDate >= today)
   const tasks = (late ? overdue : upcoming).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
 
   return (
@@ -203,6 +203,7 @@ function Deadlines({
 export function Dashboard({ data, onOpenProject, onOpenTask, onCreateProject }: DashboardProps) {
   const today = localToday()
   const hasProjects = data.projects.length > 0
+  const { active, groups, progress } = taskSummary(data)
   const createButton = (
     <button type="button" className="primary dash-create" onClick={onCreateProject}>
       <Plus size={17} /> New project
@@ -221,10 +222,10 @@ export function Dashboard({ data, onOpenProject, onOpenTask, onCreateProject }: 
       {hasProjects ? (
         <>
           <div className="dash-grid">
-            <TaskOverview tasks={data.tasks} />
-            <ProjectProgress data={data} onOpenProject={onOpenProject} />
+            <TaskOverview count={data.tasks.length} active={active} groups={groups} />
+            <ProjectProgress data={data} progress={progress} onOpenProject={onOpenProject} />
           </div>
-          <Deadlines data={data} onOpenTask={onOpenTask} today={today} />
+          <Deadlines data={data} onOpenTask={onOpenTask} today={today} active={active} />
         </>
       ) : (
         <div className="dash-intro">

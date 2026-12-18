@@ -1,9 +1,11 @@
 import { ChevronDown, Flag, Tag } from 'lucide-react'
-import { Avatar, priorities, statuses } from '../shared'
-import type { Member, TaskInput } from '../types'
+import { Avatar, priorities } from '../shared'
+import { projectStatuses } from '../workflow'
+import type { Member, Project, TaskInput } from '../types'
 import type { ReactNode } from 'react'
 
 type Props = {
+  project: Project
   draft: TaskInput
   members: Member[]
   onChange: (fields: Partial<TaskInput>) => void
@@ -24,7 +26,7 @@ function Choice<T extends string>({ label, value, onChange, options, icon }: Cho
   return (
     <label className="te-property">
       {label}
-      <span className="te-control te-choice">
+      <span className="te-control te-choice" title={options[value]?.label}>
         <span className="te-value" aria-hidden="true">
           {icon}
           <span className="te-value-label">{options[value]?.label}</span>
@@ -42,9 +44,12 @@ function Choice<T extends string>({ label, value, onChange, options, icon }: Cho
   )
 }
 
-export function TaskProperties({ draft, members, onChange }: Props) {
+export function TaskProperties({ draft, members, project, onChange }: Props) {
   const assignee = members.find((member) => member.id === draft.assigneeId)
   const assignees = Object.fromEntries(members.map(({ id, name }) => [id, { label: name }]))
+  const statuses = Object.fromEntries(
+    projectStatuses(project).map(({ id, name, color }) => [id, { label: name, color }]),
+  )
 
   return (
     <aside className="te-aside" aria-label="Task details">
@@ -54,7 +59,7 @@ export function TaskProperties({ draft, members, onChange }: Props) {
           label="Status"
           value={draft.status}
           options={statuses}
-          icon={<span className="te-dot" style={{ backgroundColor: statuses[draft.status].color }} />}
+          icon={<span className="te-dot" style={{ backgroundColor: statuses[draft.status]?.color }} />}
           onChange={(status) => onChange({ status })}
         />
         <Choice

@@ -95,6 +95,7 @@
   padding: 12px 20px 24px;
 }
 .dash-donut {
+  flex: none;
   width: clamp(118px, 14cqw, 164px);
   aspect-ratio: 1;
   padding: clamp(12px, 1.5cqw, 18px);
@@ -119,6 +120,11 @@
 }
 .dash-summary dl {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-height: 190px;
+  overflow: auto;
+  scrollbar-width: thin;
   gap: 14px;
   margin: 0;
   flex: 1;
@@ -137,6 +143,7 @@
   justify-content: space-between;
 }
 .dash-summary dt {
+  min-width: 0;
   font-size: 12px;
   color: #555c6e;
 }

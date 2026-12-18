@@ -14,23 +14,28 @@ import {
   Plus,
   SquarePen,
 } from 'lucide-react'
-import { Avatar, priorities, statuses, Tag } from './shared'
-import type { Member, Status, Task, TaskInput } from './types'
+import { Avatar, priorities, Tag } from './shared'
+import type { Member, Project, Status, Task, TaskInput, WorkflowStatus } from './types'
+import { projectStatuses } from './workflow'
 import { insertionRank } from './workspace'
 import { Popover } from './ui'
 
-const statusIcons = { todo: CircleDashed, progress: CircleDot, review: Clock3, done: CheckCircle2 }
-export const statusKeys = Object.keys(statuses) as Status[]
-export function StatusIcon({ status }: { status: Status }) {
-  const Icon = statusIcons[status]
-  const complete = status === 'done'
+const openIcons = new Map([
+  ['progress', CircleDot],
+  ['review', Clock3],
+])
+
+export function StatusIcon({ status }: { status: WorkflowStatus }) {
+  const Icon = status.isClosed ? CheckCircle2 : (openIcons.get(status.id) ?? CircleDashed)
   return (
     <Icon
       size={17}
-      color={complete ? 'white' : statuses[status].color}
-      fill={complete ? statuses.done.color : 'none'}
+      stroke={status.isClosed ? 'white' : 'currentColor'}
+      fill={status.isClosed ? 'currentColor' : 'none'}
       strokeWidth={2.45}
-      className={'state-icon ' + status}
+      className="state-icon"
+      style={{ color: status.color }}
+      data-variant={status.isClosed ? 'closed' : status.id}
     />
   )
 }
@@ -44,7 +49,7 @@ type BoardProps = {
   members: Member[]
   tasks: Task[]
   comments: Map<string, number>
-  projectKey: string
+  project: Project
   manual: boolean
   options: DisplayOptions
   onOpen: (task: Task) => void
@@ -52,15 +57,15 @@ type BoardProps = {
   createIn: (status: Status) => void
 }
 
-type CardProps = Pick<BoardProps, 'onOpen' | 'onUpdate' | 'options' | 'projectKey'> & {
+type CardProps = Pick<BoardProps, 'onOpen' | 'onUpdate' | 'options' | 'project'> & {
   task: Task
+  done: boolean
   member?: Member
   comments: number
 }
 
-function TaskCard({ task, member, comments, onOpen, onUpdate, options, projectKey }: CardProps) {
+function TaskCard({ task, member, comments, onOpen, onUpdate, options, project, done }: CardProps) {
   const date = task.dueDate ? parseISO(task.dueDate) : null
-  const done = task.status === 'done'
   const total = task.checklist.length,
     checked = task.checklist.filter((i) => i.done).length
   const cover = options.covers && task.cover
@@ -74,12 +79,12 @@ function TaskCard({ task, member, comments, onOpen, onUpdate, options, projectKe
           <Tag name={task.tag} />
         ) : (
           <span className="card-key">
-            {projectKey}-{task.number}
+            {project.key}-{task.number}
           </span>
         )}
         {options.keys && task.tag && (
           <span className="card-key">
-            {projectKey}-{task.number}
+            {project.key}-{task.number}
           </span>
         )}
         <span className="spacer" />
@@ -105,17 +110,19 @@ function TaskCard({ task, member, comments, onOpen, onUpdate, options, projectKe
               </button>
               <hr />
               <small>Move to</small>
-              {statusKeys.map((key) => (
+              {projectStatuses(project).map((status) => (
                 <button
-                  key={key}
+                  key={status.id}
+                  title={status.name}
                   onClick={() => {
                     close()
-                    if (task.status !== key) void onUpdate(task, { status: key }).catch(() => {})
+                    if (task.status !== status.id)
+                      void onUpdate(task, { status: status.id }).catch(() => {})
                   }}
                 >
-                  <StatusIcon status={key} />
-                  {statuses[key].label}
-                  {task.status === key && <Check className="trailing" />}
+                  <StatusIcon status={status} />
+                  <span className="status-label">{status.name}</span>
+                  {task.status === status.id && <Check className="trailing" />}
                 </button>
               ))}
             </>
@@ -164,6 +171,9 @@ export function Board({ tasks, members, comments, manual, createIn, ...cardProps
   const [moving, setMoving] = useState<Task>()
   const [target, setTarget] = useState<{ status: Status; before?: string }>()
   const [hidden, setHidden] = useState<Status[]>([])
+  const statuses = projectStatuses(cardProps.project)
+  const columns = new Map(statuses.map(({ id }) => [id, [] as Task[]]))
+  for (const task of tasks) columns.get(task.status)?.push(task)
   const stop = () => {
     setMoving(undefined)
     setTarget(undefined)
@@ -172,15 +182,15 @@ export function Board({ tasks, members, comments, manual, createIn, ...cardProps
     if (!moving) return
     stop()
     if (!manual && moving.status === status) return
-    const column = tasks.filter((t) => t.status === status && t.id !== moving.id)
+    const column = columns.get(status)!.filter((t) => t.id !== moving.id)
     const rank = insertionRank(column, before)
     void cardProps.onUpdate(moving, { status, rank }).catch(() => {})
   }
   return (
     <div className="board" aria-label="Project board">
-      {statusKeys.map((status) => {
-        const meta = statuses[status],
-          column = tasks.filter((t) => t.status === status)
+      {statuses.map((meta) => {
+        const status = meta.id
+        const column = columns.get(status)!
         const collapsed = hidden.includes(status)
         const active = target?.status === status
         if (collapsed)
@@ -189,16 +199,18 @@ export function Board({ tasks, members, comments, manual, createIn, ...cardProps
               key={status}
               className="folded"
               onClick={() => setHidden(hidden.filter((s) => s !== status))}
-              title={'Expand ' + meta.label}
+              title={'Expand ' + meta.name}
             >
-              <StatusIcon status={status} />
-              {meta.label} · {column.length}
+              <StatusIcon status={meta} />
+              <span className="status-label">
+                {meta.name} · {column.length}
+              </span>
             </button>
           )
         return (
           <section
             key={status}
-            aria-label={meta.label}
+            aria-label={meta.name}
             className={'lane' + (active ? ' target' : '')}
             onDragOver={(e) => {
               if (!moving) return
@@ -218,11 +230,12 @@ export function Board({ tasks, members, comments, manual, createIn, ...cardProps
             }}
           >
             <header className="lane-head">
-              <StatusIcon status={status} />
-              <h2>{meta.label}</h2>
+              <StatusIcon status={meta} />
+              <h2 className="status-label" title={meta.name}>
+                {meta.name}
+              </h2>
               <span className="lane-count">{column.length}</span>
-              <span className="spacer" />
-              <Popover label={meta.label + ' options'} trigger={<Ellipsis size={17} />}>
+              <Popover label={meta.name + ' options'} trigger={<Ellipsis size={17} />}>
                 {(close) => (
                   <>
                     <button
@@ -246,7 +259,7 @@ export function Board({ tasks, members, comments, manual, createIn, ...cardProps
               </Popover>
               <button
                 className="icon-btn"
-                aria-label={'Add task to ' + meta.label}
+                aria-label={'Add task to ' + meta.name}
                 title="Add task"
                 onClick={() => createIn(status)}
               >
@@ -272,6 +285,7 @@ export function Board({ tasks, members, comments, manual, createIn, ...cardProps
               >
                 <TaskCard
                   {...cardProps}
+                  done={meta.isClosed}
                   task={task}
                   member={members.find((m) => m.id === task.assigneeId)}
                   comments={comments.get(task.id) ?? 0}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronRight, Trash2, X } from 'lucide-react'
 import type { Activity, Comment, Member, Project, Task, TaskInput, User } from '../types'
+import { initialStatus } from '../workflow'
 import { Checklist } from './Checklist'
 import { Dialog } from './Dialog'
 import { Discussion } from './Discussion'
@@ -22,13 +23,13 @@ interface Props {
   onComment: (text: string) => Promise<void>
 }
 
-function initialDraft(projectId: string, source: Partial<TaskInput>): TaskInput {
+function initialDraft(project: Project, source: Partial<TaskInput>): TaskInput {
   return {
-    projectId,
+    projectId: project.id,
     cover: source.cover ?? null,
     title: source.title ?? '',
     description: source.description ?? '',
-    status: source.status ?? 'todo',
+    status: source.status ?? initialStatus(project),
     priority: source.priority ?? 'medium',
     tag: source.tag ?? '',
     assigneeId: source.assigneeId ?? null,
@@ -69,7 +70,7 @@ export function TaskEditor({
   onDelete,
   onComment,
 }: Props) {
-  const [original] = useState(() => initialDraft(project.id, task ?? defaults))
+  const [original] = useState(() => initialDraft(project, task ?? defaults))
   const [draft, setDraft] = useState(original)
   const [pending, setPending] = useState('')
   const [comment, setComment] = useState('')
@@ -233,7 +234,7 @@ export function TaskEditor({
               />
             )}
           </div>
-          <TaskProperties draft={draft} members={members} onChange={change} />
+          <TaskProperties project={project} draft={draft} members={members} onChange={change} />
         </form>
 
         <footer className="te-footer">

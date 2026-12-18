@@ -127,6 +127,7 @@ fn registration(user: &str) -> Value {
 }
 
 mod attendance;
+mod maintenance;
 mod saas;
 
 // Use a disposable PostgreSQL admin DATABASE_URL and cargo test -- --include-ignored.

@@ -60,7 +60,7 @@ const faq = [
   ],
   [
     'Who can see the work in my account?',
-    'Your account holder and invited users share access to all projects in that workspace. The platform’s Super Admin can manage accounts and access status. The admin console does not show your tasks or comments.',
+    'Your Account Holder can see all projects and choose which ones members can access. The platform’s Super Admin manages accounts. The admin console does not show your tasks or comments.',
   ],
   [
     'How do I invite my team?',

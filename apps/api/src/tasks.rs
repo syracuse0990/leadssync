@@ -14,6 +14,7 @@ use crate::{
     App,
     auth::Actor,
     error::{ApiError, Result, check_text},
+    projects::visible_ids,
 };
 
 #[derive(Serialize, Deserialize, PartialEq)]
@@ -97,12 +98,7 @@ impl TaskInput {
             "Use up to 10,000 characters for the description.",
         )?;
         check_text(&self.tag, 0, 40, "Use up to 40 characters for the tag.")?;
-        if !matches!(
-            self.status.as_str(),
-            "todo" | "progress" | "review" | "done"
-        ) {
-            return Err(ApiError::invalid("Invalid task status."));
-        }
+        check_text(&self.status, 1, 36, "Invalid task status.")?;
         if !matches!(self.priority.as_str(), "low" | "medium" | "high" | "urgent") {
             return Err(ApiError::invalid("Invalid task priority."));
         }
@@ -142,19 +138,33 @@ impl TaskInput {
         Ok(())
     }
 
-    fn change_summary(&self, prev: &Self) -> String {
+    async fn status_name(
+        &self,
+        conn: &mut PgConnection,
+        workspace_id: Uuid,
+        visible: &[Uuid],
+    ) -> Result<String> {
+        if !visible.contains(&self.project_id) {
+            return Err(ApiError::NOT_FOUND);
+        }
+        sqlx::query_scalar(
+            "SELECT name FROM project_statuses WHERE workspace_id = $1 AND project_id = $2 AND id = $3",
+        )
+        .bind(workspace_id)
+        .bind(self.project_id)
+        .bind(&self.status)
+        .fetch_optional(conn)
+        .await?
+        .ok_or(ApiError::invalid("Choose a status from this project."))
+    }
+
+    fn change_summary(&self, prev: &Self, status_name: &str) -> String {
         let mut changes = Vec::new();
         if self.project_id != prev.project_id {
             changes.push("moved to a different project".to_owned());
         }
         if self.status != prev.status {
-            let label = match self.status.as_str() {
-                "todo" => "To do",
-                "progress" => "In progress",
-                "review" => "In review",
-                _ => "Done",
-            };
-            changes.push(format!("moved to {label}"));
+            changes.push(format!("moved to {status_name}"));
         }
         if self.priority != prev.priority {
             changes.push(format!("set priority to {}", self.priority));
@@ -182,29 +192,46 @@ impl TaskInput {
     }
 }
 
-pub async fn list(conn: &mut PgConnection, workspace_id: Uuid) -> Result<Vec<Task>> {
+pub async fn list(
+    conn: &mut PgConnection,
+    workspace_id: Uuid,
+    visible: &[Uuid],
+) -> Result<Vec<Task>> {
     Ok(
-        sqlx::query_as("SELECT * FROM tasks WHERE workspace_id = $1 ORDER BY rank, number, id")
+        sqlx::query_as("SELECT * FROM tasks WHERE workspace_id = $1 AND project_id = ANY($2) ORDER BY rank, number, id")
             .bind(workspace_id)
+            .bind(visible)
             .fetch_all(conn)
             .await?,
     )
 }
 
-pub async fn comments(conn: &mut PgConnection, workspace_id: Uuid) -> Result<Vec<Entry>> {
+pub async fn comments(
+    conn: &mut PgConnection,
+    workspace_id: Uuid,
+    visible: &[Uuid],
+) -> Result<Vec<Entry>> {
     Ok(sqlx::query_as(
-        "SELECT * FROM comments WHERE workspace_id = $1 ORDER BY created_at DESC, id",
+        "SELECT c.* FROM comments c JOIN tasks t ON t.workspace_id = c.workspace_id AND t.id = c.task_id
+         WHERE c.workspace_id = $1 AND t.project_id = ANY($2) ORDER BY c.created_at DESC, c.id",
     )
     .bind(workspace_id)
+    .bind(visible)
     .fetch_all(conn)
     .await?)
 }
 
-pub async fn activities(conn: &mut PgConnection, workspace_id: Uuid) -> Result<Vec<Entry>> {
+pub async fn activities(
+    conn: &mut PgConnection,
+    workspace_id: Uuid,
+    visible: &[Uuid],
+) -> Result<Vec<Entry>> {
     Ok(sqlx::query_as(
-        "SELECT * FROM activities WHERE workspace_id = $1 ORDER BY created_at DESC, id",
+        "SELECT a.* FROM activities a JOIN tasks t ON t.workspace_id = a.workspace_id AND t.id = a.task_id
+         WHERE a.workspace_id = $1 AND t.project_id = ANY($2) ORDER BY a.created_at DESC, a.id",
     )
     .bind(workspace_id)
+    .bind(visible)
     .fetch_all(conn)
     .await?)
 }
@@ -245,6 +272,10 @@ pub async fn create(
     input.validate()?;
     let mut tx = app.db.begin().await?;
     crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
+    let visible = visible_ids(&mut tx, &actor).await?;
+    input
+        .status_name(&mut tx, actor.workspace_id, &visible)
+        .await?;
     let number = next_number(&mut tx, actor.workspace_id, input.project_id).await?;
     let task: Task = sqlx::query_as(
         "INSERT INTO tasks (workspace_id, project_id, number, title, description, status, priority,
@@ -284,10 +315,12 @@ pub async fn update(
     input.validate()?;
     let mut tx = app.db.begin().await?;
     crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
+    let visible = visible_ids(&mut tx, &actor).await?;
     let current: Task =
-        sqlx::query_as("SELECT * FROM tasks WHERE workspace_id = $1 AND id = $2 FOR UPDATE")
+        sqlx::query_as("SELECT * FROM tasks WHERE workspace_id = $1 AND id = $2 AND project_id = ANY($3) FOR UPDATE")
             .bind(actor.workspace_id)
             .bind(id)
+            .bind(&visible)
             .fetch_one(&mut *tx)
             .await?;
     if version != current.version {
@@ -295,7 +328,10 @@ pub async fn update(
             "This task changed. Refresh and try again.",
         ));
     }
-    let summary = input.change_summary(&current.fields);
+    let status = input
+        .status_name(&mut tx, actor.workspace_id, &visible)
+        .await?;
+    let summary = input.change_summary(&current.fields, &status);
     if summary.is_empty() {
         tx.commit().await?;
         return Ok(Json(current));
@@ -339,11 +375,16 @@ pub async fn delete(
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode> {
     actor.require_customer()?;
-    sqlx::query("DELETE FROM tasks WHERE workspace_id = $1 AND id = $2 RETURNING id")
+    let mut tx = app.db.begin().await?;
+    crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
+    let visible = visible_ids(&mut tx, &actor).await?;
+    sqlx::query("DELETE FROM tasks WHERE workspace_id = $1 AND id = $2 AND project_id = ANY($3) RETURNING id")
         .bind(actor.workspace_id)
         .bind(id)
-        .fetch_one(&app.db)
+        .bind(&visible)
+        .fetch_one(&mut *tx)
         .await?;
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -367,14 +408,17 @@ pub async fn comment(
     )?;
     let mut tx = app.db.begin().await?;
     crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
+    let visible = visible_ids(&mut tx, &actor).await?;
     let comment = sqlx::query_as(
         "INSERT INTO comments (workspace_id, task_id, author_id, text)
-         SELECT workspace_id, id, $3, $4 FROM tasks WHERE workspace_id = $1 AND id = $2 RETURNING *",
+         SELECT workspace_id, id, $3, $4 FROM tasks
+         WHERE workspace_id = $1 AND id = $2 AND project_id = ANY($5) RETURNING *",
     )
     .bind(actor.workspace_id)
     .bind(id)
     .bind(actor.id)
     .bind(input.text.trim())
+    .bind(&visible)
     .fetch_one(&mut *tx)
     .await?;
     record(&mut tx, &actor, id, "added a comment").await?;

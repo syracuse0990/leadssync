@@ -1,4 +1,10 @@
-export type Status = 'todo' | 'progress' | 'review' | 'done'
+export type Status = string
+export interface WorkflowStatus {
+  id: Status
+  name: string
+  color: string
+  isClosed: boolean
+}
 export type Priority = 'low' | 'medium' | 'high' | 'urgent'
 export interface Member {
   id: string
@@ -17,6 +23,7 @@ export interface Project {
   key: string
   color: string
   description: string
+  statuses?: WorkflowStatus[]
 }
 export interface ChecklistItem {
   id: string

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { CheckCircle2, ChevronDown, Circle, Flag } from 'lucide-react'
-import { Avatar, priorities, statuses, Tag } from '../shared'
-import type { Priority, Status, Task, TaskInput } from '../types'
+import { Avatar, priorities, Tag } from '../shared'
+import { projectStatuses, statusFor } from '../workflow'
+import type { Priority, Task, TaskInput } from '../types'
 import { AddTask } from './common'
 import type { ViewProps } from './common'
 import { dueLabel, localToday, longDay } from './dates'
@@ -39,7 +40,6 @@ function InlineField({ name, value, options, onChange, children, disabled }: Inl
   )
 }
 
-const statusOptions = Object.entries(statuses).map(([id, status]) => ({ id, label: status.label }))
 const priorityOptions = Object.entries(priorities).map(([id, priority]) => ({
   id,
   label: priority.label,
@@ -47,6 +47,10 @@ const priorityOptions = Object.entries(priorities).map(([id, priority]) => ({
 
 export function ListView({ tasks, members, project, onOpen, onUpdate, onCreate }: ViewProps) {
   const [pending, setPending] = useState<string[]>([])
+  const statuses = projectStatuses(project)
+  const statusOptions = statuses.map(({ id, name }) => ({ id, label: name }))
+  const firstOpen = statuses.find((status) => !status.isClosed)
+  const firstClosed = statuses.find((status) => status.isClosed)
   const people = new Map(members.map((person) => [person.id, person]))
   const assignees = [
     { id: '', label: 'Unassigned' },
@@ -81,10 +85,11 @@ export function ListView({ tasks, members, project, onOpen, onUpdate, onCreate }
           <tbody>
             {tasks.map((task) => {
               const person = people.get(task.assigneeId ?? '')
-              const status = statuses[task.status]
+              const status = statusFor(project, task.status)
               const priority = priorities[task.priority]
               const busy = pending.includes(task.id)
-              const done = task.status === 'done'
+              const done = status.isClosed
+              const next = done ? firstOpen : firstClosed
               const due = task.dueDate
               return (
                 <tr key={task.id} aria-busy={busy}>
@@ -94,8 +99,13 @@ export function ListView({ tasks, members, project, onOpen, onUpdate, onCreate }
                         className={done ? 'pv-check pv-complete' : 'pv-check'}
                         type="button"
                         aria-label={`${done ? 'Reopen' : 'Complete'} ${task.title}`}
-                        disabled={busy}
-                        onClick={() => update(task, { status: done ? 'todo' : 'done' })}
+                        disabled={busy || !next}
+                        title={
+                          next
+                            ? 'Move to ' + next.name
+                            : `This project has no ${done ? 'open' : 'closed'} status`
+                        }
+                        onClick={() => next && update(task, { status: next.id })}
                       >
                         {done ? <CheckCircle2 size={17} /> : <Circle size={17} />}
                       </button>
@@ -118,14 +128,15 @@ export function ListView({ tasks, members, project, onOpen, onUpdate, onCreate }
                       disabled={busy}
                       value={task.status}
                       options={statusOptions}
-                      onChange={(value) => update(task, { status: value as Status })}
+                      onChange={(value) => update(task, { status: value })}
                     >
                       <span
                         className="pv-status"
+                        title={status.name}
                         style={{ backgroundColor: `color-mix(in srgb, ${status.color} 11%, white)` }}
                       >
                         <i className="pv-dot" style={{ backgroundColor: status.color }} />
-                        {status.label}
+                        <span className="pv-ellipsis">{status.name}</span>
                       </span>
                     </InlineField>
                   </td>

@@ -143,7 +143,7 @@
   padding-left: 16px;
 }
 .pv-list th:nth-child(2) {
-  width: 134px;
+  width: clamp(134px, 17cqw, 200px);
 }
 .pv-list th:nth-child(3) {
   width: 109px;
@@ -201,7 +201,7 @@
   margin-left: -4px;
 }
 .pv-complete,
-.pv-check:hover {
+.pv-check:enabled:hover {
   color: #139968;
 }
 .pv-open:hover,
@@ -246,6 +246,7 @@
   opacity: 1;
 }
 .pv-status {
+  min-width: 0;
   border-radius: 6px;
   gap: 6px;
   padding: 5px 8px;
@@ -542,6 +543,7 @@ button.pv-rail:hover {
   .pv-list td:first-child {
     width: 100%;
   }
+  .pv-list td:nth-child(2),
   .pv-list td:nth-child(4) {
     max-width: 150px;
   }

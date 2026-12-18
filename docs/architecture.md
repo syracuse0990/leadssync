@@ -8,7 +8,7 @@ One repository holds two independently built applications. A single Rust service
 Browser
   React + TypeScript
     ProjectPage ─ Board / List / Timeline / Calendar
-    Dashboard, Workspace (Attendance / Activity / Team / Settings), TaskEditor
+    Dashboard, Workspace (Attendance / Activity / Team / Maintenance / Settings), TaskEditor
     useWorkspace
       ├── browser storage for the demo
       └── same-origin JSON for authenticated work
@@ -30,6 +30,7 @@ Apache HTTPS ─┴─ /api/ → Axum on 127.0.0.1:4178
 | `apps/web/src/workspace.ts` | Data refresh, writes, optimistic concurrency and isolated demo persistence |
 | `apps/web/src/types.ts`, `api.ts` | Shared client types and same-origin request policy |
 | `apps/web/src/ProjectPage.tsx`, `Board.tsx` | Filtering, sorting, view preferences, drag and drop |
+| `apps/web/src/maintenance`, `workflow.ts` | Default statuses, project access and per-project completion rules |
 | `apps/web/src/editor` | Accessible task form, checklist and discussion |
 | `apps/web/src/views` | Dashboard, list, calendar, timeline and calendar-day arithmetic |
 | `apps/web/e2e` | Browser regression tests against a local application |
@@ -38,6 +39,7 @@ Apache HTTPS ─┴─ /api/ → Axum on 127.0.0.1:4178
 ### Data and consistency
 
 - Sessions identify the user and workspace. The server derives tenant scope. Composite keys enforce same-workspace references for projects, assignees, comments and activities.
+- Project creation copies the current default statuses. Each task references a status belonging to its project. A workspace snapshot reads only visible projects and their tasks, comments and activity in one transaction. Project access changes and project writes take the same workspace lock.
 - A task number is allocated in a project transaction. Editing an existing task supplies the version that the editor opened. A conflicting change returns HTTP 409, leaving the draft open. Preserve any unsaved text before reopening the latest record.
 - Manual order uses a numeric rank. Cards are inserted between neighbors or at either end. A sorted view keeps the underlying manual order. Very frequent insertions at the same point can exhaust floating-point precision. Add a transactional rebalance if that pattern becomes common.
 - After a successful write, the browser refreshes the workspace. Other visible clients poll every 20 seconds and refresh when the tab becomes visible. The initial scale limits are [documented](limits.md). Move to paginated history, incremental sync and an event stream before increasing them.

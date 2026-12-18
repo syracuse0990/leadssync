@@ -54,14 +54,15 @@ pub async fn snapshot(State(app): State<App>, actor: Actor) -> Result<Json<Snaps
     .bind(id)
     .fetch_all(&mut *tx)
     .await?;
+    let visible = projects::visible_ids(&mut tx, &actor).await?;
     let snapshot = Snapshot {
         user: actor,
         workspace,
         members,
-        projects: projects::list(&mut tx, id).await?,
-        tasks: tasks::list(&mut tx, id).await?,
-        comments: tasks::comments(&mut tx, id).await?,
-        activities: tasks::activities(&mut tx, id).await?,
+        projects: projects::list(&mut tx, id, &visible).await?,
+        tasks: tasks::list(&mut tx, id, &visible).await?,
+        comments: tasks::comments(&mut tx, id, &visible).await?,
+        activities: tasks::activities(&mut tx, id, &visible).await?,
     };
     tx.commit().await?;
     Ok(Json(snapshot))

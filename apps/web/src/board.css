@@ -172,6 +172,11 @@
   background: #edebff;
   box-shadow: inset 0 0 0 1px #d8d5fc;
 }
+@media (min-width: 681px) {
+  .board:has(> :nth-child(5)) .lane {
+    flex-basis: 254px;
+  }
+}
 .folded {
   writing-mode: vertical-rl;
   width: 46px;
@@ -195,21 +200,26 @@
   font-size: 14px;
   letter-spacing: -0.018em;
   font-weight: 640;
+}
+.status-label {
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .state-icon {
   stroke-width: 2.4;
-}
-.state-icon.progress {
-  background: linear-gradient(to right, #4383ed 49%, white 50%);
   border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #33415512;
 }
-.state-icon.review {
-  fill: #fff1cc;
+.state-icon[data-variant='progress'] {
+  background: linear-gradient(to right, currentColor 49%, white 50%);
 }
-.state-icon.done {
-  background: #22ab7c;
-  border-radius: 50%;
+.state-icon[data-variant='review'] {
+  fill: color-mix(in srgb, currentColor 15%, white);
+}
+.state-icon[data-variant='closed'] {
+  background: currentColor;
+  stroke: contrast-color(color-mix(in srgb, currentColor 70%, black));
 }
 .lane-head .icon-btn,
 .card-top .icon-btn {
@@ -227,6 +237,7 @@
   margin-left: -3px;
 }
 .lane-count {
+  margin-right: auto;
   height: 19px;
   min-width: 20px;
   background: #e7e9ef;

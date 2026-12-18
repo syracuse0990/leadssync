@@ -157,7 +157,6 @@ export function Preview({
                 options={{ covers: true, descriptions: true, keys: false, priorities: true }}
                 manual
                 createIn={open}
-                projectKey={project.key}
               />
             )}
           </div>
