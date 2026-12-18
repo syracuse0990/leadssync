@@ -1,5 +1,6 @@
 //! Private task files. PostgreSQL controls visibility and durable cleanup,
 //! including uploads interrupted before the new metadata becomes visible.
+mod comments;
 mod media;
 mod storage;
 
@@ -15,10 +16,10 @@ use axum::{
 };
 use http_body_util::BodyExt;
 use serde::{Deserialize, Serialize};
-use sqlx::{FromRow, PgConnection, PgPool};
+use sqlx::{FromRow, PgConnection, PgPool, Postgres, Transaction};
 use tokio::{
     sync::{Semaphore, SemaphorePermit},
-    time::{sleep, timeout},
+    time::{Instant, sleep, timeout, timeout_at},
 };
 use uuid::Uuid;
 
@@ -30,6 +31,7 @@ use crate::{
     projects::visible_ids,
     tasks,
 };
+pub(crate) use comments::populate as populate_comments;
 use storage::{Object, Operation};
 
 const MAX_FILE: usize = 25 * 1024 * 1024;
@@ -46,6 +48,10 @@ pub fn routes() -> Router<App> {
             "/api/tasks/{id}/attachments",
             post(upload).layer(DefaultBodyLimit::max(MAX_FILE)),
         )
+        .route(
+            "/api/tasks/{id}/comment-images",
+            post(comments::post).layer(DefaultBodyLimit::max(comments::MAX_BODY)),
+        )
         .route("/api/attachments/{id}", get(read).delete(delete))
 }
 
@@ -53,11 +59,11 @@ pub fn routes() -> Router<App> {
 #[serde(rename_all = "camelCase")]
 pub struct Attachment {
     #[serde(skip)]
-    task_id: Uuid,
-    id: Uuid,
-    name: String,
-    size: i32,
-    mime_type: String,
+    pub(crate) task_id: Uuid,
+    pub(crate) id: Uuid,
+    pub(crate) name: String,
+    pub(crate) size: i32,
+    pub(crate) mime_type: String,
 }
 
 pub async fn populate(
@@ -71,7 +77,7 @@ pub async fn populate(
     let mut by_id: HashMap<_, _> = tasks.iter_mut().map(|task| (task.id, task)).collect();
     let ids: Vec<_> = by_id.keys().copied().collect();
     let files = sqlx::query_as::<_, Attachment>(
-        "SELECT * FROM task_attachments WHERE workspace_id = $1 AND task_id = ANY($2)
+        "SELECT * FROM task_attachments WHERE workspace_id = $1 AND task_id = ANY($2) AND comment_id IS NULL
          ORDER BY created_at, id",
     )
     .bind(workspace_id)
@@ -111,45 +117,104 @@ async fn check_task(conn: &mut PgConnection, actor: &Actor, task_id: Uuid) -> Re
     Ok(())
 }
 
+struct Upload {
+    file: Attachment,
+    bytes: Bytes,
+}
+
+enum Destination {
+    Task,
+    Comment,
+}
+
 // Reserve bytes under the workspace lock, including uncollected objects in the
 // quota. No transaction or database connection stays open during the PUT.
-async fn reserve(db: &PgPool, actor: &Actor, file: &Attachment) -> Result<()> {
+async fn reserve(
+    db: &PgPool,
+    actor: &Actor,
+    task_id: Uuid,
+    uploads: &[Upload],
+    target: Destination,
+) -> Result<()> {
     let mut tx = db.begin().await?;
     limits::lock_workspace(&mut tx, actor.workspace_id).await?;
-    check_task(&mut tx, actor, file.task_id).await?;
+    check_task(&mut tx, actor, task_id).await?;
     let (count, total, bytes): (i64, i64, i64) = sqlx::query_as(
-        "SELECT count(*) FILTER (WHERE task_id = $2), count(*), coalesce(sum(size), 0) FROM (
-             SELECT task_id, size FROM task_attachments WHERE workspace_id = $1
-             UNION ALL SELECT NULL, size FROM attachment_cleanup WHERE workspace_id = $1
+        "SELECT count(*) FILTER (WHERE task_id = $2 AND comment_id IS NULL),
+                count(*), coalesce(sum(size), 0) FROM (
+             SELECT task_id, comment_id, size FROM task_attachments WHERE workspace_id = $1
+             UNION ALL SELECT NULL, NULL, size FROM attachment_cleanup WHERE workspace_id = $1
          ) AS objects",
     )
     .bind(actor.workspace_id)
-    .bind(file.task_id)
+    .bind(task_id)
     .fetch_one(&mut *tx)
     .await?;
-    if count >= 12 {
+    if matches!(target, Destination::Task) && count >= 12 {
         return Err(ApiError::conflict("A task can have up to 12 attachments."));
     }
-    if bytes + i64::from(file.size) > WORKSPACE_BYTES || total >= 12_000 {
+    let requested: i64 = uploads.iter().map(|u| i64::from(u.file.size)).sum();
+    if bytes + requested > WORKSPACE_BYTES || total + uploads.len() as i64 > 12_000 {
         return Err(ApiError::conflict(
             "Workspace attachment storage is full. Remove files and try again in a few minutes.",
         ));
     }
-    sqlx::query(
-        "INSERT INTO attachment_cleanup (id, workspace_id, size, available_at)
-         VALUES ($1, $2, $3, now() + interval '5 minutes')",
-    )
-    .bind(file.id)
-    .bind(actor.workspace_id)
-    .bind(file.size)
-    .execute(&mut *tx)
-    .await?;
+    for upload in uploads {
+        sqlx::query(
+            "INSERT INTO attachment_cleanup (id, workspace_id, size, available_at)
+             VALUES ($1, $2, $3, now() + interval '5 minutes')",
+        )
+        .bind(upload.file.id)
+        .bind(actor.workspace_id)
+        .bind(upload.file.size)
+        .execute(&mut *tx)
+        .await?;
+    }
     tx.commit().await?;
     Ok(())
 }
 
+// Jobs remain durable until the caller commits all metadata. A failed upload,
+// revoked project, rejected comment or disconnect leaves the entire batch queued.
+async fn transfer(
+    db: &PgPool,
+    actor: &Actor,
+    task_id: Uuid,
+    uploads: &[Upload],
+    target: Destination,
+) -> Result<Transaction<'static, Postgres>> {
+    reserve(db, actor, task_id, uploads, target).await?;
+    let workspace_id = actor.workspace_id;
+    let mut ids = Vec::with_capacity(uploads.len());
+    // Bound the complete batch, even when individual PUTs are slow. Leave
+    // time for the final transaction before the proxy's response timeout.
+    let deadline = Instant::now() + Duration::from_secs(22);
+    for upload in uploads {
+        let id = upload.file.id;
+        let object = Object { workspace_id, id };
+        timeout_at(deadline, object.run(Operation::Put(upload.bytes.clone())))
+            .await
+            .map_err(|_| UNAVAILABLE)??;
+        ids.push(id);
+    }
+    let mut tx = db.begin().await?;
+    limits::lock_workspace(&mut tx, workspace_id).await?;
+    check_task(&mut tx, actor, task_id).await?;
+    let result = sqlx::query(
+        "DELETE FROM attachment_cleanup WHERE id = ANY($1) AND workspace_id = $2 AND attempts = 0",
+    )
+    .bind(&ids)
+    .bind(workspace_id)
+    .execute(&mut *tx)
+    .await?;
+    if result.rows_affected() != ids.len() as u64 {
+        return Err(UNAVAILABLE);
+    }
+    Ok(tx)
+}
+
 #[derive(Deserialize)]
-struct Upload {
+struct UploadName {
     name: String,
 }
 
@@ -157,25 +222,22 @@ async fn prepare_upload(
     app: &App,
     actor: Result<Actor>,
     task_id: Uuid,
-    input: Upload,
-) -> Result<(Actor, String, SemaphorePermit<'static>)> {
+) -> Result<(Actor, SemaphorePermit<'static>)> {
     let actor = actor?;
     actor.require_customer()?;
     actor.require_verified()?;
-    let name = media::file_name(&input.name)?;
     {
         let mut conn = app.db.acquire().await?;
         check_task(&mut conn, &actor, task_id).await?;
     }
     // Acquire before any request body is buffered, including chunked requests.
-    Ok((actor, name.to_owned(), slot().await?))
+    Ok((actor, slot().await?))
 }
 
 // Apache may still be forwarding the upload when we reject a stale session or
 // revoked project. Closing that connection early replaces our error with 502.
 // Discard frames without buffering them, with the same size and time bounds.
-async fn discard_body(mut body: Body) {
-    let mut remaining = MAX_FILE;
+async fn discard_body(mut body: Body, mut remaining: usize) {
     while let Some(Ok(frame)) = body.frame().await {
         if let Some(data) = frame.data_ref() {
             if data.len() > remaining {
@@ -190,13 +252,20 @@ async fn upload(
     State(app): State<App>,
     actor: Result<Actor>,
     Path(task_id): Path<Uuid>,
-    Query(input): Query<Upload>,
+    Query(input): Query<UploadName>,
     request: Request,
 ) -> Result<Json<Attachment>> {
-    let (actor, name, _permit) = match prepare_upload(&app, actor, task_id, input).await {
+    let ready = prepare_upload(&app, actor, task_id)
+        .await
+        .and_then(|(actor, permit)| Ok((actor, media::file_name(&input.name)?.to_owned(), permit)));
+    let (actor, name, _permit) = match ready {
         Ok(ready) => ready,
         Err(error) => {
-            let _ = timeout(Duration::from_secs(25), discard_body(request.into_body())).await;
+            let _ = timeout(
+                Duration::from_secs(25),
+                discard_body(request.into_body(), MAX_FILE),
+            )
+            .await;
             return Err(error);
         }
     };
@@ -216,31 +285,21 @@ async fn upload(
         mime_type: media::mime_type(&headers, &bytes).to_owned(),
     };
     let workspace_id = actor.workspace_id;
-    reserve(&app.db, &actor, &file).await?;
-    Object {
-        workspace_id,
-        id: file.id,
-    }
-    .run(Operation::Put(bytes))
-    .await?;
-
-    // Membership, task location and concurrent uploads may have changed.
-    let mut tx = app.db.begin().await?;
-    limits::lock_workspace(&mut tx, workspace_id).await?;
-    check_task(&mut tx, &actor, task_id).await?;
-    sqlx::query(
-        "DELETE FROM attachment_cleanup
-         WHERE id = $1 AND workspace_id = $2 AND attempts = 0 RETURNING id",
+    let upload = Upload { file, bytes };
+    let mut tx = transfer(
+        &app.db,
+        &actor,
+        task_id,
+        std::slice::from_ref(&upload),
+        Destination::Task,
     )
-    .bind(file.id)
-    .bind(workspace_id)
-    .fetch_one(&mut *tx)
     .await?;
+    let file = upload.file;
     let inserted = sqlx::query(
         "INSERT INTO task_attachments (id, workspace_id, task_id, name, size, mime_type)
          SELECT $1, $2, $3, $4, $5, $6
          WHERE (SELECT count(*) FROM task_attachments
-                WHERE workspace_id = $2 AND task_id = $3) < 12",
+                WHERE workspace_id = $2 AND task_id = $3 AND comment_id IS NULL) < 12",
     )
     .bind(file.id)
     .bind(workspace_id)
@@ -304,8 +363,19 @@ async fn read(
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
+    serve(workspace_id, file, input.download, method, headers).await
+}
+
+pub(crate) async fn serve(
+    workspace_id: Uuid,
+    file: Attachment,
+    download: bool,
+    method: Method,
+    headers: HeaderMap,
+) -> Result<Response> {
+    let id = file.id;
     let size = file.size as usize;
-    let inline = !input.download && file.mime_type != media::BINARY;
+    let inline = !download && file.mime_type != media::BINARY;
     let mut response = Response::builder()
         .header(
             header::CONTENT_TYPE,
@@ -365,7 +435,7 @@ async fn delete(State(app): State<App>, actor: Actor, Path(id): Path<Uuid>) -> R
     let visible = visible_ids(&mut tx, &actor).await?;
     let (task_id, name): (Uuid, String) = sqlx::query_as(
         "DELETE FROM task_attachments a USING tasks t
-         WHERE a.workspace_id = $1 AND a.id = $2 AND t.workspace_id = a.workspace_id
+         WHERE a.workspace_id = $1 AND a.id = $2 AND a.comment_id IS NULL AND t.workspace_id = a.workspace_id
          AND t.id = a.task_id AND t.project_id = ANY($3) RETURNING a.task_id, a.name",
     )
     .bind(actor.workspace_id)

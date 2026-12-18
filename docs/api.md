@@ -23,6 +23,7 @@ Send `X-LeadsSync: 1` on mutations. Production validates the browser origin and 
 | PUT /tasks/{id} | Full TaskInput plus version | 200 Task or 409 on a stale version |
 | DELETE /tasks/{id} | None | 204 |
 | POST /tasks/{id}/comments | text | 200 Comment |
+| POST /tasks/{id}/comment-images | Multipart form with optional `text` and repeated `images` | 200 Comment with ordered `attachments` |
 
 A task may select the built-in cover `landscape`, `palette` or `pricing`. Omitting the cover on a full replacement or passing null clears it. If rank is omitted, creation appends a task and an edit preserves its position. Moving to another project assigns the next task number there. Task changes populate activity history. Deleting a project or task also removes its associated records.
 
@@ -48,9 +49,29 @@ Send `customValues` as a JSON object keyed by column ID. All values are strings.
 
 A supplied object replaces all custom values. Omission on same-project PUT preserves existing values. New tasks and tasks moving between projects must satisfy the destination's required columns. Existing tasks can keep a required field blank until it receives a value. When moving a task with values, supply the destination values explicitly.
 
+## Public task links
+
+Any verified customer with project access can manage the link for a task. Verification is required when email is enabled. Use the normal session and mutation headers for management.
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| GET `/tasks/{id}/share` | None | 200 with `null` or `{expiresAt,includeAttachments,includeComments,views}` |
+| POST `/tasks/{id}/share` | `{durationHours,includeAttachments,includeComments}` | 200 with settings and a new `token`. Replaces any existing link. |
+| DELETE `/tasks/{id}/share` | None | 204, ends public access |
+| GET or HEAD `/shared/{token}` | Public, no session | GET returns one read-only task and increments views. HEAD checks availability. |
+| GET or HEAD `/shared/{token}/attachments/{id}` | Public, optional `?download=true` or single byte range | 200 or 206 for a permitted file |
+
+Use an integer duration of 1 to 8,760 hours. The browser opens `/s/{token}`. Only the creation response contains the random token. Store or transfer that URL like a secret. Expired, revoked and inaccessible links return 404. Moving a task to a different project removes its link. Each public request checks the sharing member's current access.
+
+The public response includes the task key, project name, saved description, checklist, status, priority, dates, tag, display names and link details. It excludes other tasks, private account identifiers, activity and custom fields. Both visibility flags default to off in the UI and are required in the request. Attachments include image notes. Comments include text and author names. Comment images require both flags. The options apply to future changes too.
+
+## Comment images
+
+Post one to six PNG, JPEG, WebP, GIF or AVIF files totaling up to 25 MiB. The server allows an additional 64 KiB of multipart overhead. A comment can contain images alone. The comment and its files become visible together after all uploads succeed. Reuse the signed-in attachment GET route for previews and downloads. Comment images stay separate from the task file list and cannot be deleted through its attachment route.
+
 ## Task attachments
 
-Each task includes `attachments` with `{id,name,size,mimeType}` metadata. Size is in bytes. All file operations require a customer session with access to the task's project. Uploads require email verification when enabled.
+Each task includes `attachments` with `{id,name,size,mimeType}` metadata. Size is in bytes. The following routes require a customer session with access to the task's project. Uploads require email verification when enabled.
 
 | Method and path | Request | Success |
 | --- | --- | --- |

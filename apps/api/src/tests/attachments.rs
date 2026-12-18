@@ -2,6 +2,7 @@ use super::*;
 use crate::attachments::cleanup_one;
 use axum::http::HeaderMap;
 
+mod comments;
 mod description_images;
 
 async fn fixture(app: &Router) -> (Client, String, String) {

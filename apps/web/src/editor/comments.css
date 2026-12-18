@@ -1,0 +1,96 @@
+.te-compose.te-comment-composer {
+  flex-direction: column;
+  align-items: stretch;
+}
+.te-comment-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+}
+.te-comment-input textarea {
+  flex: 1;
+}
+.te-editor .te-comment-hint {
+  color: var(--te-red);
+  font-size: 12px;
+  margin: 6px;
+}
+.te-comment .te-message {
+  min-width: 0;
+  flex: 1;
+}
+.te-comment-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.te-queued-images {
+  margin: 8px 6px 6px;
+}
+.te-comment-tile {
+  position: relative;
+  width: min(148px, calc(50% - 4px));
+  aspect-ratio: 4 / 3;
+}
+.te-message .te-comment-tile:only-child {
+  width: min(288px, 100%);
+  aspect-ratio: auto;
+}
+.te-queued-images .te-comment-tile {
+  width: min(76px, calc(50% - 4px));
+  aspect-ratio: 1;
+}
+.te-editor .te-comment-tile .te-comment-thumb {
+  display: flex;
+  height: 100%;
+  min-height: 52px;
+  width: 100%;
+  background-color: var(--te-faint);
+  border: 1px solid var(--te-rule);
+  border-radius: 9px;
+  color: var(--te-muted);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.te-editor .te-comment-thumb:hover:enabled {
+  border-color: var(--te-accent);
+}
+.te-comment-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.te-message .te-comment-tile:only-child img {
+  height: auto;
+  max-height: 210px;
+  object-fit: contain;
+}
+.te-editor .te-comment-tile .te-comment-action {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  width: 26px;
+  border-radius: 7px;
+  background-color: #ffffffed;
+  color: #32384e;
+  box-shadow: 0 1px 4px #1d223c30;
+}
+.te-editor .te-comment-tile .te-comment-action:hover {
+  background-color: white;
+  color: var(--te-accent);
+}
+.te-editor .te-comment-tile button.te-comment-action:hover {
+  color: var(--te-red);
+}
+@media (max-width: 760px) {
+  .te-editor .te-comment-input button,
+  .te-editor .te-comment-tile .te-comment-action {
+    width: 34px;
+    height: 34px;
+  }
+}

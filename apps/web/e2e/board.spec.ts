@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 test('Workspace groups Activity and Team on desktop and mobile', async ({ page }) => {
   await page.goto('/demo')
@@ -104,10 +104,12 @@ test('invite a new team member and share comments between accounts', async ({
   await second.getByRole('button', { name: 'Open Prepare delivery' }).click()
   await second.getByLabel('Write a comment').fill('Ready to review')
   await second.getByRole('button', { name: 'Post comment' }).click()
-  await expect(second.getByText('Ready to review')).toBeVisible()
+  // The composer also contains this text while the request is in flight.
+  const published = (tab: Page) => tab.getByRole('paragraph').filter({ hasText: 'Ready to review' })
+  await expect(published(second)).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: 'Open Prepare delivery' }).click()
-  await expect(page.getByText('Ready to review')).toBeVisible()
+  await expect(published(page)).toBeVisible()
   await test.step('Only the account holder can suspend and restore a team member', async () => {
     await page.getByRole('button', { name: 'Back to project' }).click()
     await page.getByRole('button', { name: 'View team members' }).click()

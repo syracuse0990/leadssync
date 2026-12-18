@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Attachment, CustomColumn, Project, Snapshot, Task, TaskInput } from './types'
-import { maxFiles, putDemoFile, removeDemoFile, uploadFile } from './attachments'
+import type { Attachment, Comment, CustomColumn, Project, Snapshot, Task, TaskInput } from './types'
+import {
+  commentImageError,
+  maxFiles,
+  putDemoFile,
+  removeDemoFile,
+  uploadComment,
+  uploadFile,
+} from './attachments'
 import { descendants } from './hierarchy'
 import { validateColumnValue } from './columns/validation'
 import { ApiError, currentWorkspace, request } from './api'
@@ -24,6 +31,10 @@ function removeTasks(data: Snapshot, ids: Set<string>) {
       task.parentId = null
       task.version++
     }
+  }
+  for (const comment of data.comments) {
+    if (!ids.has(comment.taskId)) continue
+    for (const file of comment.attachments ?? []) void removeDemoFile(file.id).catch(() => {})
   }
   data.tasks = data.tasks.filter((t) => !ids.has(t.id))
   data.comments = data.comments.filter((t) => !ids.has(t.taskId))
@@ -265,19 +276,49 @@ export function useWorkspace() {
       (s) => removeTasks(s, new Set([id])),
     )
   }
-  async function comment(taskId: string, text: string) {
-    await mutate(
-      () => request('tasks/' + taskId + '/comments', 'POST', { text }),
-      (s) => {
-        s.comments.push({
-          id: crypto.randomUUID(),
-          taskId,
-          authorId: s.user.id,
-          text,
-          createdAt: new Date().toISOString(),
-        })
-      },
-    )
+  async function comment(taskId: string, text: string, images: File[] = []) {
+    text = text.trim()
+    if (!text && !images.length) throw Error('Write a comment or add an image.')
+    if ([...text].length > 4000) throw Error('Use up to 4,000 characters per comment.')
+    const issue = commentImageError(images)
+    if (issue) throw Error(issue)
+    const attachments: Attachment[] = []
+    try {
+      if (demo) {
+        for (const file of images) {
+          // Demo uploads skip server validation. Only store images the browser can decode.
+          const bitmap = await createImageBitmap(file).catch(() => {
+            throw Error('Could not read ' + file.name + '. Choose another image.')
+          })
+          bitmap.close()
+          const id = crypto.randomUUID()
+          await putDemoFile(id, file)
+          attachments.push({ id, name: file.name, size: file.size, mimeType: file.type })
+        }
+      }
+      await mutate(
+        () =>
+          images.length
+            ? uploadComment(taskId, text, images)
+            : request<Comment>('tasks/' + taskId + '/comments', 'POST', { text }),
+        (s) => {
+          if (!s.tasks.some((task) => task.id === taskId)) throw Error('This task was deleted.')
+          const entry = {
+            id: crypto.randomUUID(),
+            taskId,
+            authorId: s.user.id,
+            text,
+            attachments,
+            createdAt: new Date().toISOString(),
+          }
+          s.comments.push(entry)
+          return entry
+        },
+      )
+    } catch (error) {
+      await Promise.allSettled(attachments.map((file) => removeDemoFile(file.id)))
+      throw error
+    }
   }
   return {
     data,

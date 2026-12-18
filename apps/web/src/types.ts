@@ -82,6 +82,7 @@ export interface Comment {
   taskId: string
   authorId: string
   text: string
+  attachments?: Attachment[]
   createdAt: string
 }
 export interface Activity {

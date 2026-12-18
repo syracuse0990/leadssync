@@ -16,7 +16,9 @@ Each account belongs to a single workspace. The owner counts as a member.
 | Project | 30 custom columns | Remove an unused column before adding another. |
 | Dropdown column | 1–50 unique choices | Update affected tasks before removing an option in use. |
 | Workspace | 1,000 tasks | New task creation stops. Existing tasks remain editable. |
-| Task | 12 attachments | Remove an existing file before adding another. |
+| Task | 12 task attachments | Comment images have their own limit. |
+| Comment | 6 images, 25 MiB combined | PNG, JPEG, GIF, WebP or AVIF. Images count against workspace storage and file count. |
+| Task | One public link, 1 to 8,760 hours | Creating another link invalidates the previous one. |
 | Attachment | 1 byte to 25 MiB | Empty uploads return 422. Oversized uploads return 413. |
 | Workspace | 512 MiB or 12,000 attachments | Uploads stop when either limit is reached. Cleanup must finish to release storage. |
 | Workspace | 5,000 comments | New comments stop. Existing comments stay available. |

@@ -86,6 +86,8 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
         include_str!("../../migrations/0008_task_fields.sql"),
         include_str!("../../migrations/0009_attachments.sql"),
         include_str!("../../migrations/0010_description_images.sql"),
+        include_str!("../../migrations/0011_comment_images.sql"),
+        include_str!("../../migrations/0012_task_shares.sql"),
     ] {
         sqlx::raw_sql(sql).execute(&db).await.unwrap();
     }

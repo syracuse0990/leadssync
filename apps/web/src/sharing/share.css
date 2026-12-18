@@ -1,0 +1,146 @@
+.te-page .te-header .te-share {
+  padding: 5px 12px;
+  background: var(--te-accent);
+  color: white;
+}
+.te-page .te-header .te-share:hover {
+  color: #fff;
+  background: #4845bd;
+}
+.share-settings,
+.share-settings form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.share-target,
+.share-expiry,
+.share-options label,
+.share-settings footer,
+.share-url,
+.share-settings a,
+.share-settings .share-revoke,
+.share-current strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.share-target {
+  color: #514cc7;
+  background: #f4f4fe;
+  border-radius: 9px;
+  padding: 11px 12px;
+  min-width: 0;
+  font-size: 13px;
+}
+.share-target strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 560;
+}
+.share-settings label {
+  font-size: 13px;
+  font-weight: 560;
+}
+.share-expiry :is(input, select),
+.share-url input {
+  margin-left: auto;
+  padding: 8px 10px;
+  border: 1px solid #dadde7;
+  border-radius: 7px;
+  font-weight: 430;
+  font-size: 13px;
+  background: #fff;
+}
+.share-expiry :is(input, select) {
+  width: 132px;
+}
+.share-options {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.share-options label {
+  cursor: pointer;
+  padding: 12px;
+  gap: 11px;
+}
+.share-options svg,
+.share-expiry svg {
+  color: #676e84;
+}
+.share-options label + label {
+  border-top: 1px solid var(--edge);
+}
+.share-options small {
+  display: block;
+  margin-top: 2px;
+}
+.share-options input {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.share-settings footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+}
+.share-url input {
+  flex: 1;
+  min-width: 0;
+}
+.share-settings a {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--accent);
+  text-decoration: none;
+  width: fit-content;
+}
+.share-settings a:hover {
+  text-decoration: underline;
+}
+.share-settings .share-error,
+.share-revoke {
+  color: #b92e43;
+  font-size: 13px;
+}
+.share-revoke {
+  margin-right: auto;
+  font-weight: 550;
+}
+.share-settings .share-warning {
+  color: #8f5211;
+  font-size: 12px;
+}
+.share-current strong {
+  color: #157759;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+@media (max-width: 440px) {
+  .modal-body:has(> .share-settings) {
+    padding: 18px;
+  }
+  .share-settings .secondary,
+  .share-settings .primary {
+    padding-inline: 10px;
+  }
+  .te-page .te-header .te-share {
+    padding-inline: 8px;
+  }
+  .te-page .te-header .te-copy {
+    padding-inline: 6px;
+  }
+  .te-page .te-header .te-dot,
+  .te-page .te-header .divider {
+    display: none;
+  }
+  .te-page .te-header .te-key {
+    flex-shrink: 2;
+  }
+}

@@ -336,7 +336,11 @@ body:has(.te-dialog[open]) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
   gap: 14px;
-  margin-block: 7px;
+  margin-block: 8px;
+  padding: 12px;
+  border: 1px solid #e7e9f3;
+  border-radius: 11px;
+  background: #f6f7fc;
   cursor: default;
   white-space: normal;
 }
@@ -344,7 +348,7 @@ body:has(.te-dialog[open]) {
   position: relative;
   min-height: clamp(172px, 31cqi, 285px);
   overflow: hidden;
-  background: var(--te-faint);
+  background: #fff;
   border: 1px solid var(--te-rule);
   cursor: zoom-in;
 }
@@ -372,6 +376,7 @@ body:has(.te-dialog[open]) {
   color: var(--te-text);
 }
 .te-editor .te-image-notes textarea {
+  background: #fff;
   field-sizing: fixed;
   height: 100%;
   resize: vertical;
@@ -393,6 +398,7 @@ body:has(.te-dialog[open]) {
   .te-image-block {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+    padding: 9px;
   }
   .te-editor button.te-image-preview {
     min-height: 138px;
@@ -667,6 +673,9 @@ body:has(.te-dialog[open]) {
   }
   .te-page .te-header button {
     font-size: 12px;
+  }
+  .te-page .te-copy span {
+    display: none;
   }
   .te-page .te-header .divider {
     margin-inline: 0;

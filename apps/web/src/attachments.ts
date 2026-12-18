@@ -1,8 +1,26 @@
 import { ApiError } from './api'
-import type { Attachment, TaskInput } from './types'
+import type { Attachment, Comment, TaskInput } from './types'
 
 export const maxFiles = 12
 export const maxBytes = 25 * 1024 * 1024
+export const maxCommentImages = 6
+
+export function commentImageError(images: File[]) {
+  if (images.length > maxCommentImages) return 'Attach up to 6 images per comment.'
+  if (images.some((file) => mediaType(file.type) !== 'image'))
+    return 'Choose PNG, JPEG, GIF, WebP or AVIF images.'
+  if (images.some((file) => !file.size)) return 'Empty images cannot be uploaded.'
+  if (images.reduce((size, file) => size + file.size, 0) > maxBytes)
+    return 'Choose images totaling 25 MB or less.'
+  if (
+    images.some(
+      (file) =>
+        !file.name.trim() || /[\\/]/.test(file.name) || new TextEncoder().encode(file.name).length > 255,
+    )
+  )
+    return 'Choose a shorter filename without slashes.'
+  return ''
+}
 
 // On text-only surfaces, separate the paragraphs on either side of a
 // screenshot. Insert from the end to keep the original offsets valid.
@@ -35,18 +53,32 @@ export function fileSize(size: number) {
   return (size / (1024 * 1024)).toFixed(1) + ' MB'
 }
 
-export async function uploadFile(taskId: string, file: File): Promise<Attachment> {
-  const params = new URLSearchParams({ name: file.name })
-  const response = await fetch('/api/tasks/' + taskId + '/attachments?' + params, {
+async function upload<T>(path: string, body: File | FormData): Promise<T> {
+  const headers = new Headers({ 'X-LeadsSync': '1' })
+  // For FormData the browser must supply the multipart boundary.
+  if (body instanceof File) headers.set('Content-Type', body.type || 'application/octet-stream')
+  const response = await fetch('/api/tasks/' + path, {
     method: 'POST',
-    headers: { 'X-LeadsSync': '1', 'Content-Type': file.type || 'application/octet-stream' },
-    body: file,
+    headers,
+    body,
   })
   if (!response.ok) {
     const error = await response.json().catch(() => null)
     throw new ApiError(error?.error ?? 'Could not upload this file. Please try again.', response.status)
   }
   return response.json()
+}
+
+export function uploadFile(taskId: string, file: File) {
+  const params = new URLSearchParams({ name: file.name })
+  return upload<Attachment>(taskId + '/attachments?' + params, file)
+}
+
+export function uploadComment(taskId: string, text: string, images: File[]) {
+  const data = new FormData()
+  if (text) data.append('text', text)
+  for (const image of images) data.append('images', image)
+  return upload<Comment>(taskId + '/comment-images', data)
 }
 
 // Demo tasks only keep metadata in localStorage. Store the binary locally without base64 expansion.

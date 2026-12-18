@@ -32,6 +32,9 @@ Only the Account Holder sees **Pending** and **Invites** in [Team](docs/saas-api
 Use **Ctrl K** or **⌘ K** to find a task across projects. Press **C** inside a project to add one. In **Board**, drag a card or use its actions menu. Choose **Manual order** to rank cards.
 
 - **New task** opens a wide dialog. Select an existing task to open its own page. Use **Copy link** to share the URL with people who have project access. The browser Back button returns to your previous view. The demo uses browser-local data, so links to tasks you create in the demo work only in that browser.
+- In a signed-in workspace, open a task and choose **Share** to give anyone with the link read-only access. Select a duration from one hour to one year. The default is seven days. Visitors see the saved task and future changes when they refresh. The project name and the names shown on the task are visible.
+- **Include attachments** shares all task files, inline screenshots and their notes. **Include comments** shares discussion text and author names. Both start off. Turn on both to share comment images. Copy the URL before leaving the task. **Replace link** disables the previous URL and **Revoke link** ends access. Visitors can keep anything they already downloaded.
+- In **Comments**, paste screenshots, drop images or use the image button. Preview or remove them before posting, with or without text. Each comment accepts up to six images totaling 25 MiB. Use Ctrl+Enter or Command+Enter to post.
 - **List** groups top-level tasks by status. Expand a row to see its subtasks. Each subtask keeps its own status, assignee, priority and due date. Edit these fields inline and check **Created by** for the author. Select multiple rows to change their status or assignee together.
 - Drag a row onto another task to nest it. Drop it on a status header to make it a top-level task in that status. In the task form, use **Parent** to choose a task in the same project or select **Top-level task**. Deleting a parent promotes its direct children.
 - Choose **Add column** to track project-specific details such as a budget, review date or approval status. Pick a field type, preview it and decide whether new tasks require a value. Edit values in the list or task form. Select a column heading to edit its definition. Removing a column deletes its saved values.
@@ -39,7 +42,7 @@ Use **Ctrl K** or **⌘ K** to find a task across projects. Press **C** inside a
 - Erasing a newly pasted image before saving cancels its upload. Erasing a previously saved image removes its notes and leaves the file attached. Use **Remove file** to remove it from both places.
 - Choose **Attach files**, paste files or drop them into the form to add other attachments. File additions and removals wait until you choose **Create task** or **Save changes**. If a transfer fails, the task stays saved. Keep the form open and save again to retry the remaining changes.
 
-Each task can hold 12 files of up to 25 MiB each. The demo stores files in IndexedDB in this browser. Signed-in workspaces use private Wasabi storage. File access follows project visibility. See the [API](docs/api.md#task-attachments) and [storage limits](docs/limits.md).
+Each task can hold 12 files of up to 25 MiB each, excluding comment images. The demo stores files in IndexedDB in this browser. Signed-in workspaces use private Wasabi storage. File access follows project visibility and any active public link settings. See the [API](docs/api.md#task-attachments) and [storage limits](docs/limits.md).
 
 ## Local development
 

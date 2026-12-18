@@ -144,11 +144,14 @@ pub struct Task {
 #[derive(Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
-    id: Uuid,
+    pub(crate) id: Uuid,
     task_id: Uuid,
     author_id: Uuid,
     text: String,
     created_at: DateTime<Utc>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[sqlx(skip)]
+    pub(crate) attachments: Option<Vec<crate::attachments::Attachment>>,
 }
 
 impl Fields {
@@ -300,14 +303,16 @@ pub async fn comments(
     workspace_id: Uuid,
     visible: &[Uuid],
 ) -> Result<Vec<Entry>> {
-    Ok(sqlx::query_as(
+    let mut comments = sqlx::query_as(
         "SELECT c.* FROM comments c JOIN tasks t ON t.workspace_id = c.workspace_id AND t.id = c.task_id
          WHERE c.workspace_id = $1 AND t.project_id = ANY($2) ORDER BY c.created_at DESC, c.id",
     )
     .bind(workspace_id)
     .bind(visible)
-    .fetch_all(conn)
-    .await?)
+    .fetch_all(&mut *conn)
+    .await?;
+    crate::attachments::populate_comments(conn, workspace_id, &mut comments).await?;
+    Ok(comments)
 }
 
 pub async fn activities(
@@ -441,7 +446,7 @@ async fn check_images(
     // keys also rejects repeated IDs without disclosing why a file is missing.
     let matched: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM task_attachments
-         WHERE workspace_id=$1 AND task_id=$2 AND id=ANY($3)
+         WHERE workspace_id=$1 AND task_id=$2 AND id=ANY($3) AND comment_id IS NULL
            AND mime_type IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif')",
     )
     .bind(workspace)
@@ -712,8 +717,21 @@ pub async fn comment(
     )?;
     let mut tx = app.db.begin().await?;
     crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
-    let visible = visible_ids(&mut tx, &actor).await?;
-    let comment = sqlx::query_as(
+    let comment = insert_comment(&mut tx, &actor, id, input.text.trim()).await?;
+    tx.commit().await?;
+    Ok(Json(comment))
+}
+
+// Both comment routes hold the workspace lock. File metadata is published in
+// this same transaction, so readers never see an incomplete comment.
+pub(crate) async fn insert_comment(
+    conn: &mut PgConnection,
+    actor: &Actor,
+    id: Uuid,
+    text: &str,
+) -> Result<Entry> {
+    let visible = visible_ids(conn, actor).await?;
+    let mut comment: Entry = sqlx::query_as(
         "INSERT INTO comments (workspace_id, task_id, author_id, text)
          SELECT workspace_id, id, $3, $4 FROM tasks
          WHERE workspace_id = $1 AND id = $2 AND project_id = ANY($5) RETURNING *",
@@ -721,11 +739,11 @@ pub async fn comment(
     .bind(actor.workspace_id)
     .bind(id)
     .bind(actor.id)
-    .bind(input.text.trim())
+    .bind(text)
     .bind(&visible)
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut *conn)
     .await?;
-    record(&mut tx, &actor, id, "added a comment").await?;
-    tx.commit().await?;
-    Ok(Json(comment))
+    record(conn, actor, id, "added a comment").await?;
+    comment.attachments = Some(Vec::new());
+    Ok(comment)
 }

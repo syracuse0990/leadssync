@@ -7,6 +7,7 @@ import { initialStatus } from '../workflow'
 import { Checklist } from './Checklist'
 import { Dialog } from './Dialog'
 import { Discussion } from './Discussion'
+import { ShareTask } from '../sharing/ShareTask'
 import { TaskProperties } from './TaskProperties'
 import { Attachments, useAttachments, type FileActions } from './Attachments'
 import { DescriptionEditor, type DescriptionHandle } from './DescriptionEditor'
@@ -31,7 +32,7 @@ interface Props {
   onSave: (input: TaskInput, original?: Task) => Promise<Task>
   onSaved: () => void
   onDelete: (id: string) => Promise<void>
-  onComment: (id: string, text: string) => Promise<void>
+  onComment: (id: string, text: string, images?: File[]) => Promise<void>
 }
 
 function initialDraft(project: Project, source: Partial<TaskInput>): TaskInput {
@@ -109,6 +110,8 @@ export function TaskEditor({
   const parents = projectTasks.filter((t) => !excluded.has(t.id))
   const [pending, setPending] = useState('')
   const [comment, setComment] = useState('')
+  const [commentImages, setCommentImages] = useState<File[]>([])
+  const hasComment = !!comment.trim() || commentImages.length > 0
   const [prompt, setPrompt] = useState<keyof typeof prompts | null>(null)
   const [busy, setBusy] = useState<'save' | 'comment' | 'delete' | null>(null)
   const [error, setError] = useState('')
@@ -117,7 +120,7 @@ export function TaskEditor({
   const afterDiscard = useRef(onClose)
   const dirty =
     !!pending.trim() ||
-    !!comment.trim() ||
+    hasComment ||
     attachments.changed ||
     JSON.stringify(original) !== JSON.stringify(draft)
 
@@ -238,9 +241,23 @@ export function TaskEditor({
           <span className="te-dot" style={{ backgroundColor: project.color }} />
           <span className="te-key">{taskKey}</span>
           <span className="spacer" />
-          <button type="button" className="te-copy" onClick={() => void copyLink()}>
-            <Link2 size={16} /> Copy link
+          <button
+            type="button"
+            className="te-copy"
+            aria-label="Copy link"
+            title="Copy link for project members"
+            onClick={() => void copyLink()}
+          >
+            <Link2 size={16} /> <span>Copy link</span>
           </button>
+          {!files.demo && (
+            <ShareTask
+              task={initialTask}
+              verified={user.verified || !user.verificationRequired}
+              busy={!!busy}
+              dirty={dirty}
+            />
+          )}
         </header>
       ) : (
         <header className="te-header">
@@ -270,7 +287,7 @@ export function TaskEditor({
         onSubmit={(event) => {
           event.preventDefault()
           if (!busy) {
-            if (comment.trim()) setPrompt('unposted')
+            if (hasComment) setPrompt('unposted')
             else save()
           }
         }}
@@ -350,6 +367,9 @@ export function TaskEditor({
           {task && (
             <Discussion
               user={user}
+              demo={files.demo}
+              images={commentImages}
+              onImages={setCommentImages}
               members={members}
               comments={comments.filter((c) => c.taskId === task.id)}
               activities={activities.filter((c) => c.taskId === task.id)}
@@ -357,10 +377,11 @@ export function TaskEditor({
               busy={!!busy}
               onType={setComment}
               onPost={() => {
-                if (!comment.trim()) return
+                if (!hasComment) return
                 void perform('comment', async () => {
-                  await onComment(task.id, comment.trim())
+                  await onComment(task.id, comment.trim(), commentImages)
                   setComment('')
+                  setCommentImages([])
                 })
               }}
             />
