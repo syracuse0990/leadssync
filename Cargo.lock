@@ -865,6 +865,7 @@ dependencies = [
  "axum",
  "chrono",
  "hex",
+ "http-body-util",
  "png",
  "rand 0.8.8",
  "serde",

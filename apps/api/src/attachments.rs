@@ -13,6 +13,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use http_body_util::BodyExt;
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, PgConnection, PgPool};
 use tokio::{
@@ -152,13 +153,13 @@ struct Upload {
     name: String,
 }
 
-async fn upload(
-    State(app): State<App>,
-    actor: Actor,
-    Path(task_id): Path<Uuid>,
-    Query(input): Query<Upload>,
-    request: Request,
-) -> Result<Json<Attachment>> {
+async fn prepare_upload(
+    app: &App,
+    actor: Result<Actor>,
+    task_id: Uuid,
+    input: Upload,
+) -> Result<(Actor, String, SemaphorePermit<'static>)> {
+    let actor = actor?;
     actor.require_customer()?;
     actor.require_verified()?;
     let name = media::file_name(&input.name)?;
@@ -167,7 +168,38 @@ async fn upload(
         check_task(&mut conn, &actor, task_id).await?;
     }
     // Acquire before any request body is buffered, including chunked requests.
-    let _permit = slot().await?;
+    Ok((actor, name.to_owned(), slot().await?))
+}
+
+// Apache may still be forwarding the upload when we reject a stale session or
+// revoked project. Closing that connection early replaces our error with 502.
+// Discard frames without buffering them, with the same size and time bounds.
+async fn discard_body(mut body: Body) {
+    let mut remaining = MAX_FILE;
+    while let Some(Ok(frame)) = body.frame().await {
+        if let Some(data) = frame.data_ref() {
+            if data.len() > remaining {
+                break;
+            }
+            remaining -= data.len();
+        }
+    }
+}
+
+async fn upload(
+    State(app): State<App>,
+    actor: Result<Actor>,
+    Path(task_id): Path<Uuid>,
+    Query(input): Query<Upload>,
+    request: Request,
+) -> Result<Json<Attachment>> {
+    let (actor, name, _permit) = match prepare_upload(&app, actor, task_id, input).await {
+        Ok(ready) => ready,
+        Err(error) => {
+            let _ = timeout(Duration::from_secs(25), discard_body(request.into_body())).await;
+            return Err(error);
+        }
+    };
     let headers = request.headers().clone();
     let bytes = timeout(Duration::from_secs(25), Bytes::from_request(request, &app))
         .await
@@ -179,7 +211,7 @@ async fn upload(
     let file = Attachment {
         id: Uuid::new_v4(),
         task_id,
-        name: name.to_owned(),
+        name,
         size: bytes.len() as i32,
         mime_type: media::mime_type(&headers, &bytes).to_owned(),
     };

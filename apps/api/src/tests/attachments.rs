@@ -82,6 +82,23 @@ async fn download(
     )
 }
 
+#[tokio::test]
+async fn a_large_upload_without_a_session_returns_the_sign_in_error() {
+    let app = api(PgPoolOptions::new()
+        .connect_lazy("postgres://localhost")
+        .unwrap());
+    let error = upload(
+        &Client::new(&app),
+        &Uuid::new_v4().to_string(),
+        "sample.mp4",
+        "video/mp4",
+        vec![0; 393216],
+        401,
+    )
+    .await;
+    assert_eq!(error["error"], "Please sign in.");
+}
+
 #[sqlx::test]
 #[ignore = "requires a disposable PostgreSQL instance"]
 async fn files_follow_project_visibility_and_cascade_cleanup(db: PgPool) {
