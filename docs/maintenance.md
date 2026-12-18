@@ -1,6 +1,6 @@
 # Maintenance
 
-Sign in as the Account Holder and open **Workspace → [Maintenance](https://rust.leadstasker.online/#maintenance)**. The routes `/maintenance` and `/default-statuses` open this page. The module follows Leadstasker revision `34aef75`. LeadsSync uses the customer workspace for the department and a project for each space.
+Sign in as the Account Holder and open **Workspace → [Maintenance](https://rust.leadstasker.online/maintenance)**. The page uses `/maintenance`. The older `/default-statuses` address still works. The module follows Leadstasker revision `34aef75`. LeadsSync uses the customer workspace for the department and a project for each space.
 
 ## Default statuses
 

@@ -306,7 +306,7 @@ export function Homepage({ navigate }: Props) {
               <h3>{current.lead}</h3>
               <p>{current.copy}</p>
               {current.available && (
-                <a className="hp-attendance-link" href="#attendance">
+                <a className="hp-attendance-link" href="/attendance">
                   Open Attendance <ArrowUpRight size={15} />
                 </a>
               )}

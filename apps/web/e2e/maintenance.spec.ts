@@ -35,14 +35,31 @@ test('Maintenance controls future project statuses and member access', async ({
     data: { name: 'Existing project', key: 'OLD', color: '#7761e7', description: '' },
   })
   expect(existing.ok()).toBeTruthy()
-  await page.goto('/#app')
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.goto('/app')
   await button(page, 'Expand workspace navigation').click()
   const maintenance = page.getByRole('link', { name: 'Maintenance' })
+  const content = page.getByRole('region', { name: 'Maintenance' })
   const dialog = page.getByRole('dialog')
 
-  await test.step('Add, rename and reorder a closed status', async () => {
+  await test.step('Fill the available width and preserve the clean URL through history', async () => {
+    await expect(maintenance).toHaveAttribute('href', '/maintenance')
     await maintenance.click()
-    await expect(page).toHaveURL(/#maintenance$/)
+    await expect(page).toHaveURL('/maintenance')
+    const table = content.getByRole('table', { name: 'Default statuses' })
+    await expect(table).toBeVisible()
+    const available = await content.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    })
+    expect(await table.evaluate((el) => el.clientWidth)).toBeGreaterThanOrEqual(available - 3)
+    await page.goBack()
+    await expect(page).toHaveURL('/app')
+    await page.goForward()
+    await expect(page).toHaveURL('/maintenance')
+  })
+
+  await test.step('Add, rename and reorder a closed status', async () => {
     await button(page, 'Add status').click()
     await dialog.getByLabel('Status name').fill('Approved')
     await button(page, 'Color #a78bfa').click()
@@ -57,6 +74,7 @@ test('Maintenance controls future project statuses and member access', async ({
     await button(page, 'Move Released up').click()
     expect((await reordered).ok()).toBeTruthy()
     await page.reload()
+    await expect(page).toHaveURL('/maintenance')
     await expect(button(page, 'Move Released down')).toBeEnabled()
   })
 
@@ -90,7 +108,7 @@ test('Maintenance controls future project statuses and member access', async ({
       const invite = await page.request.post('/api/invites', { headers })
       expect(invite.ok()).toBeTruthy()
       await register(member, 'Sam Reyes', (await invite.json()).token)
-      await member.goto('/#app')
+      await member.goto('/app')
       await button(member, 'Expand workspace navigation').click()
       await expect(member.getByRole('link', { name: 'Maintenance' })).toHaveCount(0)
       expect((await member.request.get('/api/maintenance')).status()).toBe(403)
@@ -98,10 +116,13 @@ test('Maintenance controls future project statuses and member access', async ({
       expect((await workspace(member)).tasks).toMatchObject([{ title: 'Publish release' }])
       await page.reload()
       await page.setViewportSize({ width: 375, height: 720 })
+      await expect(button(page, 'Add status')).toBeVisible()
+      expect(await content.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
       await page.getByRole('tab', { name: /Manage spaces/ }).click()
       const space = page.getByRole('main').getByRole('button', { name: /Product launch/ })
       await space.click()
       await page.getByLabel('Search members').fill('Reyes')
+      expect(await content.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
       await expect(page.getByRole('checkbox', { name: /Sam Reyes/ })).toBeChecked()
       await page.getByRole('checkbox', { name: 'All members' }).uncheck()
       await button(page, 'Save access').click()
@@ -120,5 +141,14 @@ test('Maintenance controls future project statuses and member access', async ({
     } finally {
       await member.close()
     }
+  })
+
+  await test.step('Older workspace bookmarks open on clean paths', async () => {
+    await page.goto('/#attendance')
+    await expect(page).toHaveURL('/attendance')
+    await expect(page.getByRole('heading', { name: 'Attendance', exact: true })).toBeVisible()
+    await page.goto('/#maintenance')
+    await expect(page).toHaveURL('/maintenance')
+    await expect(button(page, 'Add status')).toBeVisible()
   })
 })

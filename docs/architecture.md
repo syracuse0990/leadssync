@@ -22,7 +22,7 @@ Apache HTTPS ─┴─ /api/ → Axum on 127.0.0.1:4178
 | --- | --- |
 | `apps/api/src` | Service startup, auth, quotas, project and task operations, consistent reads and errors |
 | `apps/api/migrations` | Forward-only SQLx migrations tracked by checksum |
-| `apps/web/src/App.tsx` | Public URL fragments, authenticated session selection and workspace navigation |
+| `apps/web/src/App.tsx`, `routes.ts` | Browser history, session selection and workspace navigation |
 | `apps/web/src/home` | Public homepage, product preview and roadmap |
 | `apps/web/src/auth` | Signup, login, admin setup, verification and recovery screens |
 | `apps/web/src/admin` | Platform account directory and workspace membership management |
@@ -35,6 +35,10 @@ Apache HTTPS ─┴─ /api/ → Axum on 127.0.0.1:4178
 | `apps/web/src/views` | Dashboard, list, calendar, timeline and calendar-day arithmetic |
 | `apps/web/e2e` | Browser regression tests against a local application |
 | `deploy` | Dedicated systemd units, Apache host files, one-time bootstrap and operations |
+
+### Browser routes
+
+Apache serves the React entry point for the page paths listed in [the HTTPS virtual host](../deploy/leadssync-ssl.conf). React uses browser history for navigation and converts older links with URL fragments to clean paths. The API stays under `/api/`. See [account links](saas-api.md#account-links) for one-time tokens.
 
 ### Data and consistency
 

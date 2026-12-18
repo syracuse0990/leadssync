@@ -273,7 +273,7 @@ export function Team({
                   onClick={() =>
                     void perform(async () => {
                       const { token } = await request<{ token: string }>('invites', 'POST', {})
-                      setLink(location.origin + '/#invite=' + encodeURIComponent(token))
+                      setLink(location.origin + '/invite?token=' + encodeURIComponent(token))
                     })
                   }
                 >

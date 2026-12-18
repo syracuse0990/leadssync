@@ -45,7 +45,7 @@ function PlatformCalendars({ store }: { store: WorkspaceStore }) {
   return (
     <>
       <div className="at-platform">
-        <a href="#app">
+        <a href="/app">
           <ArrowLeft size={16} /> Accounts
         </a>
         <strong>Super Admin</strong>

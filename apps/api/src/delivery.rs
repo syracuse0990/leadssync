@@ -72,7 +72,7 @@ fn message(email: &str, purpose: &str, token: &str, origin: &str) -> Result<Stri
     let date = chrono::Utc::now().to_rfc2822();
     let id = uuid::Uuid::new_v4();
     Ok(format!(
-        "From: LeadsSync <support@digisaka.app>\r\nTo: <{email}>\r\nSubject: {subject}\r\nDate: {date}\r\nMessage-ID: <{id}@digisaka.app>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\n{body}\r\n\r\n{origin}/#{purpose}={token}\r\n\r\nThis link expires in {expiry} and can be used once. If you didn't request this, ignore this message.\r\n\r\nLeadsSync\r\n"
+        "From: LeadsSync <support@digisaka.app>\r\nTo: <{email}>\r\nSubject: {subject}\r\nDate: {date}\r\nMessage-ID: <{id}@digisaka.app>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\n{body}\r\n\r\n{origin}/{purpose}?token={token}\r\n\r\nThis link expires in {expiry} and can be used once. If you didn't request this, ignore this message.\r\n\r\nLeadsSync\r\n"
     ))
 }
 
@@ -105,7 +105,7 @@ mod tests {
         let token = "a".repeat(64);
         for purpose in ["reset", "verify"] {
             let mail = message("test@example.org", purpose, &token, "https://example.org").unwrap();
-            assert!(mail.contains(&format!("https://example.org/#{purpose}={token}\r\n")));
+            assert!(mail.contains(&format!("https://example.org/{purpose}?token={token}\r\n")));
         }
         assert!(
             message(

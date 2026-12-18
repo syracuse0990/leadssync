@@ -278,7 +278,7 @@ export function readDemo(): Snapshot {
     const raw = localStorage.getItem(demoKey)
     if (raw) return JSON.parse(raw)
     const data = sampleWorkspace()
-    if (location.hash === '#demo') localStorage.setItem(demoKey, JSON.stringify(data))
+    if (location.pathname === '/demo') localStorage.setItem(demoKey, JSON.stringify(data))
     return data
   } catch {
     return sampleWorkspace()

@@ -47,7 +47,8 @@ test('the Super Admin can suspend and restore one tenant while other tenants rem
   })
 
   await test.step('Create the Super Admin and check that setup cannot be replayed', async () => {
-    await page.goto('/#setup=' + token)
+    await page.goto('/setup?token=' + token)
+    await expect(page).toHaveURL('/setup')
     await page.getByLabel('Full name').fill(setup.name)
     await page.getByLabel('Email', { exact: true }).fill(setup.email)
     await page.getByLabel('Password', { exact: true }).fill(setup.password)

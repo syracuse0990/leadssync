@@ -22,9 +22,9 @@ The private database uses [PostgreSQL peer authentication](https://www.postgresq
 
 Release `20261218.3` introduced account types, the administrator console, email recovery and private workspace logos. Migration 0004 preserves the customer workspaces, assigns legacy ones the group type and defaults existing users to unverified. The pre-upgrade dump is root-only under `/opt/leadssync/backups`. It shares the production disk and is only a rollback aid.
 
-The first administrator uses the private **Set up LeadsSync Super Admin** shortcut in the installing user's local LeadsSync folder. It contains a bearer token. Keep it private until claimed and discard it afterward. The API checks a SHA-256 digest and a platform-wide database uniqueness rule. A successful setup permanently closes this route while the administrator exists. Use a unique email, separate from any customer workspace. For subsequent access use [Log in](https://rust.leadstasker.online/#login) or [Forgot password](https://rust.leadstasker.online/#forgot).
+The first administrator uses the private **Set up LeadsSync Super Admin** shortcut in the installing user's local LeadsSync folder. It contains a bearer token. Keep it private until claimed and discard it afterward. The API checks a SHA-256 digest and a platform-wide database uniqueness rule. A successful setup permanently closes this route while the administrator exists. Use a unique email, separate from any customer workspace. For subsequent access use [Log in](https://rust.leadstasker.online/login) or [Forgot password](https://rust.leadstasker.online/forgot).
 
-If the unused link is lost or exposed, generate a fresh 32-byte secret on a trusted machine and encode it as 64 lowercase hex characters. Set `ADMIN_SETUP_HASH` in the server bootstrap file to the lowercase SHA-256 digest of that ASCII string. Replace the shortcut target with the site root followed by `#setup=` and the new secret, and restart only the LeadsSync API. Once claimed, clear the hash in the service configuration by leaving an empty bootstrap file. Do not set the variable to an empty string.
+If the unused link is lost or exposed, generate a fresh 32-byte secret on a trusted machine and encode it as 64 lowercase hex characters. Set `ADMIN_SETUP_HASH` in the server bootstrap file to the lowercase SHA-256 digest of that ASCII string. Set the shortcut target to `https://rust.leadstasker.online/setup?token=TOKEN`, replacing `TOKEN` with the new secret. Restart only the LeadsSync API. Once claimed, clear the hash in the service configuration by leaving an empty bootstrap file. Do not set the variable to an empty string.
 
 ### Runtime credentials
 
@@ -57,7 +57,8 @@ runuser -u leadssync -- /usr/lib/postgresql/16/bin/psql \
 
 1. Check the migrations and make a verified database backup before schema changes. Run the checks in the [root README](../README.md). Build on a development machine or CI to avoid compiling on the shared host.
 2. Stage a fresh release folder containing the Linux binary `leadssync-api` and `www/` with the contents of `apps/web/dist`. Upload to a unique path in `/opt/leadssync/releases`. Verify hashes. Keep release directories and files owned by root. Use 0755 for directories and the binary, 0644 for web assets. If unpacking a Windows archive, explicitly set modes.
-3. Change the symlink atomically, restart only the API, then check the site and migrations. Existing Apache routing follows the current symlink. Only reload Apache when its configuration changes, following a successful `apache2ctl configtest`.
+3. Before switching to clean URLs, install the LeadsSync [HTTP](leadssync-http.conf) and [HTTPS](leadssync-ssl.conf) virtual host configurations. The HTTPS host serves `index.html` for the allowed browser paths. Both hosts use `%U` in `CustomLog` to omit query strings. Keep [account link](../docs/saas-api.md#account-links) tokens out of all logs, including upstream proxies. If the configuration changes, run `apache2ctl configtest` and gracefully reload Apache only after it passes.
+4. Change the symlink atomically, restart only the API, then check migrations and `/api/health`. Open `/app`, `/maintenance` and `/attendance` directly and refresh each page.
 
 The tested Windows cross-build uses the Rust-provided linker and a static musl target.
 

@@ -30,7 +30,7 @@ test('an owner can create a project and recover its tasks after signing back in'
   await test.step('Register a private workspace', async () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Get started', exact: true }).first().click()
-    await expect(page).toHaveURL(/#signup$/)
+    await expect(page).toHaveURL('/signup')
     await page.getByLabel('Full name').fill(owner)
     await page.getByLabel('Email', { exact: true }).fill(email)
     await page.getByLabel('Password', { exact: true }).fill(password)
@@ -95,7 +95,7 @@ test('an owner can create a project and recover its tasks after signing back in'
     expect((await page.request.get('/api/workspace')).status()).toBe(401)
     await page.reload()
     await logIn.click()
-    await expect(page).toHaveURL(/#login$/)
+    await expect(page).toHaveURL('/login')
     await expect(card).toHaveCount(0)
     await page.getByLabel('Email', { exact: true }).fill(email)
     await page.getByLabel('Password', { exact: true }).fill(password)

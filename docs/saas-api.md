@@ -18,7 +18,12 @@ Same-origin JSON under `/api`. Send `X-LeadsSync: 1` on mutations. A successful 
 - POST /verify-email accepts `{token}` and confirms email without creating a session. Verification links expire in 24 hours.
 - POST /resend-verification accepts `{}` and requires an authenticated session. When verificationRequired is true and verified is false, invites and logo changes require verification.
 - POST /admin/setup accepts `{token,name,email,password}` and sets the session for the first and only Super Admin. Requires the server's one-time bootstrap secret. Public registration cannot claim this role.
-- URL fragments for the frontend are `#reset=TOKEN`, `#verify=TOKEN`, `#invite=TOKEN` and `#setup=TOKEN`.
+
+## Account links
+
+Use `/reset?token=TOKEN`, `/verify?token=TOKEN`, `/invite?token=TOKEN` or `/setup?token=TOKEN` on the HTTPS site. The browser removes the query from the address bar on load and keeps the token in memory until the user leaves the page. After a refresh, reopen the original link. Older links with URL fragments still work.
+
+The initial request includes the token. [Configure access logs](../deploy/README.md#updating-the-app) to omit query strings before issuing these links.
 
 ## Administrator and account holder
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type MouseEvent } from 'react'
 import {
   Activity,
   Bell,
@@ -47,6 +47,16 @@ import { Homepage } from './home/Homepage'
 import { VerificationNotice } from './account/Branding'
 import { TaskEditor } from './editor/TaskEditor'
 import { SidebarNavigationGroup } from './SidebarNavigationGroup'
+import {
+  authRoutes,
+  readRoute,
+  routePath,
+  tools,
+  type AppRoute,
+  type Route,
+  type Section,
+  type WorkspaceView,
+} from './routes'
 
 const AttendancePage = lazy(async () => ({
   default: (await import('./attendance/AttendancePage')).AttendancePage,
@@ -70,8 +80,6 @@ function Attendance({ store }: { store: WorkspaceStore }) {
   )
 }
 
-const sections = ['Dashboard', 'Activity', 'Projects'] as const
-type Section = (typeof sections)[number]
 const projectIcons: Record<string, typeof Globe> = {
   web: Globe,
   app: Smartphone,
@@ -79,42 +87,36 @@ const projectIcons: Record<string, typeof Globe> = {
   launch: Megaphone,
 }
 
-const tools = { attendance: 'Attendance', maintenance: 'Maintenance' } as const
-type Route = AuthRoute | 'home' | 'app' | 'demo' | keyof typeof tools
-type WorkspaceView = { section: Section; projectId?: string }
-type AppRoute = { page: Route; token?: string; view?: WorkspaceView }
-const authRoutes = ['login', 'signup', 'forgot', 'verify', 'reset', 'invite', 'setup']
 function currentRoute(): AppRoute {
-  const [hash, token] = location.hash.slice(1).split('=')
-  const key = hash === 'default-statuses' ? 'maintenance' : hash
-  const page =
-    authRoutes.includes(key) || ['app', 'demo'].includes(key) || Object.hasOwn(tools, key)
-      ? (key as Route)
-      : 'home'
-  const view = history.state?.view
-  // Browser history can outlive a section removed in a newer release.
-  if (view && !sections.includes(view.section)) {
-    return { page, token, view: { section: 'Dashboard' } }
-  }
-  return { page, token, view }
+  return readRoute(new URL(location.href), history.state?.view)
 }
 
 export function App() {
   const store = useWorkspace()
   const [route, setRoute] = useState(currentRoute)
+  useLayoutEffect(() => {
+    // Keep one-time credentials in this page's memory only, never in history.state.
+    const path = routePath(route.page)
+    if (location.pathname !== path || location.hash || location.search) {
+      history.replaceState(history.state, '', path)
+    }
+  }, [route])
   useEffect(() => {
     function change() {
       setRoute(currentRoute())
     }
-    window.addEventListener('hashchange', change)
+    function legacyLink() {
+      if (location.hash) change()
+    }
+    window.addEventListener('hashchange', legacyLink)
     window.addEventListener('popstate', change)
     return () => {
-      window.removeEventListener('hashchange', change)
+      window.removeEventListener('hashchange', legacyLink)
       window.removeEventListener('popstate', change)
     }
   }, [])
   function change(page: Route, replace = false, view?: WorkspaceView) {
-    const next = page === 'home' ? '/' : '/#' + page
+    const next = routePath(page)
     const state = view ? { view } : null
     if (replace || route.token) history.replaceState(state, '', next)
     else history.pushState(state, '', next)
@@ -222,10 +224,13 @@ function Workspace({
     change(tool ? 'app' : route.page, !tool, { section, projectId: id })
     drawer(false)
   }
-  function openTool() {
+  function openTool(event: MouseEvent<HTMLAnchorElement>, target: keyof typeof tools) {
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
     // Preserve the current board or dashboard when following a tool link.
     if (!route.view && page !== 'Attendance' && page !== 'Maintenance') navigate(page)
-    else drawer(false)
+    if (target !== route.page) change(target)
+    drawer(false)
   }
   function show(next?: Panel) {
     drawer(false)
@@ -372,11 +377,11 @@ function Workspace({
           >
             {!demo && (
               <a
-                href="#attendance"
+                href="/attendance"
                 title="Attendance"
                 aria-current={page === 'Attendance' ? 'page' : undefined}
                 className={page === 'Attendance' ? 'selected' : ''}
-                onClick={openTool}
+                onClick={(event) => openTool(event, 'attendance')}
               >
                 <CalendarCheck />
                 <span>Attendance</span>
@@ -400,11 +405,11 @@ function Workspace({
             </button>
             {canMaintain && (
               <a
-                href="#maintenance"
+                href="/maintenance"
                 title="Maintenance"
                 aria-current={page === 'Maintenance' ? 'page' : undefined}
                 className={page === 'Maintenance' ? 'selected' : ''}
-                onClick={openTool}
+                onClick={(event) => openTool(event, 'maintenance')}
               >
                 <Wrench />
                 <span>Maintenance</span>

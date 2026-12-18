@@ -1,6 +1,6 @@
 # Attendance
 
-Open **Workspace → Attendance** or visit [the calendar](https://rust.leadstasker.online/#attendance). In Administration, choose **Attendance** and select an active customer account. The workflow follows the schedule planner from Leadstasker revision `34aef75`. LeadsSync uses a workspace where the original used a department. This is a planning calendar. It does not record actual time worked or calculate payroll.
+Open **Workspace → Attendance** or visit [the calendar](https://rust.leadstasker.online/attendance). In Administration, choose **Attendance** and select an active customer account. The workflow follows the schedule planner from Leadstasker revision `34aef75`. LeadsSync uses a workspace where the original used a department. This is a planning calendar. It does not record actual time worked or calculate payroll.
 
 ## Planning a month
 

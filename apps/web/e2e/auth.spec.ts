@@ -3,7 +3,6 @@ import { expect, test } from '@playwright/test'
 // Simulate email links locally. These tests must never contact a mail provider.
 test('password recovery checks confirmation and signs the user in only on a separate login', async ({
   page,
-  baseURL,
 }) => {
   const email = crypto.randomUUID() + '@example.test'
   const password = crypto.randomUUID()
@@ -21,14 +20,16 @@ test('password recovery checks confirmation and signs the user in only on a sepa
     calls.push('reset')
     await route.fulfill({ status: 204 })
   })
-  await page.goto('/#login')
+  await page.goto('/login')
   await page.getByRole('button', { name: 'Forgot password?' }).click()
+  await expect(page).toHaveURL('/forgot')
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByRole('button', { name: 'Send reset link' }).click()
   await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible()
   expect(calls).toEqual(['forgot'])
 
-  await page.goto('/#reset=' + token)
+  await page.goto('/reset?token=' + token)
+  await expect(page).toHaveURL('/reset')
   await page.getByLabel('New password', { exact: true }).fill(password)
   await page.getByLabel('Confirm password', { exact: true }).fill(crypto.randomUUID())
   await page.getByRole('button', { name: 'Reset password' }).click()
@@ -39,7 +40,7 @@ test('password recovery checks confirmation and signs the user in only on a sepa
   await expect(page.getByRole('heading', { name: 'Password updated' })).toBeVisible()
   expect(calls).toEqual(['forgot', 'reset'])
   await page.getByRole('button', { name: 'Back to sign in' }).click()
-  await expect(page).toHaveURL(baseURL + '/#login')
+  await expect(page).toHaveURL('/login')
   await expect(page.getByLabel('Password', { exact: true })).toHaveValue('')
 })
 
@@ -52,7 +53,8 @@ test('a verification link only submits its token on explicit confirmation', asyn
     verified = true
     await route.fulfill({ status: 204 })
   })
-  await page.goto('/#verify=' + token)
+  await page.goto('/verify?token=' + token)
+  await expect(page).toHaveURL('/verify')
   const verify = page.getByRole('button', { name: 'Verify email' })
   await expect(verify).toBeVisible()
   expect(verified).toBe(false)

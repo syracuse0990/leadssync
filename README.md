@@ -6,14 +6,14 @@ LeadsSync is a project workspace with a Rust API, PostgreSQL storage and a respo
 
 ## Try it
 
-The [homepage](https://rust.leadstasker.online) offers an [interactive demo](https://rust.leadstasker.online/#demo) and a [two-step signup](https://rust.leadstasker.online/#signup). Changes to the demo remain in the current browser. Signup starts an empty workspace for an individual, group or company.
+The [homepage](https://rust.leadstasker.online) offers an [interactive demo](https://rust.leadstasker.online/demo) and a [two-step signup](https://rust.leadstasker.online/signup). Changes to the demo remain in the current browser. Signup starts an empty workspace for an individual, group or company.
 
 1. Sign up with your name, email and password. Choose the account type and workspace name.
 2. Choose **New project** and add tasks. Confirm your email before inviting users or uploading a logo under **Settings**.
 3. Expand **Workspace** and open **Team** to create private invitations. Each link can be used once within seven days. Each email belongs to one workspace.
-4. Under **Workspace**, choose **Activity** for recent changes or [Attendance](https://rust.leadstasker.online/#attendance) to view or plot shifts. The sidebar remembers your preference per user.
-5. Account Holders can open [Workspace → Maintenance](https://rust.leadstasker.online/#maintenance) to [set the workflow for new projects and manage access](docs/maintenance.md). Projects initially include all members.
-6. Returning users can [log in](https://rust.leadstasker.online/#login) or [request a reset](https://rust.leadstasker.online/#forgot).
+4. Under **Workspace**, choose **Activity** for recent changes or [Attendance](https://rust.leadstasker.online/attendance) to view or plot shifts. The sidebar remembers your preference per user.
+5. Account Holders can open [Workspace → Maintenance](https://rust.leadstasker.online/maintenance) to [set the workflow for new projects and manage access](docs/maintenance.md). Projects initially include all members.
+6. Returning users can [open their workspace](https://rust.leadstasker.online/app), [log in](https://rust.leadstasker.online/login) or [request a reset](https://rust.leadstasker.online/forgot).
 
 ### Roles
 

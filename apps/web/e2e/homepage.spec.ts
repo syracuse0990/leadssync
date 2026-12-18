@@ -26,7 +26,7 @@ test('the public site previews the product, identifies future features and opens
   )
   await expect(page.locator('video')).toBeInViewport()
   await page.getByRole('button', { name: 'Explore demo' }).click()
-  await expect(page).toHaveURL(/#demo$/)
+  await expect(page).toHaveURL('/demo')
   await expect(page.getByRole('heading', { name: 'Website Redesign', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'LeadsSync', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('All your work')

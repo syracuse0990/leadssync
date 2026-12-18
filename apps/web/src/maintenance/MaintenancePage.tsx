@@ -56,69 +56,67 @@ export default function MaintenancePage({ store }: { store: WorkspaceStore }) {
   }
   return (
     <section className="mt-page" aria-labelledby="maintenance-title">
-      <div className="mt-content">
-        <header className="mt-heading">
-          <h1 id="maintenance-title">Maintenance</h1>
-          {tab === 'statuses' && data && (
-            <button className="primary" disabled={changes.busy} onClick={() => edit({ type: 'add' })}>
-              <Plus /> Add status
-            </button>
-          )}
-        </header>
-        <div role="tablist" aria-label="Maintenance" className="mt-tabs">
-          {tabs.map(({ id, label, Icon }, index) => (
-            <button
-              key={id}
-              id={'mt-' + id}
-              role="tab"
-              aria-selected={tab === id}
-              aria-controls="mt-panel"
-              tabIndex={tab === id ? 0 : -1}
-              disabled={saving}
-              onClick={() => select(id)}
-              onKeyDown={(event) => {
-                const targets: Partial<Record<string, number>> = {
-                  Home: 0,
-                  End: tabs.length - 1,
-                  ArrowRight: (index + 1) % tabs.length,
-                  ArrowLeft: (index + tabs.length - 1) % tabs.length,
-                }
-                const next = targets[event.key]
-                if (typeof next !== 'number') return
-                event.preventDefault()
-                select(tabs[next].id)
-                document.getElementById('mt-' + tabs[next].id)?.focus()
-              }}
-            >
-              <Icon size={17} /> {label}
-              {data && <span aria-hidden="true">{data[id].length}</span>}
-            </button>
-          ))}
-        </div>
-        <div id="mt-panel" role="tabpanel" aria-labelledby={'mt-' + tab} aria-busy={changes.busy}>
-          {error ? (
-            <div className="mt-error" role="alert">
-              {error}{' '}
-              <button className="text-link" onClick={() => void refresh()}>
-                Retry
-              </button>
-            </div>
-          ) : !data ? (
-            <p className="mt-info" role="status">
-              Opening Maintenance…
-            </p>
-          ) : tab === 'statuses' ? (
-            <StatusList
-              statuses={data.statuses}
-              changes={dialog ? { ...changes, error: '' } : changes}
-              edit={edit}
-            />
-          ) : (
-            <Spaces data={data} changes={changes} />
-          )}
-        </div>
-        {dialog && <StatusDialog action={dialog} close={() => edit()} changes={changes} />}
+      <header className="mt-heading">
+        <h1 id="maintenance-title">Maintenance</h1>
+        {tab === 'statuses' && data && (
+          <button className="primary" disabled={changes.busy} onClick={() => edit({ type: 'add' })}>
+            <Plus /> Add status
+          </button>
+        )}
+      </header>
+      <div role="tablist" aria-label="Maintenance" className="mt-tabs">
+        {tabs.map(({ id, label, Icon }, index) => (
+          <button
+            key={id}
+            id={'mt-' + id}
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls="mt-panel"
+            tabIndex={tab === id ? 0 : -1}
+            disabled={saving}
+            onClick={() => select(id)}
+            onKeyDown={(event) => {
+              const targets: Partial<Record<string, number>> = {
+                Home: 0,
+                End: tabs.length - 1,
+                ArrowRight: (index + 1) % tabs.length,
+                ArrowLeft: (index + tabs.length - 1) % tabs.length,
+              }
+              const next = targets[event.key]
+              if (typeof next !== 'number') return
+              event.preventDefault()
+              select(tabs[next].id)
+              document.getElementById('mt-' + tabs[next].id)?.focus()
+            }}
+          >
+            <Icon size={17} /> {label}
+            {data && <span aria-hidden="true">{data[id].length}</span>}
+          </button>
+        ))}
       </div>
+      <div id="mt-panel" role="tabpanel" aria-labelledby={'mt-' + tab} aria-busy={changes.busy}>
+        {error ? (
+          <div className="mt-error" role="alert">
+            {error}{' '}
+            <button className="text-link" onClick={() => void refresh()}>
+              Retry
+            </button>
+          </div>
+        ) : !data ? (
+          <p className="mt-info" role="status">
+            Opening Maintenance…
+          </p>
+        ) : tab === 'statuses' ? (
+          <StatusList
+            statuses={data.statuses}
+            changes={dialog ? { ...changes, error: '' } : changes}
+            edit={edit}
+          />
+        ) : (
+          <Spaces data={data} changes={changes} />
+        )}
+      </div>
+      {dialog && <StatusDialog action={dialog} close={() => edit()} changes={changes} />}
     </section>
   )
 }

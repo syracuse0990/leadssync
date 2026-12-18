@@ -5,10 +5,6 @@
   padding: 24px var(--gutter) 40px;
   container-type: inline-size;
 }
-.mt-content {
-  max-width: 1050px;
-  margin-inline: auto;
-}
 .mt-heading,
 .mt-tabs,
 .mt-tabs button,

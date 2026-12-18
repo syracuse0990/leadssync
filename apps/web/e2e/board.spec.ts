@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('Workspace groups Activity and Team on desktop and mobile', async ({ page }) => {
-  await page.goto('/#demo')
+  await page.goto('/demo')
   const nav = page.getByRole('navigation', { name: 'Workspace' })
   const toggle = nav.getByTestId('workspace-navigation-toggle')
   const group = nav.getByRole('group', { name: 'Workspace navigation' })
@@ -24,7 +24,7 @@ test('Workspace groups Activity and Team on desktop and mobile', async ({ page }
 })
 
 test('rank cards, move across columns, persist and filter the shared board', async ({ page }) => {
-  await page.goto('/#demo')
+  await page.goto('/demo')
   const source = page.getByRole('button', { name: 'Open Homepage hero concepts' })
   const done = page.getByRole('region', { name: 'Done' })
   const first = done.getByRole('button', { name: 'Open Project kickoff' })
@@ -78,11 +78,12 @@ test('invite a new team member and share comments between accounts', async ({
   await page.getByRole('button', { name: 'Invite', exact: true }).click()
   await page.getByRole('button', { name: 'Create invite link' }).click()
   const link = await page.getByLabel('Private invitation link').inputValue()
-  expect(link).toMatch(/^http[s]?:\/\/[^/]+\/#invite=[a-f0-9]{64}$/)
+  expect(link).toMatch(/^https?:\/\/[^/]+\/invite\?token=[a-f0-9]{64}$/)
   expect(new URL(link).origin).toBe(baseURL)
   await page.keyboard.press('Escape')
   const second = await browser.newPage({ baseURL })
   await second.goto(link)
+  await expect(second).toHaveURL('/invite')
   await second.getByLabel('Full name').fill('New member')
   await second.getByLabel('Email', { exact: true }).fill(crypto.randomUUID() + '@example.test')
   await second.getByLabel('Password', { exact: true }).fill(password)
