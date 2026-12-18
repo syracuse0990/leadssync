@@ -25,6 +25,7 @@ Select related layers and press **Shift A** to arrange them in a frame. Adjust t
 | --- | --- |
 | Move or pan | V or hold Space and drag |
 | Fit page or selection | Shift 1 or Shift 2 |
+| Open AI frame | Shift I |
 | Frame, rectangle, ellipse | F, R, O |
 | Line or arrow | L or Shift L |
 | Text or comment | T or C |
@@ -35,6 +36,19 @@ Select related layers and press **Shift A** to arrange them in a frame. Adjust t
 | Undo or redo | Ctrl Z or Ctrl Shift Z |
 
 On Mac use Command in place of Ctrl. On narrow screens open the floating Layers or Properties buttons for the side panels.
+
+## Create a frame with AI
+
+1. Open a saved file. Select an empty frame to fill it in place, or leave the canvas unselected to add a new frame. Choose **AI frame** (sparkles) on the bottom toolbar or press **Shift I**.
+2. Describe the screen. Try “Create a Customers page using the Analytics Desktop frame. Keep the sidebar and add a modern table of customers with their email, plan and status.”
+3. Check the **Reference frame** preview. **Auto** looks for a frame named in your prompt on the current page and can also use your selection. Pick another frame explicitly or choose **Start fresh** for a new style. Check the destination and dimensions.
+4. Choose **Generate frame**. This sends the prompt and size to DeepSeek. If a reference is shown, it also sends a scaled image of that frame, its name, palette and navigation details. Check the preview for sensitive content first.
+5. Review the draft. With a reference, **Open from** and **Return from** let you choose the controls that connect the screens. Pick **No link** to skip a direction. Choose **Test prototype** to try the links before saving. In the example, choose **Customers** to open the table and **Overview** to return.
+6. Choose **Insert frame** or **Fill frame** to save the editable layers and links together. One undo reverses the change. You can also cancel without changing your design.
+
+The table uses example data. Search, filters and pagination are editable visual elements. The prototype links handle navigation between frames.
+
+![Customers prototype made from the Analytics Desktop starter with example data](ai-frame-customers.png)
 
 ## Prototype and present
 

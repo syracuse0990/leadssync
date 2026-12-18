@@ -27,7 +27,7 @@ All routes require an active signed-in customer account. Generation also checks 
 
 - `GET /api/design/ai` returns `{"openai":true,"deepseek":true}` when both credentials are configured. These booleans do not test billing or provider availability.
 - `POST /api/design/files/{id}/motion` accepts `{"provider":"deepseek","prompt":"Bounce up twice and settle."}` with the normal mutation header. This call sends only the text instruction and server-defined output format. The response holds 2–12 keyframes in `keys`. Times run from 0 through 1000 relative to the page duration. The browser previews the suggestion before the user replaces a layer's track. Motion uses the same provider and rate limits as screen generation.
-- `POST /api/design/files/{id}/generate` accepts JSON with the normal `X-LeadsSync: 1` header. Both `design` and `wireframe` modes produce an editable layout. The `generate`, `motion` and `make` routes accept only `"provider":"deepseek"`.
+- `POST /api/design/files/{id}/generate` accepts JSON with the normal `X-LeadsSync: 1` header. Both `design` and `wireframe` modes produce an editable layout. The `generate`, `frame`, `motion` and `make` routes accept only `"provider":"deepseek"`.
 
 ```json
 {
@@ -41,6 +41,23 @@ All routes require an active signed-in customer account. Generation also checks 
 The prompt accepts 1–2,000 characters and width must be an integer from 240 to 1,920 px. Optional `image` accepts one inline JPEG data URL of up to 180,000 characters. Remote image URLs are rejected. A screenshot is input for [DeepSeek vision](https://api-docs.deepseek.com/guides/vision/) when creating editable layers or a Make draft.
 
 A successful response contains `name`, `height`, `background` and `layers`. Each layer carries an allowed `kind` (`rect`, `ellipse`, `text`), name, bounds (`x`, `y`, `w`, `h`) and hex fill. Shapes may include a radius. Text carries plain text, font size and numeric weight. The API discards unknown fields, excludes unsupported layer types and bounds coordinates. It rejects empty, truncated or oversized designs. The returned draft has no file identifiers or external actions. Inserting it into a document uses the normal editor save and undo flow.
+
+## Create a frame
+
+`POST /api/design/files/{id}/frame` requires `X-LeadsSync: 1`. Provide a prompt of 1–2,000 characters and an integer width of 240–3,840 px and height of 240–4,096 px.
+
+```json
+{
+  "provider": "deepseek",
+  "prompt": "Design a Customers screen with a table of names, plans and account statuses.",
+  "width": 1200,
+  "height": 800
+}
+```
+
+The editor matches frames locally on the current page. The optional `reference` contains one frame's `name`, inline JPEG `image` (up to 180,000 characters), `colors` (up to 12), `navigation` labels (up to 16), optional `active` label and reserved `sidebar` width. Start fresh omits this object. When the editor detects a reusable sidebar, it copies the visible navigation locally and leaves the remaining width for generated content.
+
+The response includes `name`, `background` and validated `layers`. An optional `table` supplies 2–6 columns and 1–10 rows of example data. The client renders as many rows as fit. The optional `sourceLabel` and `returnLabel` are suggestions. The editor resolves them against available layers, preserves existing links and lets the user test the draft before applying it. Generating a draft does not update the stored file.
 
 ## Generate a PNG
 
@@ -94,7 +111,7 @@ The server rejects unsupported structures, malformed arithmetic and truncated re
 
 ## Cost and failure handling
 
-Per API process, both providers and all four generation routes share limits of 6 attempts per minute and 60 per rolling 24 hours per workspace. Across all workspaces the limits are 20 per minute and 300 per rolling 24 hours. Up to four requests may run concurrently. Screen and Make generation allow 3,600 completion tokens and motion allows 1,600. The provider reply limit is 128 KiB for structured drafts and 14 MiB for the encoded image response. Failures after contacting a provider count toward the limits. There is no automatic retry or automatic transfer to another provider.
+Per API process, both providers and all five generation routes share limits of 6 attempts per minute and 60 per rolling 24 hours per workspace. Across all workspaces the limits are 20 per minute and 300 per rolling 24 hours. Up to four requests may run concurrently. Screen, frame and Make generation allow 3,600 completion tokens and motion allows 1,600. The provider reply limit is 128 KiB for structured drafts and 14 MiB for the encoded image response. Failures after contacting a provider count toward the limits. There is no automatic retry or automatic transfer to another provider.
 
 These limits reset at service restart. Use provider billing controls and enforce shared limits if running multiple API replicas. The service keeps only workspace IDs and timestamps for rate limiting. Provider-side data handling follows the chosen provider's policies.
 

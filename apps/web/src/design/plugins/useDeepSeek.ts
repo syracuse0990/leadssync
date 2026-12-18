@@ -26,7 +26,7 @@ export function useDeepSeek(fileId: string, enabled = true) {
     error: 'Couldn’t check DeepSeek Flash availability. Reopen this tool to retry.',
   }[status]
   function draft<T>(
-    operation: 'generate' | 'motion' | 'make',
+    operation: 'generate' | 'motion' | 'make' | 'frame',
     brief: { prompt: string } & Record<string, unknown>,
   ) {
     if (!ready) throw Error(notice || 'Sign in to generate a draft.')

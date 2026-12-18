@@ -237,6 +237,15 @@
   background: var(--accent);
   color: white;
 }
+.ds-toolbar .icon-btn.ds-ai-frame {
+  color: #6047d7;
+  background: #f0edff;
+  box-shadow: inset 0 0 0 1px #e8e3ff;
+}
+.ds-toolbar .icon-btn.ds-ai-frame:hover {
+  background: #e3dcff;
+  color: #4932b7;
+}
 .ds-toolbar button:nth-child(2),
 .ds-toolbar button:nth-child(8) {
   margin-right: 6px;

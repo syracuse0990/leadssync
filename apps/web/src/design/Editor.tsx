@@ -69,6 +69,7 @@ import { devices } from './types'
 const Plugins = lazy(() => import('./plugins/Plugins'))
 const SharePreview = lazy(() => import('./SharePreview'))
 const MakeBuilder = lazy(() => import('./make/MakeBuilder'))
+const FrameBuilder = lazy(() => import('./ai-frame/FrameBuilder'))
 
 interface Props {
   project: StudioProject
@@ -119,7 +120,7 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
   const [hand, hold] = useState(false)
   const [zoom, scale] = useState(1)
   const [panel, openPanel] = useState<'layers' | 'properties'>()
-  const [dialog, show] = useState<'help' | 'prototype' | 'comments' | 'plugins' | 'make'>()
+  const [dialog, show] = useState<'help' | 'prototype' | 'comments' | 'plugins' | 'make' | 'frame'>()
   const [proto, tab] = useState(false)
   const [playing, markPlaying] = useState('')
   const [preview, share] = useState<PreviewLink>()
@@ -172,6 +173,10 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
     menu(undefined)
     setTool(next)
     if (next === 'frame') select([])
+  }
+  function aiFrame() {
+    chooseTool('select')
+    show('frame')
   }
   function preset(name: string, w: number, h: number) {
     const p = loc()
@@ -505,6 +510,11 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
       if (k === 'p' && e.shiftKey) {
         e.preventDefault()
         show('plugins')
+        return
+      }
+      if (k === 'i' && e.shiftKey) {
+        e.preventDefault()
+        aiFrame()
         return
       }
       if (k === 'delete' || k === 'backspace') {
@@ -862,6 +872,15 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
             >
               <ImagePlus />
             </button>
+            <button
+              className="icon-btn ds-ai-frame"
+              onClick={aiFrame}
+              aria-label="AI frame"
+              title="Create a frame with AI (Shift I)"
+              aria-keyshortcuts="Shift+I"
+            >
+              <Sparkles />
+            </button>
             <Popover label="More design actions" trigger={<Ellipsis />} width={222}>
               {(hide) => (
                 <>
@@ -1087,6 +1106,7 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
               ...actions.map(([, name, k]) => [name, k]),
               ['Fit all', 'Shift 1'],
               ['Plugins', 'Shift P'],
+              ['AI frame', 'Shift I'],
               ['Fit selection', 'Shift 2'],
               ['Pan', 'Space + drag'],
               ['Zoom', 'Ctrl + scroll'],
@@ -1127,6 +1147,31 @@ export default function Editor({ project, initial, storage, doc, author, guard, 
               chooseTool('select')
               if (layers.some((l) => l.kind === 'frame') || bounds(layers).w > 540)
                 requestAnimationFrame(() => focus(top))
+            }}
+          />
+        </Suspense>
+      )}
+      {dialog === 'frame' && (
+        <Suspense fallback={<span className="ds-hint">Opening AI frame…</span>}>
+          <FrameBuilder
+            key={page}
+            {...{ scene, page, images, frames, rows }}
+            selected={picked.length === 1 ? chosen : undefined}
+            demo={storage.demo}
+            fileId={info.id}
+            center={loc()}
+            close={() => show(undefined)}
+            commit={(change, id, connected) => {
+              edit(change)
+              select([id])
+              show(undefined)
+              chooseTool('select')
+              notify(
+                connected
+                  ? 'Frame ready. Use Present to try the links.'
+                  : 'Frame ready. Select a layer to edit it.',
+              )
+              requestAnimationFrame(() => focus([id]))
             }}
           />
         </Suspense>

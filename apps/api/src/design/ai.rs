@@ -1,5 +1,6 @@
-//! Only the explicit brief, its optional reference image and a user-supplied
+//! Only the explicit brief, its optional frame reference and a user-supplied
 //! app definition go to the provider. Generating a draft never mutates a file.
+mod frame;
 mod image;
 mod layout;
 mod make;
@@ -31,6 +32,7 @@ use crate::{ApiError, App, Result, auth::Actor, error::check_text};
 pub(super) fn routes() -> Router<App> {
     Router::new()
         .route("/api/design/ai", get(available))
+        .route("/api/design/files/{id}/frame", post(frame::generate))
         .route("/api/design/files/{id}/generate", post(generate))
         .route(
             "/api/design/files/{id}/images/generate",

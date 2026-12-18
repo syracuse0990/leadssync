@@ -1,7 +1,7 @@
 //! Provider content is untrusted. Only return plain, bounded drawing data.
 //! File references, component IDs and navigation targets stay client-owned.
 use axum::http::StatusCode;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::{ApiError, Result, error::check_color};
@@ -28,17 +28,17 @@ enum Kind {
 }
 
 #[derive(Deserialize, Serialize)]
-struct Layer {
+pub(super) struct Layer {
     kind: Kind,
     #[serde(default)]
-    name: String,
+    pub(super) name: String,
     x: f64,
     y: f64,
     w: f64,
     h: f64,
     fill: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    text: Option<String>,
+    pub(super) text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     size: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -47,7 +47,7 @@ struct Layer {
     radius: Option<f64>,
 }
 
-fn clean(text: &str, limit: usize) -> String {
+pub(super) fn clean(text: &str, limit: usize) -> String {
     text.trim()
         .chars()
         .filter(|ch| !ch.is_control() || *ch == '\n')
@@ -56,7 +56,7 @@ fn clean(text: &str, limit: usize) -> String {
         .collect()
 }
 
-fn color(value: &str, fallback: &str) -> String {
+pub(super) fn color(value: &str, fallback: &str) -> String {
     if check_color(value).is_ok() {
         value.to_owned()
     } else {
@@ -109,27 +109,38 @@ struct Layout {
     layers: Vec<Value>,
 }
 
-pub(super) fn draft(body: &[u8], width: u16) -> Result<Draft> {
+pub(super) fn completion<T: DeserializeOwned>(body: &[u8]) -> Result<T> {
     let chat: Value = serde_json::from_slice(body).map_err(|_| INVALID)?;
     let choice = &chat["choices"][0];
     if choice["finish_reason"] != "stop" {
         return Err(INVALID);
     }
     let text = choice["message"]["content"].as_str().ok_or(INVALID)?;
-    let raw: Layout = serde_json::from_str(text).map_err(|_| INVALID)?;
-    if raw.layers.len() > 64 || raw.height <= 0. {
+    serde_json::from_str(text).map_err(|_| INVALID)
+}
+
+pub(super) fn layers(raw: Vec<Value>, width: u16, height: u16) -> Result<Vec<Layer>> {
+    if raw.len() > 64 {
         return Err(INVALID);
     }
-    let name = clean(&raw.name, 80).replace('\n', " ");
-    let height = raw.height.round().clamp(240., 4096.) as u16;
     let layers: Vec<_> = raw
-        .layers
         .into_iter()
         .filter_map(|v| layer(v, f64::from(width), f64::from(height)))
         .collect();
     if layers.is_empty() {
         return Err(INVALID);
     }
+    Ok(layers)
+}
+
+pub(super) fn draft(body: &[u8], width: u16) -> Result<Draft> {
+    let raw: Layout = completion(body)?;
+    if raw.height <= 0. {
+        return Err(INVALID);
+    }
+    let name = clean(&raw.name, 80).replace('\n', " ");
+    let height = raw.height.round().clamp(240., 4096.) as u16;
+    let layers = layers(raw.layers, width, height)?;
     Ok(Draft {
         name: if name.is_empty() {
             "New screen".to_owned()

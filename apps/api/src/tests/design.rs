@@ -188,6 +188,24 @@ async fn linked_designs_and_images_preserve_scope_even_after_project_removal(db:
     member.check("PUT", &mirror, frame.clone(), 409).await;
     member.check("DELETE", &mirror, Value::Null, 409).await;
     let generate = format!("{path}/generate");
+    let frame_draft = format!("{path}/frame");
+    let frame_request = json!({
+        "provider":"deepseek","prompt":"Customers table","width":1200,"height":800,
+        "reference":{
+            "name":"Analytics • Desktop","colors":["#5749DD"],
+            "navigation":["Overview","Customers"],"active":"Overview","sidebar":222,
+            "image":"data:image/jpeg;base64,/9j/Adn/2Q=="
+        }
+    });
+    guest
+        .check("POST", &frame_draft, frame_request.clone(), 401)
+        .await;
+    member
+        .check("POST", &frame_draft, frame_request.clone(), 503)
+        .await;
+    let mut bad_frame = frame_request.clone();
+    bad_frame["reference"]["image"] = json!("https://example.test/analytics.jpeg");
+    member.check("POST", &frame_draft, bad_frame, 422).await;
     let images = format!("{path}/images/generate");
     let image_request =
         json!({"prompt":"A yellow sun","size":"1024x1024","quality":"low","transparent":false});
@@ -222,6 +240,7 @@ async fn linked_designs_and_images_preserve_scope_even_after_project_removal(db:
     let brief = json!({"provider":"deepseek","mode":"wireframe","width":390,"prompt":"Profile"});
     for (route, request) in [
         (&generate, &brief),
+        (&frame_draft, &frame_request),
         (&motion, &animation),
         (&make, &make_request),
     ] {
@@ -310,6 +329,9 @@ async fn linked_designs_and_images_preserve_scope_even_after_project_removal(db:
         client.check("GET", &mirror, Value::Null, 404).await;
         client.check("PUT", &mirror, frame.clone(), 404).await;
         client.check("POST", &generate, brief.clone(), 404).await;
+        client
+            .check("POST", &frame_draft, frame_request.clone(), 404)
+            .await;
         client
             .check("POST", &images, image_request.clone(), 404)
             .await;
