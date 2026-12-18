@@ -16,6 +16,7 @@ import type { Project, ProjectModule, Snapshot, Task } from '../types'
 import { Avatar } from '../shared'
 import { ModuleSummary } from '../modules/ModuleSummary'
 import { Requirements } from './Requirements'
+import { NextDeadline } from './ExpectedTimeline'
 import { DesignReview } from './DesignReview'
 import { Delivery, Journey } from './Delivery'
 import { useDex } from './useDex'
@@ -243,6 +244,7 @@ export function DexModule({ project, module, data, demo, settings, open, childre
                 })}
               </div>
               <div className="dx-counts">
+                <NextDeadline state={state} onClick={() => go('Requirements')} />
                 <button onClick={() => go('Requirements')}>
                   {state.stakeholders.length}{' '}
                   {state.stakeholders.length === 1 ? 'stakeholder' : 'stakeholders'}
@@ -272,6 +274,7 @@ export function DexModule({ project, module, data, demo, settings, open, childre
           {tab === 'UI & flow' && (
             <DesignReview
               {...shared}
+              onRequirements={() => go('Requirements')}
               demo={demo}
               moduleId={module.id}
               onDemoApprove={demo ? simulate : undefined}
@@ -280,6 +283,7 @@ export function DexModule({ project, module, data, demo, settings, open, childre
           {tab === 'Delivery' && (
             <Delivery
               {...shared}
+              onRequirements={() => go('Requirements')}
               user={data.user}
               onDesign={() => go('UI & flow')}
               onTasks={() => go('Tasks')}

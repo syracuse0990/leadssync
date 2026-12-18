@@ -1,6 +1,6 @@
 //! A Dex design revision is immutable. Feedback, including final approval,
 //! belongs to that revision; publishing a new one starts another review.
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use url::Url;
 use uuid::Uuid;
@@ -42,6 +42,47 @@ pub(super) struct Stakeholder {
     need: String,
 }
 
+// Dates are calendar days, independent of the viewer's time zone. Chrono's
+// parser also accepts e.g. "2027-1-2", so check the canonical form explicitly.
+#[derive(Deserialize, Serialize, Clone, Copy, PartialEq, PartialOrd)]
+#[serde(try_from = "String")]
+pub(super) struct PlanDate(NaiveDate);
+
+impl TryFrom<String> for PlanDate {
+    type Error = &'static str;
+
+    fn try_from(value: String) -> std::result::Result<Self, Self::Error> {
+        value
+            .parse::<NaiveDate>()
+            .ok()
+            .filter(|day| (1..=9999).contains(&day.year()) && day.to_string() == value)
+            .map(Self)
+            .ok_or("Enter a valid date in YYYY-MM-DD format.")
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct Timeline {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    start_date: Option<PlanDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    design_date: Option<PlanDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    qa_date: Option<PlanDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target_date: Option<PlanDate>,
+}
+
+#[derive(Deserialize, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum Priority {
+    High,
+    #[default]
+    Normal,
+    Low,
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Requirement {
@@ -51,6 +92,10 @@ pub(super) struct Requirement {
     pub details: String,
     pub evidence: String,
     pub files: Vec<File>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub needed_by: Option<PlanDate>,
+    #[serde(default)]
+    pub priority: Priority,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
@@ -169,6 +214,8 @@ struct LogEntry {
 #[derive(Deserialize, Serialize, Default)]
 pub(super) struct Document {
     pub stage: Stage,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    timeline: Option<Timeline>,
     stakeholders: Vec<Stakeholder>,
     pub requirements: Vec<Requirement>,
     pub designs: Vec<Design>,
@@ -204,6 +251,27 @@ pub(super) fn design_url(value: &str) -> Result<String> {
 }
 
 impl Document {
+    pub fn set_timeline(&mut self, timeline: Timeline) -> Result<()> {
+        if matches!(self.stage, Stage::Journey | Stage::Complete) {
+            return Err(ApiError::conflict(
+                "The expected timeline is locked after the production release.",
+            ));
+        }
+        let dates = [
+            timeline.start_date,
+            timeline.design_date,
+            timeline.qa_date,
+            timeline.target_date,
+        ];
+        if !dates.into_iter().flatten().is_sorted() {
+            return Err(ApiError::invalid(
+                "Dates must follow the order of start, UI approval, QA and production.",
+            ));
+        }
+        self.timeline = dates.iter().any(Option::is_some).then_some(timeline);
+        Ok(())
+    }
+
     pub fn stakeholder(&self, id: Uuid) -> Result<&Stakeholder> {
         self.stakeholders
             .iter()
@@ -283,7 +351,10 @@ impl Document {
         let (next, assigned) = match (self.stage, step) {
             (Stage::Development, Step::Submit) => (Stage::Qa, developer),
             (Stage::Qa, Step::Pass) => (Stage::Staging, qa),
-            (Stage::Qa | Stage::Staging, Step::Return) => (Stage::Development, qa),
+            // Production means the build is on staging and awaits release.
+            (Stage::Qa | Stage::Staging | Stage::Production, Step::Return) => {
+                (Stage::Development, qa)
+            }
             (Stage::Staging, Step::Stage) => (Stage::Production, None),
             (Stage::Production, Step::Release) => (Stage::Journey, None),
             (Stage::Journey, Step::Finish) if !self.journey.trim().is_empty() => {
@@ -339,5 +410,50 @@ impl Document {
         )?;
         self.journey = text.trim().into();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn plan_dates_are_strict_calendar_days() {
+        for day in ["0001-01-01", "2028-02-29", "9999-12-31"] {
+            let date: PlanDate = serde_json::from_value(json!(day)).unwrap();
+            assert_eq!(serde_json::to_value(date).unwrap(), day);
+        }
+        for day in [
+            "0000-01-01",
+            "+10000-01-01",
+            "-0001-01-01",
+            "2027-2-01",
+            "2027-02-29",
+            "2027-01-31T00:00:00Z",
+            "2028-03-01 ",
+            "",
+        ] {
+            assert!(
+                serde_json::from_value::<PlanDate>(json!(day)).is_err(),
+                "{day}"
+            );
+        }
+    }
+
+    #[test]
+    fn existing_documents_have_no_schedule_and_normal_priority() {
+        let old = json!({
+            "stage": "discovery", "designs": [], "history": [], "journey": "",
+            "stakeholders": [], "requirements": [{
+                "id": Uuid::new_v4(), "stakeholderId": Uuid::new_v4(), "title": "Portal",
+                "details": "", "evidence": "", "files": []
+            }]
+        });
+        let document: Document = serde_json::from_value(old).unwrap();
+        let current = serde_json::to_value(document).unwrap();
+        assert!(current.get("timeline").is_none());
+        assert!(current["requirements"][0].get("neededBy").is_none());
+        assert_eq!(current["requirements"][0]["priority"], "normal");
     }
 }

@@ -5,6 +5,8 @@ import { errorMessage } from '../workspace'
 import type { ProjectModule, User } from '../types'
 import type { DeliveryAction, DexState, Send } from './types'
 import { canReturn, delivery, deployed, nextAction, pendingApproval, steps } from './workflow'
+import { NextDeadline, RequestPlan } from './ExpectedTimeline'
+import { milestones, priorities, schedule } from './planning'
 
 type Props = { module: ProjectModule; state: DexState; send: Send; busy: boolean }
 const when = (date: string) =>
@@ -15,7 +17,8 @@ const prompts = {
   qa: 'Check each requirement against the build. Pass QA or describe what needs to change.',
   staging:
     'Deploy the tested build to staging, then record it here. Return issues to development for another QA cycle.',
-  production: 'Verify staging and release to production. Record the release once the live checks pass.',
+  production:
+    'Verify staging. Return issues to development or record the production release once live checks pass.',
 }
 
 function History({ state }: { state: DexState }) {
@@ -51,7 +54,14 @@ export function Delivery({
   onDesign,
   onJourney,
   onTasks,
-}: Props & { user: User; onDesign: () => void; onJourney: () => void; onTasks: () => void }) {
+  onRequirements,
+}: Props & {
+  user: User
+  onDesign: () => void
+  onTasks: () => void
+  onJourney: () => void
+  onRequirements: () => void
+}) {
   const [error, fail] = useState('')
   const [step, choose] = useState<DeliveryAction>()
   const { stage } = state
@@ -62,6 +72,8 @@ export function Delivery({
   )
   const design = state.designs.at(-1)
   const signoff = design?.feedback.find((f) => f.kind === 'approve')
+  const last = state.history.at(-1)
+  const plan = schedule(state)
   const release = step === 'stage' || step === 'release'
   function start(action?: DeliveryAction) {
     fail('')
@@ -104,8 +116,9 @@ export function Delivery({
                 </button>
               </div>
               <p>{prompts[stage as keyof typeof prompts]}</p>
-              {state.history.at(-1)?.action === 'return' && (
-                <p className="dx-notice">Changes requested · {state.history.at(-1)?.text}</p>
+              <NextDeadline state={state} onClick={onRequirements} />
+              {last?.action === 'return' && last.designId === design?.id && (
+                <p className="dx-notice">Changes requested · {last.text}</p>
               )}
               {!canMove && (
                 <p>
@@ -152,6 +165,7 @@ export function Delivery({
             {state.requirements.map((row) => (
               <article key={row.id}>
                 <strong>{row.title}</strong>
+                <RequestPlan row={row} release={plan.release} />
                 <p>{row.details}</p>
               </article>
             ))}
@@ -241,8 +255,32 @@ function exportJourney(module: ProjectModule, state: DexState) {
   const text = [
     module.name,
     module.description,
+    state.timeline &&
+      milestones.some(([key]) => state.timeline?.[key]) &&
+      [
+        'Expected timeline',
+        ...milestones.map(
+          ([key, label]) => state.timeline?.[key] && label + ' · ' + state.timeline[key],
+        ),
+      ]
+        .filter(Boolean)
+        .join('\n'),
     'Requirements',
-    ...state.requirements.map((r, i) => i + 1 + '. ' + r.title + '\n' + r.details),
+    ...state.requirements.map((r, i) =>
+      [
+        i + 1 + '. ' + r.title,
+        [
+          state.stakeholders.find((s) => s.id === r.stakeholderId)?.name,
+          priorities[r.priority ?? 'normal'] + ' priority',
+          r.neededBy && 'Needed by ' + r.neededBy,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        r.details,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    ),
     'UI v' + design.version + ' · ' + design.title,
     design.notes,
     design.url,

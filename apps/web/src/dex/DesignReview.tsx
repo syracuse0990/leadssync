@@ -10,6 +10,8 @@ import {
   Share2,
 } from 'lucide-react'
 import { Modal } from '../ui'
+import { NextDeadline } from './ExpectedTimeline'
+import { pendingApproval } from './workflow'
 import { FilePicker } from './Files'
 import { FeedbackFeed, ReviewDocument, prototypeLink, reviewDate } from './ReviewContent'
 import type { Design, DexState, Send } from './types'
@@ -21,6 +23,7 @@ interface Props {
   moduleId: string
   demo: boolean
   onDemoApprove?: () => void
+  onRequirements: () => void
 }
 
 function problem(error: unknown) {
@@ -403,7 +406,15 @@ function TeamComment({ busy, send }: Pick<Props, 'busy' | 'send'>) {
   )
 }
 
-export function DesignReview({ state, send, busy, moduleId, demo, onDemoApprove }: Props) {
+export function DesignReview({
+  state,
+  send,
+  busy,
+  moduleId,
+  demo,
+  onDemoApprove,
+  onRequirements,
+}: Props) {
   const [dialog, open] = useState<'edit' | 'share'>()
   const [issued, remember] = useState<Issued>()
   const [selected, select] = useState<string>()
@@ -428,6 +439,7 @@ export function DesignReview({ state, send, busy, moduleId, demo, onDemoApprove 
 
   return (
     <section className="dr-surface" aria-label="UI documentation">
+      {pendingApproval(state.stage) && <NextDeadline state={state} onClick={onRequirements} />}
       {design ? (
         <>
           <div className="dr-toolbar">
@@ -496,15 +508,16 @@ export function DesignReview({ state, send, busy, moduleId, demo, onDemoApprove 
               ? 'Add screens, notes or a prototype and explain how people move through the module. Each revision keeps its own feedback.'
               : 'Add a requirement first. Then you can document the screens and process flow for review.'}
           </p>
-          <button
-            className="primary"
-            type="button"
-            disabled={busy || !canEdit}
-            onClick={() => open('edit')}
-          >
-            <Plus />
-            Create design
-          </button>
+          {canEdit ? (
+            <button className="primary" type="button" disabled={busy} onClick={() => open('edit')}>
+              <Plus />
+              Create design
+            </button>
+          ) : (
+            <button type="button" className="secondary" onClick={onRequirements}>
+              Open requirements
+            </button>
+          )}
         </div>
       )}
       {dialog === 'edit' && canEdit && (

@@ -1,5 +1,6 @@
 import { demoMetadata } from './Files'
-import { delivery, canReturn, nextAction } from './workflow'
+import { delivery, canReturn, deployed, nextAction, pendingApproval } from './workflow'
+import { timelineError, validDay } from './planning'
 import type { DexAction, DexState } from './types'
 
 const storageKey = (id: string) => 'leadssync.demo.dex.' + id
@@ -35,7 +36,19 @@ export async function changeExample(
       throw Error('This example changed in another tab. Refresh and try again.')
   }
   changed()
+  if (
+    ['stakeholder', 'removeStakeholder', 'requirement', 'removeRequirement'].includes(action.action) &&
+    !pendingApproval(state.stage)
+  )
+    throw Error('Requirements are locked after design approval.')
   switch (action.action) {
+    case 'timeline': {
+      if (deployed(state.stage)) throw Error('The timeline is locked after release.')
+      const issue = timelineError(action.timeline)
+      if (issue) throw Error(issue)
+      state.timeline = action.timeline
+      break
+    }
     case 'stakeholder': {
       const row = {
         id: action.id ?? crypto.randomUUID(),
@@ -56,10 +69,13 @@ export async function changeExample(
       state.stage = 'discovery'
       break
     case 'requirement': {
-      const { stakeholderId, title, details, evidence, fileIds } = action
+      const { stakeholderId, title, details, evidence, fileIds, neededBy, priority } = action
+      if (neededBy && !validDay(neededBy)) throw Error('Enter a valid needed-by date.')
       const row = {
         id: action.id ?? crypto.randomUUID(),
         stakeholderId,
+        neededBy,
+        priority: priority ?? 'normal',
         title,
         details,
         evidence,

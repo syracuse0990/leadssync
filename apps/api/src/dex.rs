@@ -23,7 +23,9 @@ use crate::{
     limits, projects,
 };
 
-use workflow::{Design, Document, FeedbackKind, Kind, Requirement, Stage, Step};
+use workflow::{
+    Design, Document, FeedbackKind, Kind, PlanDate, Priority, Requirement, Stage, Step, Timeline,
+};
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -46,6 +48,9 @@ struct Request {
     deny_unknown_fields
 )]
 enum Command {
+    Timeline {
+        timeline: Timeline,
+    },
     Stakeholder {
         id: Option<Uuid>,
         kind: Kind,
@@ -63,6 +68,9 @@ enum Command {
         details: String,
         evidence: String,
         file_ids: Vec<Uuid>,
+        needed_by: Option<PlanDate>,
+        #[serde(default)]
+        priority: Priority,
     },
     RemoveRequirement {
         id: Uuid,
@@ -288,6 +296,8 @@ async fn change(
     }
     let mut token = None;
     match input.command {
+        // A change of plan does not change the scope or invalidate sign-off.
+        Command::Timeline { timeline } => body.set_timeline(timeline)?,
         Command::Stakeholder {
             id,
             kind,
@@ -303,6 +313,8 @@ async fn change(
             details,
             evidence,
             file_ids,
+            needed_by,
+            priority,
         } => {
             body.stakeholder(stakeholder_id)?;
             let title = workflow::title(&title)?;
@@ -327,6 +339,8 @@ async fn change(
                 details: details.trim().into(),
                 evidence: evidence.trim().into(),
                 files,
+                needed_by,
+                priority,
             };
             if rid.is_some() {
                 *body

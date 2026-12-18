@@ -1,0 +1,335 @@
+.dx-plan {
+  margin-bottom: 18px;
+  padding: 15px 20px;
+  border: 1px solid #e1e2ef;
+  background: linear-gradient(100deg, #fafaff, #fff 72%);
+  border-radius: 12px;
+}
+.dx-plan-head,
+.dx-plan-title,
+.dx-plan-warning,
+.dx-deadline,
+.dx-req-plan,
+.dx-req-plan span,
+.dx-requests-head,
+.dx-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dx-plan-head,
+.dx-requests-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.dx-plan-title svg {
+  color: var(--accent);
+}
+.dx-plan-title h3 {
+  font-size: 15px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+}
+.dx-plan-head .secondary {
+  font-size: 12px;
+  height: 32px;
+  padding-inline: 11px;
+}
+.dx-plan-head .secondary svg {
+  width: 14px;
+}
+.dx-plan > p:not(.dx-plan-warning) {
+  font-size: 12px;
+  margin-left: 26px;
+  color: #5f677d;
+}
+.dx-plan ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  padding: 0;
+  margin: 13px 0 1px;
+  list-style: none;
+  gap: 12px 0;
+}
+.dx-plan li {
+  display: flex;
+  gap: 10px;
+  color: #5d6579;
+  font-size: 12px;
+}
+@container dex (min-width: 681px) {
+  .dx-plan li:not(:last-child)::after {
+    content: '';
+    flex: 1;
+    margin: 10px 14px 0 0;
+    border-top: 1px dashed #ced1e3;
+  }
+}
+.dx-fold {
+  width: 100%;
+  letter-spacing: inherit;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dx-fold[aria-expanded='false'] > svg:last-child {
+  transform: rotate(-90deg);
+}
+.dx-box .dx-fold > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.dx-req-grid [tabindex='-1'] {
+  scroll-margin-top: 10px;
+}
+.dx-node {
+  display: grid;
+  place-items: center;
+  margin-top: 2px;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #c9cfdd;
+  background: white;
+  border-radius: 50%;
+}
+.dx-plan li[data-state='next'] .dx-node,
+.dx-plan li[data-state='late'] .dx-node {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px white;
+}
+.dx-plan li[data-state='late'] .dx-node {
+  border-color: #c64850;
+  background: #c64850;
+}
+.dx-plan li[data-state='done'] .dx-node {
+  background: #12996f;
+  border-color: #12996f;
+  color: white;
+}
+.dx-plan li strong {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dx-plan li small {
+  display: block;
+  font-size: 11.5px;
+  color: #544bc5;
+  font-weight: 540;
+}
+.dx-plan li[data-state='done'] small {
+  color: #08734e;
+}
+.dx-plan li[data-state='late'] small,
+.dx-deadline[data-late='true'] {
+  color: #b33244;
+}
+.dx-plan-warning {
+  margin-top: 13px;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+  color: #945612;
+  font-size: 12px;
+}
+.dx-plan-warning .text-link {
+  font-size: 12px;
+}
+.dx-deadline {
+  color: #544bc5;
+  font-size: 12px;
+  font-weight: 540;
+  width: fit-content;
+  text-align: left;
+}
+.dx-deadline:hover {
+  text-decoration: underline;
+}
+.dx-box .dx-deadline {
+  margin-top: 12px;
+}
+.dr-surface .dx-deadline {
+  margin-bottom: 14px;
+}
+.dx-req-plan {
+  flex-wrap: wrap;
+  margin-top: 7px;
+  font-size: 12px;
+  color: #5b6478;
+}
+.dx-req-plan span {
+  gap: 5px;
+}
+.dx-req-plan [data-priority],
+.dx-before {
+  font-size: 11px;
+  font-weight: 560;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #eff3fa;
+}
+.dx-req-plan [data-priority='high'] {
+  color: #b12d48;
+  background: #fff0f2;
+}
+.dx-before {
+  color: #875214;
+  background: #fff5dc;
+}
+.dx-find {
+  flex-wrap: wrap;
+}
+.dx-find label {
+  flex: 1 1 200px;
+  position: relative;
+}
+.dx-find label svg {
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  color: var(--muted);
+}
+.dx-find input,
+.dx-find select {
+  background: white;
+  border: 1px solid #dadde7;
+  border-radius: 7px;
+  height: 32px;
+  font-size: 12px;
+  color: #515b72;
+  padding-inline: 8px;
+}
+.dx-find input {
+  width: 100%;
+  padding-left: 30px;
+}
+.dx-plan-fields,
+.dx-request-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.dx-plan-fields input,
+.dx-request-fields input {
+  min-width: 0;
+  appearance: none;
+  min-height: 38px;
+}
+.dx-request-fields {
+  grid-template-columns: minmax(0, 1fr) 110px 160px;
+}
+.dx-request-fields select {
+  height: 38px;
+  min-width: 0;
+}
+.dx-request-fields input {
+  font-size: 13px;
+}
+.dx-request-fields label {
+  min-width: 0;
+}
+.stack.dx-request {
+  gap: 13px;
+}
+.dx-request footer,
+.dx-plan-form footer {
+  flex-wrap: wrap;
+}
+.dx-plan-form footer {
+  gap: 6px;
+}
+@container dex (max-width: 680px) {
+  .dx-plan {
+    padding: 14px;
+  }
+  .dx-plan ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 8px;
+  }
+  .dx-plan li {
+    gap: 6px;
+  }
+  .dx-plan li strong {
+    font-size: 13px;
+  }
+  .dx-plan > p:not(.dx-plan-warning) {
+    margin: 7px 0 0;
+  }
+  .dx-plan-title h3 {
+    font-size: 14px;
+  }
+  .dx-plan-head .secondary {
+    padding-inline: 8px;
+  }
+}
+@container dex (max-width: 345px) {
+  .dx-heading .dx-actions {
+    gap: 6px;
+  }
+  .dx-heading .dx-actions button {
+    padding-inline: 9px;
+  }
+  .dx-heading .dx-actions .secondary svg {
+    display: none;
+  }
+  .dx-plan-head .secondary svg {
+    display: none;
+  }
+  .dx-plan-head .secondary {
+    border: 0;
+    box-shadow: none;
+    background: none;
+    color: var(--accent);
+    padding: 0;
+  }
+  .dx-plan-title {
+    gap: 5px;
+  }
+  .dx-plan li small {
+    font-size: 11px;
+  }
+  .dx-node {
+    width: 12px;
+    height: 12px;
+    margin-top: 3px;
+    border-width: 1px;
+  }
+  .dx-node svg {
+    width: 10px;
+    height: 10px;
+  }
+}
+@media (max-width: 540px) {
+  .dx-request-fields {
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 1fr);
+    gap: 10px;
+  }
+  .dx-request-fields label:first-child {
+    grid-column: 1 / -1;
+  }
+  .dx-plan-form footer .text-link {
+    margin-right: auto;
+  }
+  .dx-plan-form footer .spacer {
+    display: none;
+  }
+}
+@media (max-width: 405px) {
+  .dx-plan-fields {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .dx-plan-form footer button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .dx-plan-form footer .text-link {
+    padding: 0;
+  }
+  .dx-request-fields input {
+    padding-inline: 5px;
+  }
+}

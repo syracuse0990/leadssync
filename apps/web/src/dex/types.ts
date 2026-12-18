@@ -1,6 +1,13 @@
 import type { Attachment } from '../types'
 
 export type Methodology = 'default' | 'dex'
+export type Timeline = {
+  startDate?: string
+  designDate?: string
+  qaDate?: string
+  targetDate?: string
+}
+export type Priority = 'high' | 'normal' | 'low'
 export type Stage =
   'discovery' | 'review' | 'development' | 'qa' | 'staging' | 'production' | 'journey' | 'complete'
 export type Stakeholder = {
@@ -13,6 +20,8 @@ export type Stakeholder = {
 export type Requirement = {
   id: string
   stakeholderId: string
+  neededBy?: string
+  priority?: Priority
   title: string
   details: string
   evidence: string
@@ -47,6 +56,7 @@ export type LogEntry = {
 export type DexState = {
   version: number
   stage: Stage
+  timeline?: Timeline
   stakeholders: Stakeholder[]
   requirements: Requirement[]
   designs: Design[]
@@ -55,6 +65,7 @@ export type DexState = {
   journey: string
 }
 export type DexAction =
+  | { action: 'timeline'; timeline: Timeline }
   | ({ action: 'stakeholder'; id?: string } & Omit<Stakeholder, 'id'>)
   | { action: 'removeStakeholder'; id: string }
   | ({ action: 'requirement'; id?: string; fileIds: string[] } & Omit<Requirement, 'id' | 'files'>)

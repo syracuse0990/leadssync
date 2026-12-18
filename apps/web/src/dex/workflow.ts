@@ -29,4 +29,5 @@ export const nextAction: Partial<Record<Stage, DeliveryAction>> = {
 }
 export const pendingApproval = (stage: Stage) => stage === 'review' || stage === 'discovery'
 export const deployed = (stage: Stage) => stage === 'journey' || stage === 'complete'
-export const canReturn = (stage: Stage) => stage === 'qa' || stage === 'staging'
+export const canReturn = (stage: Stage) =>
+  stage === 'qa' || stage === 'staging' || stage === 'production'
