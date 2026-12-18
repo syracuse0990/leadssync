@@ -23,6 +23,7 @@ export interface ProjectModule {
   name: string
   slug: string
 }
+export type ProjectView = 'Board' | 'List' | 'Timeline' | 'Calendar'
 export interface Project {
   id: string
   name: string
@@ -31,6 +32,8 @@ export interface Project {
   key: string
   color: string
   description: string
+  /** First enabled view opens by default for every module. */
+  views?: ProjectView[]
   statuses?: WorkflowStatus[]
   columns?: CustomColumn[]
 }

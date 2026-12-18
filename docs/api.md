@@ -16,8 +16,8 @@ Send `X-LeadsSync: 1` on mutations. Production validates the browser origin and 
 | PATCH /workspace | name | 204, owner only |
 | GET /team | None | 200 with users, pending and invites scoped by role |
 | POST /invites | Optional email, requireApproval and avatarColor | 200 with token. Verified owner only, single use, expires in seven days. |
-| POST /projects | name, key, color, description | 200 Project |
-| PUT /projects/{id} | name, key, color, description | 200 Project |
+| POST /projects | name, key, color, description, optional views | 200 Project |
+| PUT /projects/{id} | name, key, color, description, optional views | 200 Project |
 | DELETE /projects/{id} | None | 204, owner only |
 | POST /projects/{id}/modules | name | 200 ProjectModule |
 | PUT /projects/{id}/modules/{moduleId} | name | 200 ProjectModule |
@@ -37,13 +37,15 @@ The authenticated session supplies the workspace ID. Members can create projects
 
 ## Project modules
 
+Each project returns `views`, a nonempty list of unique strings chosen from `Board`, `List`, `Timeline` and `Calendar`. The first entry is the default tab for that project's modules. Omitting the field on creation enables all four with Board first. Omitting it on update preserves the saved selection. For example, `"views": ["List", "Board"]` opens List by default and also offers Board. View settings control presentation only. They do not change project permissions.
+
 Projects in the workspace snapshot include `slug` and an ordered array of `modules`. Each ProjectModule contains `{id,name,slug}`. Project members can add and rename modules. The API capitalizes the first letter of a module name when saving it. Deleting a nonempty module or the last module returns 409. New and migrated projects start with a General module.
 
 The workspace snapshot returns `projects` in shared order and `starredProjects` as the signed-in user's ordered list of visible starred project IDs. Display those projects first, followed by the remaining projects in shared order. A newly starred project goes to the front. Starring an already starred project keeps its position.
 
 For project reordering, send all visible project IDs in the selected group exactly once. Use `starred: true` for personal star order and `starred: false` for the shared order of unstarred projects. Other positions stay fixed. For module reordering, send all module IDs from one project. Module order is shared. Empty or duplicate lists return 422. A different set of IDs returns 409 and the client should refresh the workspace.
 
-PostgreSQL generates lowercase slugs from names. Collisions within a workspace for projects or a project for modules receive a numeric suffix such as `-2`. The web client uses the returned slugs for `/{projectSlug}/{moduleSlug}/` and `/{projectSlug}/{moduleSlug}/tasks/{taskId}`. These links require project access. A task's UUID stays the same if either name changes or the task moves.
+PostgreSQL generates lowercase slugs from names. Collisions within a workspace for projects or a project for modules receive a numeric suffix such as `-2`. The web client uses the returned slugs for `/{projectSlug}/`, `/{projectSlug}/{moduleSlug}/` and `/{projectSlug}/{moduleSlug}/tasks/{taskId}`. These links require project access. A task's UUID stays the same if either name changes or the task moves.
 
 ## Task hierarchy
 

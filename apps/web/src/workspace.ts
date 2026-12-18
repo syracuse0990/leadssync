@@ -144,7 +144,7 @@ export function useWorkspace() {
     }
   }
   async function saveProject(
-    input: Pick<Project, 'name' | 'key' | 'description' | 'color'>,
+    input: Pick<Project, 'name' | 'key' | 'description' | 'color' | 'views'>,
     id?: string,
   ) {
     return mutate(

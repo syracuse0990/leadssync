@@ -36,6 +36,13 @@ use tokio::net::TcpListener;
 
 use error::{ApiError, Result};
 
+// Missing fields on older clients can have different semantics from explicit nulls.
+fn provided<'de, D: serde::Deserializer<'de>, T: serde::Deserialize<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
+}
+
 #[derive(Clone)]
 struct App {
     db: PgPool,

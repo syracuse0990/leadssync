@@ -132,6 +132,7 @@ mod columns;
 mod maintenance;
 mod modules;
 mod ordering;
+mod project_views;
 mod saas;
 mod shares;
 mod task_modules;

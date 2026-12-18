@@ -4,6 +4,18 @@ import { readRoute, routePath } from './routes'
 const at = (link: string) => readRoute(new URL(link, 'https://example.test'))
 
 describe('application links', () => {
+  it('handles project overviews without swallowing modules or reserved pages', () => {
+    const scope = { projectSlug: 'digisaka-mobile' }
+    for (const page of ['app', 'demo'] as const) {
+      const path = (page === 'demo' ? '/demo/' : '/') + 'digisaka-mobile/'
+      expect(routePath(page, undefined, scope)).toBe(path)
+      expect(at(path)).toMatchObject({ page, scope })
+      expect(at(path.slice(0, -1))).toMatchObject({ page, scope })
+      expect(at(path + 'overview/').scope?.moduleSlug).toBe('overview')
+    }
+    for (const path of ['/api', '/app/', '/demo', '/login', '/users', '/bad--slug/', '/demo/s'])
+      expect(at(path).scope).toBeUndefined()
+  })
   it('preserves clean module and task paths and keeps demo links separate', () => {
     const scope = { projectSlug: 'digisaka-mobile', moduleSlug: 'login-page' }
     const id = '97a07fec-aa90-4840-b116-769ceae48fe3'

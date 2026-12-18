@@ -121,6 +121,10 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
         .execute(&db)
         .await
         .unwrap();
+    sqlx::raw_sql(include_str!("../../migrations/0015_project_views.sql"))
+        .execute(&db)
+        .await
+        .unwrap();
     let app = api(db.clone());
     let mut user = Client::new(&app);
     user.cookie = format!("__Host-leadssync={old_token}");
@@ -131,6 +135,10 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
     assert_eq!(original["starredProjects"], json!([]));
     assert_eq!(original["projects"][0]["name"], "Launch");
     assert_eq!(original["projects"][0]["slug"], "launch");
+    assert_eq!(
+        original["projects"][0]["views"],
+        json!(["Board", "List", "Timeline", "Calendar"])
+    );
     assert_eq!(original["projects"][1]["slug"], "launch-2");
     let module = &original["projects"][0]["modules"][0];
     assert_eq!(module["name"], "General");

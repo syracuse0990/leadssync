@@ -23,7 +23,7 @@
 .project-branch-head.current {
   color: var(--ink);
 }
-.project-branch-head.current:has([aria-expanded='false']) {
+.project-branch-head.current:has([aria-expanded='false'], [aria-current='page']) {
   color: #5143c8;
   background: var(--pale);
 }

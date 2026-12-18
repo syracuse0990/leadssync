@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { readRoute, routePath, type Route, type WorkspaceView, type ModulePath } from './routes'
+import { readRoute, routePath, type Route, type WorkspaceView, type ProjectPath } from './routes'
 
 export type LeaveGuard = RefObject<((proceed: () => void) => void) | null>
 
@@ -60,7 +60,7 @@ export function useAppRoute(authenticated: boolean) {
     replace = false,
     view?: WorkspaceView,
     taskId?: string,
-    scope?: ModulePath,
+    scope?: ProjectPath,
   ) {
     const next = routePath(page, taskId, scope)
     const reuse = replace || !!route.token
@@ -74,7 +74,7 @@ export function useAppRoute(authenticated: boolean) {
     setRoute({ page, view, taskId, scope })
   }
 
-  function closeTask(projectId?: string, moduleId?: string, scope?: ModulePath) {
+  function closeTask(projectId?: string, moduleId?: string, scope?: ProjectPath) {
     if (history.state?.taskOrigin) travel(-1)
     else change(route.page, true, { section: 'Projects', projectId, moduleId }, undefined, scope)
   }

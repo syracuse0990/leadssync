@@ -15,7 +15,7 @@ interface DashboardProps {
 
 type Summary = ReturnType<typeof taskSummary>
 
-function TaskOverview({
+export function TaskOverview({
   groups,
   active,
   count,

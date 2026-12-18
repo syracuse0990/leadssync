@@ -32,6 +32,7 @@ import { ProjectTree } from './modules/ProjectTree'
 import { ModuleDialog } from './modules/ModuleDialog'
 import { Avatar } from './shared'
 import { ProjectPage } from './ProjectPage'
+import { ProjectOverview } from './projects/ProjectOverview'
 import { Dashboard } from './views/Dashboard'
 import { Modal, Popover, useLocalState } from './ui'
 import { ActivityFeed, CommandSearch, Help, ProjectForm, InviteMembers, type Panel } from './dialogs'
@@ -164,7 +165,7 @@ function Workspace({
   const taskProject = task && projects.find((p) => p.id === task.projectId)
   const taskModule = taskProject?.modules.find((m) => m.id === task?.moduleId)
   // An in-app history entry remembers IDs across renames. A pasted URL must
-  // resolve both slugs inside this user's visible projects.
+  // resolve its slugs inside this user's visible projects.
   const scoped = route.scope && !route.taskId
   const projectId = route.view?.projectId ?? taskProject?.id ?? lastProject
   const project =
@@ -180,7 +181,11 @@ function Workspace({
       ) ?? project?.modules[0])
   const tool = isTool(route.page) ? tools[route.page] : undefined
   const teamRoute = demo ? 'demo/users' : 'users'
-  const section = route.taskId ? 'Task' : (tool ?? route.view?.section ?? 'Projects')
+  const section = route.taskId
+    ? 'Task'
+    : scoped && !route.scope?.moduleSlug
+      ? 'Overview'
+      : (tool ?? route.view?.section ?? 'Projects')
   const canMaintain = !demo && user.role === 'owner'
   const favorites = data.starredProjects
   const [mobile, drawer] = useState(false)
@@ -202,19 +207,36 @@ function Workspace({
     (e) => e.authorId !== user.id && e.createdAt > seen,
   )
   const page =
-    section === 'Projects' && !activeModule ? (scoped ? 'Module unavailable' : 'Dashboard') : section
+    section === 'Overview' && !project
+      ? 'Project unavailable'
+      : section === 'Projects' && !activeModule
+        ? scoped
+          ? 'Module unavailable'
+          : 'Dashboard'
+        : section
   const title =
     page === 'Task'
       ? (taskProject?.name ?? 'Task unavailable')
-      : page === 'Projects'
+      : page === 'Projects' || page === 'Overview'
         ? (project?.name ?? 'Projects')
         : page
   const visible = page === 'Projects'
+  const overview = page === 'Overview'
   const workspaceRoute = demo ? 'demo' : 'app'
-  const currentProject = taskProject ?? (visible ? project : undefined)
+  const currentProject = taskProject ?? (visible || overview ? project : undefined)
   const currentModule = taskModule ?? (visible ? activeModule : undefined)
   useLayoutEffect(() => {
-    if (!currentProject || !currentModule) return
+    if (!currentProject) return
+    if (
+      overview &&
+      (route.scope?.projectSlug !== currentProject.slug || route.view?.projectId !== currentProject.id)
+    ) {
+      change(workspaceRoute, true, { section: 'Overview', projectId: currentProject.id }, undefined, {
+        projectSlug: currentProject.slug,
+      })
+      return
+    }
+    if (!currentModule) return
     const scope = modulePath(currentProject, currentModule)
     if (
       route.scope?.projectSlug !== scope.projectSlug ||
@@ -226,14 +248,15 @@ function Workspace({
         : { section: 'Projects' as const, projectId: currentProject.id, moduleId: currentModule.id }
       change(workspaceRoute, true, view, route.taskId, scope)
     }
-  }, [change, currentModule, currentProject, route, workspaceRoute])
+  }, [change, currentModule, currentProject, overview, route, workspaceRoute])
   useEffect(() => {
-    if (!visible || !project || !activeModule) return
+    if (!(visible || overview) || !project) return
     select(project.id)
+    if (!visible || !activeModule) return
     remember((prev) =>
       prev[project.id] === activeModule.id ? prev : { ...prev, [project.id]: activeModule.id },
     )
-  }, [activeModule, project, visible, select, remember])
+  }, [activeModule, project, visible, overview, select, remember])
   function leave(action: () => void) {
     if (guard.current) guard.current(action)
     else action()
@@ -282,20 +305,15 @@ function Workspace({
     if (next === 'project') setEditingProjectId(project?.id)
     setPanel(next)
   }
-  function go(p?: Project, module?: ProjectModule, replace = false) {
-    if (!p) {
-      change(workspaceRoute, true, { section: 'Projects' })
-      return
-    }
-    const target = module ?? p.modules.find((m) => m.id === lastModules[p.id]) ?? p.modules[0]
-    const view = { section: 'Projects' as const, projectId: p.id, moduleId: target.id }
+  function go(p: Project, module?: ProjectModule, replace = false) {
+    const here = module ? visible && activeModule?.id === module.id : overview && project?.id === p.id
     leave(() =>
       change(
         workspaceRoute,
-        replace || (visible && activeModule?.id === target.id),
-        view,
+        replace || here,
+        { section: module ? 'Projects' : 'Overview', projectId: p.id, moduleId: module?.id },
         undefined,
-        modulePath(p, target),
+        module ? modulePath(p, module) : { projectSlug: p.slug },
       ),
     )
     drawer(false)
@@ -523,7 +541,7 @@ function Workspace({
             </button>
           )}
           <div className={'crumbs' + (currentModule ? ' module-crumbs' : '')}>
-            {(visible || taskProject) && (
+            {currentProject && (
               <>
                 <button onClick={() => navigate('Dashboard')}>
                   <FolderClosed size={16} />
@@ -532,14 +550,21 @@ function Workspace({
                 <ChevronRight size={14} />
               </>
             )}
-            {currentModule ? (
+            {currentModule && currentProject ? (
               <>
-                <span title={title}>{title}</span>
+                <button
+                  className="project-crumb"
+                  aria-label={'Overview of ' + currentProject.name}
+                  title={currentProject.name}
+                  onClick={() => go(currentProject)}
+                >
+                  {currentProject.name}
+                </button>
                 <ChevronRight size={14} />
                 <strong title={currentModule.name}>{currentModule.name}</strong>
               </>
             ) : (
-              <strong>{title}</strong>
+              <strong>{overview ? 'Overview' : title}</strong>
             )}
           </div>
           <div className="spacer" />
@@ -603,9 +628,9 @@ function Workspace({
               </button>
             </div>
           ))}
-        {page === 'Module unavailable' && (
+        {(page === 'Module unavailable' || page === 'Project unavailable') && (
           <section className="section-area flow">
-            <h1>Module unavailable</h1>
+            <h1>{page}</h1>
             <p>The project or module may have been renamed, deleted or made private.</p>
             <button className="text-link" onClick={() => navigate('Dashboard')}>
               Back to dashboard
@@ -673,6 +698,28 @@ function Workspace({
               }}
             />
           </Suspense>
+        )}
+        {project && (overview || (route.taskId && route.view?.section === 'Overview')) && (
+          <KeepView mode={overview ? 'visible' : 'hidden'}>
+            <ProjectOverview
+              key={project.id}
+              project={project}
+              data={data}
+              onSettings={() => show('project')}
+              onAddModule={() => manageModule(project)}
+              onModule={(module) => go(project, module)}
+              onTask={open}
+              starred={favorites.includes(project.id)}
+              ordering={store.ordering}
+              onStar={() =>
+                void store.changeOrder({
+                  kind: 'star',
+                  projectId: project.id,
+                  starred: !favorites.includes(project.id),
+                })
+              }
+            />
+          </KeepView>
         )}
         {project &&
           activeModule &&
@@ -760,7 +807,14 @@ function Workspace({
         <ProjectForm
           project={panel === 'project' ? project : undefined}
           store={store}
-          go={go}
+          go={(saved) => {
+            if (!saved) change(workspaceRoute, true, { section: 'Dashboard' })
+            else if (panel === 'newProject') go(saved, saved.modules[0])
+            else {
+              go(saved, overview ? undefined : activeModule, true)
+              notify('Project settings saved')
+            }
+          }}
           close={() => show()}
         />
       )}

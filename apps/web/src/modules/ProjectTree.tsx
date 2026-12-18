@@ -82,6 +82,7 @@ export function ProjectTree({
                 {...sort.sortable(project.id, { kind: 'projects', starred: pinned, ids: projectIds })}
                 title={project.name + (projectIds.length > 1 ? ' · Drag or use Alt+↑/↓ to reorder' : '')}
                 aria-label={project.name}
+                aria-current={current && !activeModuleId ? 'page' : undefined}
                 onClick={() => {
                   if (!open) setExpanded([...expanded, project.id])
                   onProject(project)

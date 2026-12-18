@@ -317,7 +317,9 @@ h1 {
 .crumbs > svg {
   color: #979aaa;
 }
-.module-crumbs > span {
+.crumbs .project-crumb {
+  display: block;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -477,8 +479,11 @@ h1 {
   .crumbs strong:first-child {
     display: block;
   }
-  .crumbs.module-crumbs > :is(button, span) {
+  .crumbs.module-crumbs > button:first-child {
     display: none;
+  }
+  .crumbs.module-crumbs > .project-crumb + svg {
+    display: block;
   }
   .crumbs.module-crumbs strong {
     display: block;

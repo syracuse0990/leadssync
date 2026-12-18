@@ -2,7 +2,7 @@ import type { AuthRoute } from './auth/AuthPage'
 import { reservedProjects } from './modules/slugs'
 import type { Project, ProjectModule } from './types'
 
-const sections = ['Dashboard', 'Activity', 'Projects'] as const
+const sections = ['Dashboard', 'Activity', 'Projects', 'Overview'] as const
 export type Section = (typeof sections)[number]
 export const tools = {
   attendance: 'Attendance',
@@ -15,27 +15,28 @@ export function isTool(page: string): page is keyof typeof tools {
 }
 export type Route = AuthRoute | 'home' | 'app' | 'demo' | keyof typeof tools
 export type WorkspaceView = { section: Section; projectId?: string; moduleId?: string }
-export type ModulePath = { projectSlug: string; moduleSlug: string }
+export type ProjectPath = { projectSlug: string; moduleSlug?: string }
 export type AppRoute = {
   page: Route
   token?: string
   view?: WorkspaceView
   taskId?: string
-  scope?: ModulePath
+  scope?: ProjectPath
 }
 export const authRoutes: string[] = ['login', 'signup', 'forgot', 'verify', 'reset', 'invite', 'setup']
 const tokenRoutes = new Set(['verify', 'reset', 'invite', 'setup'])
 const taskIdPattern = /^[A-Za-z0-9_-]{1,64}$/
 const validSlug = (s: string) => s.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s)
 
-export const modulePath = (project: Project, module: ProjectModule): ModulePath => ({
+export const modulePath = (project: Project, module: ProjectModule): ProjectPath => ({
   projectSlug: project.slug,
   moduleSlug: module.slug,
 })
 
-export function routePath(page: Route, taskId?: string, scope?: ModulePath) {
+export function routePath(page: Route, taskId?: string, scope?: ProjectPath) {
   if (scope && (page === 'app' || page === 'demo')) {
     const prefix = page === 'demo' ? '/demo/' : '/'
+    if (!scope.moduleSlug) return prefix + scope.projectSlug + '/'
     return (
       prefix +
       scope.projectSlug +
@@ -68,6 +69,13 @@ export function readRoute(url: URL, view?: WorkspaceView): AppRoute {
   const parts = path.split('/')
   const demo = parts[0] === 'demo'
   if (demo) parts.shift()
+  if (parts.length === 1 && validSlug(parts[0]) && !reservedProjects.has(parts[0])) {
+    return {
+      page: demo ? 'demo' : 'app',
+      scope: { projectSlug: parts[0] },
+      view,
+    }
+  }
   if (
     (parts.length === 2 ||
       (parts.length === 4 && parts[2] === 'tasks' && taskIdPattern.test(parts[3]))) &&

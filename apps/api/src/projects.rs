@@ -14,7 +14,10 @@ use crate::{
     error::{ApiError, Result, check_color, check_name, check_text},
     maintenance::Status,
     modules::Module,
+    provided,
 };
+
+const VIEWS: [&str; 4] = ["Board", "List", "Timeline", "Calendar"];
 
 #[derive(Serialize, FromRow)]
 pub struct Project {
@@ -24,6 +27,7 @@ pub struct Project {
     key: String,
     color: String,
     description: String,
+    views: Vec<String>,
     #[sqlx(json)]
     statuses: Vec<Status>,
     #[sqlx(json)]
@@ -38,11 +42,25 @@ pub struct ProjectInput {
     key: String,
     color: String,
     description: String,
+    #[serde(default, deserialize_with = "provided")]
+    views: Option<Vec<String>>,
 }
 
 impl ProjectInput {
     fn validate(&self) -> Result<()> {
         check_name(&self.name)?;
+        if let Some(views) = &self.views {
+            if views.is_empty() {
+                return Err(ApiError::invalid("Choose at least one project view."));
+            }
+            for (i, view) in views.iter().enumerate() {
+                if !VIEWS.contains(&view.as_str()) || views[..i].contains(view) {
+                    return Err(ApiError::invalid(
+                        "Choose each supported view at most once.",
+                    ));
+                }
+            }
+        }
         check_text(
             &self.description,
             0,
@@ -100,7 +118,7 @@ pub async fn list(
     ids: &[Uuid],
 ) -> Result<Vec<Project>> {
     Ok(sqlx::query_as(
-        "SELECT p.id, p.name, p.slug, p.key, p.color, p.description,
+        "SELECT p.id, p.name, p.slug, p.key, p.color, p.description, p.views,
             (SELECT json_agg(json_build_object('id', m.id, 'name', m.name, 'slug', m.slug)
                              ORDER BY m.sidebar_position)
              FROM project_modules m
@@ -131,17 +149,21 @@ pub async fn create(
 ) -> Result<Json<Project>> {
     actor.require_customer()?;
     input.validate()?;
+    let views = input
+        .views
+        .unwrap_or_else(|| VIEWS.map(str::to_owned).into());
     let mut tx = app.db.begin().await?;
     crate::limits::project(&mut tx, actor.workspace_id).await?;
     let id = sqlx::query_scalar(
-        "INSERT INTO projects (workspace_id, name, key, color, description)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        "INSERT INTO projects (workspace_id, name, key, color, description, views)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
     )
     .bind(actor.workspace_id)
     .bind(input.name.trim())
     .bind(input.key)
     .bind(input.color)
     .bind(input.description)
+    .bind(views)
     .fetch_one(&mut *tx)
     .await?;
     let project = read(&mut tx, actor.workspace_id, id).await?;
@@ -158,7 +180,8 @@ pub async fn update(
     let mut tx = write(&app, &actor, id).await?;
     input.validate()?;
     sqlx::query(
-        "UPDATE projects SET name = $3, key = $4, color = $5, description = $6
+        "UPDATE projects SET name = $3, key = $4, color = $5, description = $6,
+            views = COALESCE($7, views)
          WHERE workspace_id = $1 AND id = $2",
     )
     .bind(actor.workspace_id)
@@ -167,6 +190,7 @@ pub async fn update(
     .bind(input.key)
     .bind(input.color)
     .bind(input.description)
+    .bind(input.views)
     .execute(&mut *tx)
     .await?;
     let project = read(&mut tx, actor.workspace_id, id).await?;

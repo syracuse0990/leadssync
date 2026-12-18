@@ -29,7 +29,11 @@ Only the Account Holder sees **Pending** and **Invites** in [Team](docs/saas-api
 
 ### Projects and modules
 
-Projects contain modules. Each module has its own tasks and subtasks. Use the chevron beside a project to expand or collapse it. Choose **+** on the project row to add a module, or use the menu beside a module to rename it. Account Holders can remove empty modules while keeping at least one per project.
+Select a project name to open its overview. Choose a task count to list the matching work, or open a module to see its tasks and subtasks. **People** includes anyone who has an assignment, created a task or commented on one. Filter by module and expand a person to see the tasks behind those numbers. Completed and overdue counts in each person's row refer to assigned work. An open task becomes overdue the day after its due date in the viewer's local calendar.
+
+Use the chevron beside a project to expand or collapse it. Choose **+** on the project row to add a module, or use the menu beside a module to rename it. Account Holders can remove empty modules while keeping at least one per project.
+
+Use **Project settings** to edit the name, key, description and color. Choose which of Board, List, Timeline and Calendar to offer in this project's modules and set the default. At least one view stays enabled. The browser remembers the last selected tab for that project until the view configuration changes. Hiding a view keeps its tasks and data intact.
 
 Drag a project name to reorder projects or a module name to reorder modules within its project. On a touchscreen, drag the colored project initial or the dot beside a module. With the keyboard, focus a name and press **Alt+↑** or **Alt+↓**. The team shares this order. New items appear last. When you create or rename a module, LeadsSync capitalizes the first letter and preserves the rest of the name.
 
@@ -37,7 +41,7 @@ Select the star beside a project to put it first in your list. You can reorder s
 
 Each project starts with **General**, including projects created before modules were added. The Board, List, Timeline and Calendar show the selected module. Statuses, columns, project access and task numbering apply across its modules. Changing **Module** in a task moves its subtasks with it. Moving a subtask to a different module detaches it from its former parent.
 
-LeadsSync generates a URL from the names. For example, **Digisaka Mobile** → **Login Page** opens at `/digisaka-mobile/login-page/`. A task opens at `/digisaka-mobile/login-page/tasks/{id}`. After renaming a project or module, copy its updated module link. Task links continue to resolve by ID, including older `/app/tasks/{id}` links. Demo URLs use the `/demo/` prefix.
+LeadsSync generates a URL from the names. The **Digisaka Mobile** overview opens at `/digisaka-mobile/` and its **Login Page** module opens at `/digisaka-mobile/login-page/`. A task opens at `/digisaka-mobile/login-page/tasks/{id}`. After renaming a project or module, copy the updated project and module links. Task links continue to resolve by ID, including older `/app/tasks/{id}` links. Demo URLs use the `/demo/` prefix.
 
 ### Working with tasks
 

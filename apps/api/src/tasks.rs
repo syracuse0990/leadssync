@@ -16,6 +16,7 @@ use crate::{
     columns::{self, Values},
     error::{ApiError, Result, check_text},
     projects::visible_ids,
+    provided,
 };
 
 #[derive(Serialize, Deserialize, PartialEq)]
@@ -85,13 +86,6 @@ impl ImageInput {
                 .unwrap_or_default(),
         }
     }
-}
-
-// Distinguish missing legacy fields from explicit values, including parentId:null.
-fn provided<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
-    deserializer: D,
-) -> std::result::Result<Option<T>, D::Error> {
-    T::deserialize(deserializer).map(Some)
 }
 
 #[derive(Deserialize)]

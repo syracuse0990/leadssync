@@ -1,14 +1,10 @@
 import { useState } from 'react'
 import {
   ArrowDownUp,
-  CalendarDays,
-  ChartNoAxesGantt,
   Check,
-  Columns3,
   Ellipsis,
   FolderPlus,
   FolderPen,
-  List,
   Pencil,
   Plus,
   Search,
@@ -26,9 +22,8 @@ import { projectStatuses } from './workflow'
 import { rank, type WorkspaceStore } from './workspace'
 import { Popover, useLocalState } from './ui'
 import { matches, type ShowPanel } from './dialogs'
+import { allViews, projectViews, selectedView, viewIcons, type ViewPreference } from './projects/views'
 
-const views = { Board: Columns3, List, Timeline: ChartNoAxesGantt, Calendar: CalendarDays }
-type View = keyof typeof views
 const otherViews = { Calendar: CalendarView, Timeline: TimelineView }
 const sortLabels = {
   manual: 'Manual order',
@@ -86,7 +81,15 @@ export function ProjectPage({
   deleteColumn,
   notify,
 }: Props) {
-  const [view, setView] = useLocalState<View>('view.' + project.id, 'Board')
+  const views = projectViews(project.views)
+  const configuration = views.join(',')
+  const [preference, remember] = useLocalState<ViewPreference>('view.' + project.id, {
+    configuration,
+    view: views[0],
+  })
+  const view = selectedView(views, preference)
+  if (typeof preference === 'string' || preference?.configuration !== configuration)
+    remember({ configuration, view })
   const [sort, setSort] = useLocalState<Sort>('sort.' + project.id, 'manual')
   const [options, setOptions] = useLocalState<DisplayOptions>('cards.' + project.id, defaultOptions)
   const [filters, setFilters] = useState<Filters>({})
@@ -214,20 +217,22 @@ export function ProjectPage({
         </div>
         <div className="view-nav">
           <nav aria-label="Project views">
-            {(Object.keys(views) as View[]).map((key) => {
-              const Icon = views[key]
-              return (
-                <button
-                  key={key}
-                  className={key === view ? 'active' : ''}
-                  aria-pressed={key === view}
-                  onClick={() => setView(key)}
-                >
-                  <Icon size={17} />
-                  {key}
-                </button>
-              )
-            })}
+            {allViews
+              .filter((key) => views.includes(key))
+              .map((key) => {
+                const Icon = viewIcons[key]
+                return (
+                  <button
+                    key={key}
+                    className={key === view ? 'active' : ''}
+                    aria-pressed={key === view}
+                    onClick={() => remember({ configuration, view: key })}
+                  >
+                    <Icon size={17} />
+                    {key}
+                  </button>
+                )
+              })}
           </nav>
           <div className="tools">
             {search ? (

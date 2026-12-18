@@ -9,6 +9,8 @@ import { request } from './api'
 import type { Member, Project, ProjectModule, Snapshot, Task } from './types'
 import { VerificationNotice } from './account/Branding'
 import { AvatarColor } from './account/AvatarColor'
+import { ModuleViews } from './projects/ModuleViews'
+import { projectViews } from './projects/views'
 import { Modal } from './ui'
 import { errorMessage, type WorkspaceStore } from './workspace'
 
@@ -68,6 +70,7 @@ export function ProjectForm({
   const [manual, setManual] = useState(Boolean(project))
   const [description, setDescription] = useState(project?.description ?? '')
   const [color, setColor] = useState(project?.color ?? colors[0])
+  const [views, setViews] = useState(() => projectViews(project?.views))
   const [deleting, confirm] = useState(false)
   const { message, busy, perform } = useSubmit()
   const dismiss = () => {
@@ -104,14 +107,14 @@ export function ProjectForm({
       </Modal>
     )
   return (
-    <Modal title={project ? 'Project settings' : 'New project'} onClose={dismiss}>
+    <Modal title={project ? 'Project settings' : 'New project'} onClose={dismiss} wide>
       <form
-        className="stack"
+        className="stack project-form"
         onSubmit={(e) => {
           e.preventDefault()
           void perform(async () => {
             const saved = await store.saveProject(
-              { name: name.trim(), description: description.trim(), color, key },
+              { name: name.trim(), description: description.trim(), color, key, views },
               project?.id,
             )
             go(saved)
@@ -119,50 +122,57 @@ export function ProjectForm({
           })
         }}
       >
-        <label>
-          Project name
-          <input
-            data-focus
-            required
-            maxLength={80}
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value)
-              if (!manual)
-                setKey(
-                  e.target.value
-                    .toUpperCase()
-                    .replace(/[^A-Z]/g, '')
-                    .slice(0, 3),
-                )
-            }}
-          />
-        </label>
-        <label>
-          Key
-          <input
-            required
-            value={key}
-            pattern="[A-Z][A-Z0-9]{1,5}"
-            maxLength={6}
-            title="Enter 2–6 uppercase letters or numbers, starting with a letter."
-            onChange={(e) => {
-              setManual(true)
-              setKey(e.target.value.toUpperCase())
-            }}
-          />
-          <small>Used in task IDs, for example {key || 'WEB'}-1.</small>
-        </label>
+        <div className="project-identity">
+          <label>
+            Project name
+            <input
+              data-focus
+              required
+              maxLength={80}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                if (!manual)
+                  setKey(
+                    e.target.value
+                      .toUpperCase()
+                      .replace(/[^A-Z]/g, '')
+                      .slice(0, 3),
+                  )
+              }}
+            />
+          </label>
+          <label>
+            Key
+            <input
+              required
+              value={key}
+              pattern="[A-Z][A-Z0-9]{1,5}"
+              maxLength={6}
+              title="Enter 2–6 uppercase letters or numbers, starting with a letter."
+              onChange={(e) => {
+                setManual(true)
+                setKey(e.target.value.toUpperCase())
+              }}
+            />
+          </label>
+          <small>
+            {project && name.trim() !== project.name
+              ? 'Renaming may change the links to this project and its modules.'
+              : 'The key is used in task IDs, for example ' + (key || 'WEB') + '-1.'}
+          </small>
+        </div>
         <label>
           Description
           <textarea
             value={description}
-            rows={3}
+            rows={2}
             maxLength={2000}
             onChange={(e) => setDescription(e.target.value)}
           />
         </label>
-        <div className="swatches">
+        <div className="swatches" role="group" aria-label="Project color">
+          <span>Project color</span>
           {colors.map((c) => (
             <button
               type="button"
@@ -176,6 +186,7 @@ export function ProjectForm({
             </button>
           ))}
         </div>
+        <ModuleViews views={views} onChange={setViews} disabled={busy} />
         {message}
         <footer>
           {project && store.data.user.role === 'owner' && (
