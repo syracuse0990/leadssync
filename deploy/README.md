@@ -28,7 +28,7 @@ If the unused link is lost or exposed, generate a fresh 32-byte secret on a trus
 
 ### Runtime credentials
 
-The API requires the existing system curl package with SMTP, TLS and AWS SigV4 support. Install the following files outside the repository under `/etc/leadssync`. The directory is mode 0700, owned by root, with mode 0600 files. The service reads the digest via EnvironmentFile and uses LoadCredential for the two netrc files. Limit Wasabi credentials to private GET and PUT access under the dedicated workspace object prefix.
+The API requires the existing system curl package with SMTP, TLS and AWS SigV4 support. Install the following files outside the repository under `/etc/leadssync`. The directory is mode 0700, owned by root, with mode 0600 files. The service reads the digest via EnvironmentFile and uses LoadCredential for the two netrc files. Allow private GET and PUT under the workspace object prefix. Attachment cleanup also needs DELETE on `workspaces/*/attachments/*`.
 
 | File | Contents |
 | --- | --- |
@@ -38,7 +38,7 @@ The API requires the existing system curl package with SMTP, TLS and AWS SigV4 s
 
 The platform sends verification and recovery links using [Hostinger SMTP](https://www.hostinger.com/support/1575756-how-to-get-email-account-configuration-details-for-hostinger-email/) on port 587 with required STARTTLS. The private `leadssync` bucket uses Wasabi's [Singapore region](https://docs.wasabi.com/docs/service-urls-for-wasabis-storage-regions) and path-style requests. The browser cannot access the provider credentials. For rotation, update the protected files using a secure channel, restart only `leadssync-api`, verify access, and revoke old credentials. Avoid putting credentials in command arguments, browser variables or shared logs.
 
-Email queueing is in memory. After a restart, users may need to request another link. Production monitoring should watch for delivery errors and disk usage. Before a wide rollout, configure encrypted off-host database backups, perform a restore drill and select a retention policy for branding objects. Wasabi logo storage is separate from database backups.
+Email queueing is in memory. After a restart, users may need to request another link. Production monitoring should watch for delivery errors and disk usage. Before a wide rollout, configure encrypted off-host database backups, perform a restore drill and select a retention policy for branding objects. Back up Wasabi logos and attachments separately from PostgreSQL. Monitor the count and age of overdue `attachment_cleanup` jobs.
 
 ## Health checks on the server
 
@@ -58,7 +58,7 @@ runuser -u leadssync -- /usr/lib/postgresql/16/bin/psql \
 1. Check the migrations and make a verified database backup before schema changes. Run the checks in the [root README](../README.md). Build on a development machine or CI to avoid compiling on the shared host.
 2. Stage a fresh release folder containing the Linux binary `leadssync-api` and `www/` with the contents of `apps/web/dist`. Upload to a unique path in `/opt/leadssync/releases`. Verify hashes. Keep release directories and files owned by root. Use 0755 for directories and the binary, 0644 for web assets. If unpacking a Windows archive, explicitly set modes.
 3. Before switching to clean URLs, install the LeadsSync [HTTP](leadssync-http.conf) and [HTTPS](leadssync-ssl.conf) virtual host configurations. The HTTPS host serves `index.html` for the allowed browser paths. Both hosts use `%U` in `CustomLog` to omit query strings. Keep [account link](../docs/saas-api.md#account-links) tokens out of all logs, including upstream proxies. If the configuration changes, run `apache2ctl configtest` and gracefully reload Apache only after it passes.
-4. Change the symlink atomically, restart only the API, then check migrations and `/api/health`. Open `/app`, `/maintenance`, `/attendance` and `/users` directly and refresh each page. Check `/demo/users` in a signed-out browser.
+4. Change the symlink atomically, restart only the API, then check migrations and `/api/health`. Open `/app`, `/maintenance`, `/attendance` and `/users` directly and refresh each page. Check `/demo/users` in a signed-out browser. Keep the 25 MiB Apache body limit scoped to the task attachment route and the 256 KiB limit everywhere else. Check that images and videos preview using blob URLs.
 
 The tested Windows cross-build uses the Rust-provided linker and a static musl target.
 

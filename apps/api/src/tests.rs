@@ -126,7 +126,9 @@ fn registration(user: &str) -> Value {
     })
 }
 
+mod attachments;
 mod attendance;
+mod columns;
 mod maintenance;
 mod saas;
 mod team;

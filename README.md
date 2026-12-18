@@ -9,7 +9,7 @@ LeadsSync is a project workspace with a Rust API, PostgreSQL storage and a respo
 The [homepage](https://rust.leadstasker.online) offers an [interactive demo](https://rust.leadstasker.online/demo) and a [two-step signup](https://rust.leadstasker.online/signup). Changes to the demo remain in the current browser. Signup starts an empty workspace for an individual, group or company.
 
 1. Sign up with your name, email and password. Choose the account type and workspace name.
-2. Choose **New project** and add tasks. Confirm your email before inviting users or uploading a logo.
+2. Choose **New project** and add tasks. Confirm your email before sending invitations or uploading files and logos.
 3. Expand **Workspace** and open [Team](https://rust.leadstasker.online/users) to find people and review workloads. Account Holders can select **Invite members**, optionally restrict a link to an email address and choose **Require approval**. Share the single-use link privately within seven days.
 4. Under **Workspace**, choose **Activity** for recent changes or [Attendance](https://rust.leadstasker.online/attendance) to view or plot shifts. The sidebar remembers your preference per user.
 5. Account Holders can open [Workspace → Maintenance](https://rust.leadstasker.online/maintenance) to [set default statuses, manage project access or update the workspace name and logo](docs/maintenance.md).
@@ -27,7 +27,16 @@ Only the Account Holder sees **Pending** and **Invites** in [Team](docs/saas-api
 
 **First Super Admin** uses a private one-time setup link. On the installation computer, open `%LOCALAPPDATA%\LeadsSync\Set up LeadsSync Super Admin.url`. Pick a dedicated email address that has not already been registered. Regular signup always creates a customer account. See [operations](deploy/README.md) for recovery and credential handling.
 
-Use **Ctrl K** or **⌘ K** to find a task across projects. Use **C** inside a project to add a task. Move work by dragging a card or using its actions menu. Choose **Manual order** to rank cards.
+### Working with tasks
+
+Use **Ctrl K** or **⌘ K** to find a task across projects. Press **C** inside a project to add one. In **Board**, drag a card or use its actions menu. Choose **Manual order** to rank cards.
+
+- **List** groups top-level tasks by status. Expand a row to see its subtasks. Each subtask keeps its own status, assignee, priority and due date. Edit these fields inline and check **Created by** for the author. Select multiple rows to change their status or assignee together.
+- Drag a row onto another task to nest it. Drop it on a status header to make it a top-level task in that status. In the task form, use **Parent** to choose a task in the same project or select **Top-level task**. Deleting a parent promotes its direct children.
+- Choose **Add column** to track project-specific details such as a budget, review date or approval status. Pick a field type, preview it and decide whether new tasks require a value. Edit values in the list or task form. Select a column heading to edit its definition. Removing a column deletes its saved values.
+- Open the task form and choose **Attach files**, paste files or drop them into the form. File additions and removals wait until you choose **Create task** or **Save changes**. If a transfer fails, the task stays saved. Keep the form open and save again to retry the remaining changes.
+
+Each task can hold 12 files of up to 25 MiB each. The demo stores files in IndexedDB in this browser. Signed-in workspaces use private Wasabi storage. File access follows project visibility. See the [API](docs/api.md#task-attachments) and [storage limits](docs/limits.md).
 
 ## Local development
 
@@ -46,6 +55,7 @@ $pg = 'C:\Program Files\PostgreSQL\18\bin'
 ```powershell
 $env:DATABASE_URL = 'postgresql://leadssync_dev:REPLACE_ME@127.0.0.1:5432/leadssync_dev'
 $env:COOKIE_SECURE = 'false'
+$env:LEADSSYNC_ATTACHMENT_DIR = Join-Path $env:LOCALAPPDATA 'LeadsSync\dev-attachments'
 cargo run --locked -p leadssync-api
 ```
 
@@ -95,4 +105,4 @@ The renderer uses a local Vite page and three headless Chrome tabs to capture fr
 
 ## Deferred integrations
 
-Wasabi currently stores private workspace logos. Task attachments, collaborative design, meetings, meeting conflict detection, external activity capture, AI assistance and user journey mapping remain on the roadmap. The built-in task covers are bundled SVGs. See [asset credits](docs/assets.md). The [architecture notes](docs/architecture.md) describe how to add the design editor without coupling the board to its synchronization model.
+Collaborative design, meetings, meeting conflict detection, external activity capture, AI assistance and user journey mapping remain on the roadmap. The built-in task covers are bundled SVGs. See [asset credits](docs/assets.md). The [architecture notes](docs/architecture.md) describe how to add the design editor without coupling the board to its synchronization model.

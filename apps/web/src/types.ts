@@ -25,6 +25,20 @@ export interface Project {
   color: string
   description: string
   statuses?: WorkflowStatus[]
+  columns?: CustomColumn[]
+}
+export interface CustomColumn {
+  id: string
+  name: string
+  type: 'text' | 'number' | 'date' | 'dropdown' | 'checkbox' | 'link' | 'email'
+  options: string[]
+  required: boolean
+}
+export interface Attachment {
+  id: string
+  name: string
+  size: number
+  mimeType: string
 }
 export interface ChecklistItem {
   id: string
@@ -32,6 +46,8 @@ export interface ChecklistItem {
   done: boolean
 }
 export interface TaskInput {
+  parentId?: string | null
+  customValues?: Record<string, string>
   rank?: number
   cover?: 'landscape' | 'palette' | 'pricing' | null
   projectId: string
@@ -46,6 +62,8 @@ export interface TaskInput {
   checklist: ChecklistItem[]
 }
 export interface Task extends TaskInput {
+  createdBy?: string | null
+  attachments?: Attachment[]
   id: string
   number: number
   version: number

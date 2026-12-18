@@ -11,6 +11,7 @@ import {
   Flag,
   ListChecks,
   MessageSquare,
+  Paperclip,
   Plus,
   SquarePen,
 } from 'lucide-react'
@@ -152,6 +153,12 @@ function TaskCard({ task, member, comments, onOpen, onUpdate, options, project, 
           <span className={!done && date < startOfToday() ? 'overdue' : ''} title={task.dueDate ?? ''}>
             <CalendarDays size={14} />
             {format(date, 'MMM d')}
+          </span>
+        )}
+        {!!task.attachments?.length && (
+          <span title={task.attachments.length + ' attachments'}>
+            <Paperclip size={14} />
+            {task.attachments.length}
           </span>
         )}
         {comments > 0 && (

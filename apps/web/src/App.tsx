@@ -281,7 +281,7 @@ function Workspace({
     document.title = title + ' · LeadsSync'
     function shortcuts(e: KeyboardEvent) {
       if (e.key === 'Escape') drawer(false)
-      if (panel || editor) return
+      if (panel || editor || document.querySelector('dialog[open]')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPanel('search')
@@ -567,6 +567,9 @@ function Workspace({
             open={open}
             create={create}
             update={store.update}
+            saveColumn={store.saveColumn}
+            deleteColumn={store.deleteColumn}
+            notify={notify}
             favorites={favorites}
             toggleFavorite={() =>
               star(
@@ -614,19 +617,22 @@ function Workspace({
         <TaskEditor
           key={editor.task?.id ?? 'new'}
           {...editor}
+          project={projects.find((p) => p.id === editor.project.id) ?? editor.project}
+          projectTasks={data.tasks.filter((t) => t.projectId === editor.project.id)}
+          files={store}
           user={user}
           members={members}
-          comments={data.comments.filter((c) => c.taskId === editor.task?.id)}
-          activities={data.activities.filter((c) => c.taskId === editor.task?.id)}
+          comments={data.comments}
+          activities={data.activities}
           onClose={() => edit(undefined)}
-          onDelete={async () => {
-            await store.destroy(editor.task!.id)
+          onDelete={async (id) => {
+            await store.destroy(id)
             edit(undefined)
             notify('Task deleted')
           }}
-          onComment={(text) => store.comment(editor.task!.id, text)}
-          onSave={async (input) => {
-            await store.saveTask(input, editor.task)
+          onComment={store.comment}
+          onSave={store.saveTask}
+          onSaved={() => {
             edit(undefined)
             notify(editor.task ? 'Changes saved' : 'Task created')
           }}

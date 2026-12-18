@@ -2,7 +2,7 @@
 
 See the [account API](saas-api.md) for signup, recovery, the three roles, permissions, verification, workspace branding and suspension. The [Team endpoints](saas-api.md#team) cover member changes, invitations and approvals.
 
-All routes are under `/api`. Use JSON and the camelCase [client types](../apps/web/src/types.ts). Use each project's ordered `statuses` array for task status IDs, which are opaque strings. Other IDs are UUIDs. Date-only fields use YYYY-MM-DD, and timestamps use RFC 3339. Project colors are hex RGB. Project keys are 2–6 uppercase letters and digits, starting with a letter.
+All routes are under `/api`. Use JSON and the camelCase [client types](../apps/web/src/types.ts) except for binary uploads and downloads. Use each project's ordered `statuses` array for task status IDs, which are opaque strings. Other IDs are UUIDs. Date-only fields use YYYY-MM-DD, and timestamps use RFC 3339. Project colors are hex RGB. Project keys are 2–6 uppercase letters and digits, starting with a letter.
 
 Send `X-LeadsSync: 1` on mutations. Production validates the browser origin and uses an HttpOnly, Secure, SameSite=Lax session cookie. An unauthenticated workspace request returns 401. Errors use `{"error":"message"}` with an appropriate status code. Read the [limits](limits.md) before importing large projects.
 
@@ -27,3 +27,35 @@ Send `X-LeadsSync: 1` on mutations. Production validates the browser origin and 
 A task may select the built-in cover `landscape`, `palette` or `pricing`. Omitting the cover on a full replacement or passing null clears it. If rank is omitted, creation appends a task and an edit preserves its position. Moving to another project assigns the next task number there. Task changes populate activity history. Deleting a project or task also removes its associated records.
 
 The authenticated session supplies the workspace ID. Members can create projects, edit visible projects and manage their tasks. Owners can rename the workspace, issue invitations, delete projects and [manage access and default statuses](maintenance.md). See the [API service guide](../apps/api/README.md) for environment variables, tests and internals.
+
+## Task hierarchy
+
+TaskInput includes `projectId`, `title`, `description`, `status`, `priority`, `tag` and a `checklist` of `{id,text,done}` entries. Optional fields include `assigneeId`, `startDate`, `dueDate`, `cover`, `rank`, `parentId` and `customValues`. Priority accepts `low`, `medium`, `high` or `urgent`.
+
+Tasks include a read-only `createdBy` user ID, or null for older tasks without a recorded creator. Set `parentId` to another task ID in the project or null for a top-level task. Omitting it on PUT preserves the current parent. A task cannot become its own ancestor. Detach a task from its parent and children before moving it to another project. Deleting a parent promotes its direct children to the top level and increments their versions.
+
+## Project columns
+
+Anyone with access to a project can manage its `columns`. Each definition contains `name`, `type`, `options` (an array of dropdown choices, otherwise empty) and `required` (default false).
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| POST `/projects/{id}/columns` | Definition | 200 with definition and ID |
+| PUT `/projects/{id}/columns/{columnId}` | Replacement definition | 200 with definition and ID |
+| DELETE `/projects/{id}/columns/{columnId}` | None | 204, clears saved values and increments affected task versions |
+
+Send `customValues` as a JSON object keyed by column ID. All values are strings. Supported types are `text`, `number` (finite), `date` (YYYY-MM-DD), `dropdown` (exact option), `checkbox` (`"true"` or `"false"`), `link` (HTTP or HTTPS) and `email`. Values are trimmed and blanks discarded. Incompatible changes to a column with saved values return 409.
+
+A supplied object replaces all custom values. Omission on same-project PUT preserves existing values. New tasks and tasks moving between projects must satisfy the destination's required columns. Existing tasks can keep a required field blank until it receives a value. When moving a task with values, supply the destination values explicitly.
+
+## Task attachments
+
+Each task includes `attachments` with `{id,name,size,mimeType}` metadata. Size is in bytes. All file operations require a customer session with access to the task's project. Uploads require email verification when enabled.
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| POST `/tasks/{id}/attachments?name=FILE` | URL-encoded filename, raw bytes, file Content-Type | 200 with attachment metadata |
+| GET or HEAD `/attachments/{id}` | Optional `?download=true` or a single HTTP byte range | 200 or 206 for a range |
+| DELETE `/attachments/{id}` | None | 204, removes metadata and queues object deletion |
+
+The task form saves the task first, then applies queued removals and uploads individually. Retrying a failed transfer uses the saved task ID and skips completed operations. Only recognized image, audio and video signatures with matching media types are eligible for inline display. Other files download as binary. Invalid ranges return 416.

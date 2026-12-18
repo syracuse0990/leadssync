@@ -207,7 +207,7 @@ async fn remove(State(app): State<App>, actor: Actor, Path(id): Path<Uuid>) -> R
     // Explicitly protect scheduling history too. The original attendance FKs
     // would otherwise cascade or erase attribution when a user is deleted.
     let linked: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT FROM tasks WHERE workspace_id=$1 AND assignee_id=$2)
+        "SELECT EXISTS(SELECT FROM tasks WHERE workspace_id=$1 AND (assignee_id=$2 OR created_by=$2))
              OR EXISTS(SELECT FROM comments WHERE workspace_id=$1 AND author_id=$2)
              OR EXISTS(SELECT FROM activities WHERE workspace_id=$1 AND author_id=$2)
              OR EXISTS(SELECT FROM attendance_entries WHERE workspace_id=$1 AND (user_id=$2 OR created_by=$2))

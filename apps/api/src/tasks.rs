@@ -7,12 +7,13 @@ use axum::{
 };
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::{FromRow, PgConnection, types::Json as DbJson};
+use sqlx::{FromRow, PgConnection, Postgres, Transaction, types::Json as DbJson};
 use uuid::Uuid;
 
 use crate::{
     App,
     auth::Actor,
+    columns::{self, Values},
     error::{ApiError, Result, check_text},
     projects::visible_ids,
 };
@@ -26,7 +27,7 @@ struct ChecklistItem {
 
 #[derive(Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
-pub struct TaskInput {
+struct Fields {
     project_id: Uuid,
     rank: Option<f64>,
     cover: Option<String>,
@@ -42,6 +43,23 @@ pub struct TaskInput {
     checklist: Vec<ChecklistItem>,
 }
 
+// A missing parentId on a legacy PUT preserves the link. Explicit null detaches it.
+fn parent_field<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<Option<Uuid>>, D::Error> {
+    Option::<Uuid>::deserialize(deserializer).map(Some)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskInput {
+    #[serde(flatten)]
+    fields: Fields,
+    #[serde(default, deserialize_with = "parent_field")]
+    parent_id: Option<Option<Uuid>>,
+    custom_values: Option<Values>,
+}
+
 #[derive(Deserialize)]
 pub struct Edit {
     #[serde(flatten)]
@@ -52,14 +70,20 @@ pub struct Edit {
 #[derive(Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
-    id: Uuid,
+    pub id: Uuid,
     number: i32,
     version: i32,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+    created_by: Option<Uuid>,
+    parent_id: Option<Uuid>,
+    #[sqlx(json)]
+    custom_values: Values,
+    #[sqlx(skip)]
+    pub attachments: Vec<crate::attachments::Attachment>,
     #[sqlx(flatten)]
     #[serde(flatten)]
-    fields: TaskInput,
+    fields: Fields,
 }
 
 #[derive(Serialize, FromRow)]
@@ -72,7 +96,7 @@ pub struct Entry {
     created_at: DateTime<Utc>,
 }
 
-impl TaskInput {
+impl Fields {
     fn validate(&self) -> Result<()> {
         if self.rank.is_some_and(|rank| !rank.is_finite()) {
             return Err(ApiError::invalid("Invalid task position."));
@@ -158,7 +182,14 @@ impl TaskInput {
         .ok_or(ApiError::invalid("Choose a status from this project."))
     }
 
-    fn change_summary(&self, prev: &Self, status_name: &str) -> String {
+    fn change_summary(
+        &self,
+        current: &Task,
+        status_name: &str,
+        parent_id: Option<Uuid>,
+        values: &Values,
+    ) -> String {
+        let prev = &current.fields;
         let mut changes = Vec::new();
         if self.project_id != prev.project_id {
             changes.push("moved to a different project".to_owned());
@@ -178,6 +209,8 @@ impl TaskInput {
             (self.description != prev.description, "description"),
             (self.tag != prev.tag, "tag"),
             (self.checklist != prev.checklist, "checklist"),
+            (parent_id != current.parent_id, "parent task"),
+            (*values != current.custom_values, "custom fields"),
         ]
         .into_iter()
         .filter_map(|(changed, name)| changed.then_some(name))
@@ -197,13 +230,13 @@ pub async fn list(
     workspace_id: Uuid,
     visible: &[Uuid],
 ) -> Result<Vec<Task>> {
-    Ok(
-        sqlx::query_as("SELECT * FROM tasks WHERE workspace_id = $1 AND project_id = ANY($2) ORDER BY rank, number, id")
-            .bind(workspace_id)
-            .bind(visible)
-            .fetch_all(conn)
-            .await?,
-    )
+    let mut tasks = sqlx::query_as("SELECT * FROM tasks WHERE workspace_id = $1 AND project_id = ANY($2) ORDER BY rank, number, id")
+        .bind(workspace_id)
+        .bind(visible)
+        .fetch_all(&mut *conn)
+        .await?;
+    crate::attachments::populate(conn, workspace_id, &mut tasks).await?;
+    Ok(tasks)
 }
 
 pub async fn comments(
@@ -236,7 +269,12 @@ pub async fn activities(
     .await?)
 }
 
-async fn record(conn: &mut PgConnection, actor: &Actor, id: Uuid, text: &str) -> Result<()> {
+pub(crate) async fn record(
+    conn: &mut PgConnection,
+    actor: &Actor,
+    id: Uuid,
+    text: &str,
+) -> Result<()> {
     crate::limits::content(conn, actor.workspace_id).await?;
     sqlx::query(
         "INSERT INTO activities (workspace_id, task_id, author_id, text) VALUES ($1, $2, $3, $4)",
@@ -263,26 +301,120 @@ async fn next_number(conn: &mut PgConnection, workspace_id: Uuid, project_id: Uu
     .await?)
 }
 
+// Every hierarchy write holds the workspace lock, so two concurrent moves
+// cannot both pass this check and then create a cycle.
+async fn check_parent(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    project: Uuid,
+    parent: Uuid,
+    task: Option<Uuid>,
+) -> Result<()> {
+    let (found, cycle): (bool, bool) = sqlx::query_as(
+        "WITH RECURSIVE ancestors AS (
+             SELECT id, parent_id FROM tasks WHERE workspace_id=$1 AND project_id=$2 AND id=$3
+             UNION
+             SELECT t.id, t.parent_id FROM tasks t JOIN ancestors a ON t.id=a.parent_id
+             WHERE t.workspace_id=$1 AND t.project_id=$2
+         )
+         SELECT count(*) > 0, coalesce(bool_or(id=$4), false) FROM ancestors",
+    )
+    .bind(workspace)
+    .bind(project)
+    .bind(parent)
+    .bind(task)
+    .fetch_one(conn)
+    .await?;
+    if !found {
+        return Err(ApiError::invalid("Choose a parent task from this project."));
+    }
+    if cycle {
+        return Err(ApiError::invalid(
+            "A task cannot be nested under itself or a descendant.",
+        ));
+    }
+    Ok(())
+}
+
+impl TaskInput {
+    async fn resolve(
+        self,
+        conn: &mut PgConnection,
+        workspace: Uuid,
+        current: Option<&Task>,
+    ) -> Result<(Fields, Option<Uuid>, Values)> {
+        let project = self.fields.project_id;
+        if let Some(old) = current.filter(|old| old.fields.project_id != project) {
+            let has_children: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT FROM tasks WHERE workspace_id=$1 AND project_id=$2 AND parent_id=$3)",
+            )
+            .bind(workspace)
+            .bind(old.fields.project_id)
+            .bind(old.id)
+            .fetch_one(&mut *conn)
+            .await?;
+            if old.parent_id.is_some() || has_children {
+                return Err(ApiError::conflict(
+                    "Detach the parent and subtasks before moving this task between projects.",
+                ));
+            }
+            if self.custom_values.is_none() && !old.custom_values.is_empty() {
+                return Err(ApiError::conflict(
+                    "Review the destination project's columns before moving this task.",
+                ));
+            }
+        }
+        let parent = self
+            .parent_id
+            .unwrap_or_else(|| current.and_then(|old| old.parent_id));
+        if let Some(id) = parent {
+            check_parent(conn, workspace, project, id, current.map(|t| t.id)).await?;
+        }
+        let previous = current
+            .filter(|old| old.fields.project_id == project)
+            .map(|old| &old.custom_values);
+        let mut values = self
+            .custom_values
+            .or_else(|| previous.cloned())
+            .unwrap_or_default();
+        columns::validate_values(conn, workspace, project, &mut values, previous).await?;
+        Ok((self.fields, parent, values))
+    }
+}
+
+async fn finish(
+    mut tx: Transaction<'_, Postgres>,
+    workspace: Uuid,
+    mut task: Task,
+) -> Result<Json<Task>> {
+    crate::attachments::populate(&mut tx, workspace, std::slice::from_mut(&mut task)).await?;
+    tx.commit().await?;
+    Ok(Json(task))
+}
+
 pub async fn create(
     State(app): State<App>,
     actor: Actor,
     Json(input): Json<TaskInput>,
 ) -> Result<Json<Task>> {
     actor.require_customer()?;
-    input.validate()?;
+    input.fields.validate()?;
     let mut tx = app.db.begin().await?;
     crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
     let visible = visible_ids(&mut tx, &actor).await?;
     input
+        .fields
         .status_name(&mut tx, actor.workspace_id, &visible)
         .await?;
+    let (input, parent, values) = input.resolve(&mut tx, actor.workspace_id, None).await?;
     let number = next_number(&mut tx, actor.workspace_id, input.project_id).await?;
     let task: Task = sqlx::query_as(
         "INSERT INTO tasks (workspace_id, project_id, number, title, description, status, priority,
-                            tag, assignee_id, start_date, due_date, checklist, rank, cover)
+                            tag, assignee_id, start_date, due_date, checklist, rank, cover,
+                            created_by, parent_id, custom_values)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
             COALESCE($13, GREATEST($3::integer, (SELECT max(rank) + 1 FROM tasks
-                WHERE workspace_id = $1 AND project_id = $2))), $14) RETURNING *",
+                WHERE workspace_id = $1 AND project_id = $2))), $14, $15, $16, $17) RETURNING *",
     )
     .bind(actor.workspace_id)
     .bind(input.project_id)
@@ -298,11 +430,13 @@ pub async fn create(
     .bind(DbJson(input.checklist))
     .bind(input.rank)
     .bind(input.cover)
+    .bind(actor.id)
+    .bind(parent)
+    .bind(DbJson(values))
     .fetch_one(&mut *tx)
     .await?;
     record(&mut tx, &actor, task.id, "created the task").await?;
-    tx.commit().await?;
-    Ok(Json(task))
+    finish(tx, actor.workspace_id, task).await
 }
 
 pub async fn update(
@@ -312,7 +446,7 @@ pub async fn update(
     Json(Edit { input, version }): Json<Edit>,
 ) -> Result<Json<Task>> {
     actor.require_customer()?;
-    input.validate()?;
+    input.fields.validate()?;
     let mut tx = app.db.begin().await?;
     crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
     let visible = visible_ids(&mut tx, &actor).await?;
@@ -329,12 +463,15 @@ pub async fn update(
         ));
     }
     let status = input
+        .fields
         .status_name(&mut tx, actor.workspace_id, &visible)
         .await?;
-    let summary = input.change_summary(&current.fields, &status);
+    let (input, parent, values) = input
+        .resolve(&mut tx, actor.workspace_id, Some(&current))
+        .await?;
+    let summary = input.change_summary(&current, &status, parent, &values);
     if summary.is_empty() {
-        tx.commit().await?;
-        return Ok(Json(current));
+        return finish(tx, actor.workspace_id, current).await;
     }
     let number = if current.fields.project_id != input.project_id {
         next_number(&mut tx, actor.workspace_id, input.project_id).await?
@@ -344,7 +481,8 @@ pub async fn update(
     let task = sqlx::query_as(
         "UPDATE tasks SET project_id = $3, number = $4, title = $5, description = $6, status = $7,
           priority = $8, tag = $9, assignee_id = $10, start_date = $11, due_date = $12, checklist = $13,
-          rank = COALESCE($14, rank), cover = $15, version = version + 1, updated_at = now()
+          rank = COALESCE($14, rank), cover = $15, parent_id = $16, custom_values = $17,
+          version = version + 1, updated_at = now()
          WHERE workspace_id = $1 AND id = $2 RETURNING *",
     )
     .bind(actor.workspace_id)
@@ -362,11 +500,12 @@ pub async fn update(
     .bind(DbJson(input.checklist))
     .bind(input.rank)
     .bind(input.cover)
+    .bind(parent)
+    .bind(DbJson(values))
     .fetch_one(&mut *tx)
     .await?;
     record(&mut tx, &actor, id, &summary).await?;
-    tx.commit().await?;
-    Ok(Json(task))
+    finish(tx, actor.workspace_id, task).await
 }
 
 pub async fn delete(
@@ -378,6 +517,16 @@ pub async fn delete(
     let mut tx = app.db.begin().await?;
     crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
     let visible = visible_ids(&mut tx, &actor).await?;
+    // Promote direct children. Their own descendants and attachments stay in place.
+    sqlx::query(
+        "UPDATE tasks SET parent_id=NULL, version=version+1, updated_at=now()
+         WHERE workspace_id=$1 AND parent_id=$2 AND project_id=ANY($3)",
+    )
+    .bind(actor.workspace_id)
+    .bind(id)
+    .bind(&visible)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query("DELETE FROM tasks WHERE workspace_id = $1 AND id = $2 AND project_id = ANY($3) RETURNING id")
         .bind(actor.workspace_id)
         .bind(id)

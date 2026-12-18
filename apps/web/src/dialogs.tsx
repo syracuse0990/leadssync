@@ -368,9 +368,14 @@ export function InviteMembers({
 }
 
 export function matches(task: Task, project: Project, query: string) {
-  return [task.title, task.description, task.tag, project.key + '-' + task.number].some((v) =>
-    v.toLowerCase().includes(query.trim().toLowerCase()),
-  )
+  return [
+    task.title,
+    task.description,
+    task.tag,
+    project.key + '-' + task.number,
+    ...Object.values(task.customValues ?? {}),
+    ...(task.attachments?.map((f) => f.name) ?? []),
+  ].some((v) => v.toLowerCase().includes(query.trim().toLowerCase()))
 }
 
 function TaskRow({

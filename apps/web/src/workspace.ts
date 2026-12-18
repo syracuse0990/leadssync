@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Project, Snapshot, Task, TaskInput } from './types'
+import type { Attachment, CustomColumn, Project, Snapshot, Task, TaskInput } from './types'
+import { maxFiles, putDemoFile, removeDemoFile, uploadFile } from './attachments'
+import { descendants } from './hierarchy'
+import { validateColumnValue } from './columns/validation'
 import { ApiError, currentWorkspace, request } from './api'
 import { demoId, demoKey, readDemo } from './demo'
 
@@ -14,6 +17,14 @@ export function insertionRank(column: Task[], before?: string) {
 }
 
 function removeTasks(data: Snapshot, ids: Set<string>) {
+  for (const task of data.tasks) {
+    if (ids.has(task.id)) {
+      for (const file of task.attachments ?? []) void removeDemoFile(file.id).catch(() => {})
+    } else if (task.parentId && ids.has(task.parentId)) {
+      task.parentId = null
+      task.version++
+    }
+  }
   data.tasks = data.tasks.filter((t) => !ids.has(t.id))
   data.comments = data.comments.filter((t) => !ids.has(t.taskId))
   data.activities = data.activities.filter((t) => !ids.has(t.taskId))
@@ -81,15 +92,16 @@ export function useWorkspace() {
     return () => clearTimeout(timer)
   }, [toast])
 
+  function commitDemo<T>(local: (s: Snapshot) => T) {
+    const next = readDemo()
+    const result = local(next)
+    localStorage.setItem(demoKey, JSON.stringify(next))
+    apply(next)
+    return result
+  }
   async function mutate<T>(server: () => Promise<T>, local: (s: Snapshot) => T) {
     try {
-      if (demo) {
-        const next = readDemo()
-        const result = local(next)
-        localStorage.setItem(demoKey, JSON.stringify(next))
-        apply(next)
-        return result
-      }
+      if (demo) return commitDemo(local)
       const result = await server()
       await refresh()
       return result
@@ -129,6 +141,67 @@ export function useWorkspace() {
       },
     )
   }
+  async function saveColumn(projectId: string, fields: Omit<CustomColumn, 'id'>, id?: string) {
+    const url = 'projects/' + projectId + '/columns'
+    return mutate(
+      () => request<CustomColumn>(id ? url + '/' + id : url, id ? 'PUT' : 'POST', fields),
+      (s) => {
+        const project = s.projects.find((p) => p.id === projectId)!
+        const column = { ...fields, id: id ?? crypto.randomUUID() }
+        const columns = project.columns ?? []
+        if (!id && columns.length >= 30) throw Error('Use up to 30 custom columns per project.')
+        if (columns.some((c) => c.id !== id && c.name.toLowerCase() === column.name.toLowerCase()))
+          throw Error('This column name is already in use.')
+        for (const task of s.tasks) {
+          const value = task.customValues?.[column.id]
+          if (task.projectId === projectId && value && validateColumnValue(column, value))
+            throw Error('Some saved values do not fit this column. Update those tasks first.')
+        }
+        project.columns = id ? columns.map((c) => (c.id === id ? column : c)) : [...columns, column]
+        return column
+      },
+    )
+  }
+  async function deleteColumn(projectId: string, id: string) {
+    await mutate(
+      () => request('projects/' + projectId + '/columns/' + id, 'DELETE'),
+      (s) => {
+        const project = s.projects.find((p) => p.id === projectId)!
+        project.columns = project.columns?.filter((c) => c.id !== id)
+        for (const t of s.tasks)
+          if (t.projectId === projectId && t.customValues && Object.hasOwn(t.customValues, id)) {
+            delete t.customValues[id]
+            t.version++
+          }
+      },
+    )
+  }
+  async function addAttachment(taskId: string, file: File): Promise<Attachment> {
+    if (!demo) return uploadFile(taskId, file)
+    const meta = { id: crypto.randomUUID(), name: file.name, size: file.size, mimeType: file.type }
+    await putDemoFile(meta.id, file)
+    try {
+      return commitDemo((s) => {
+        const task = s.tasks.find((t) => t.id === taskId)
+        if (!task) throw Error('This task was deleted.')
+        if ((task.attachments?.length ?? 0) >= maxFiles)
+          throw Error('This task already has 12 attachments.')
+        task.attachments = [...(task.attachments ?? []), meta]
+        return meta
+      })
+    } catch (reason) {
+      await removeDemoFile(meta.id)
+      throw reason
+    }
+  }
+  async function deleteAttachment(taskId: string, id: string) {
+    if (!demo) return request('attachments/' + id, 'DELETE')
+    commitDemo((s) => {
+      const task = s.tasks.find((t) => t.id === taskId)
+      if (task) task.attachments = task.attachments?.filter((file) => file.id !== id)
+    })
+    await removeDemoFile(id)
+  }
   async function saveTask(input: TaskInput, original?: Task) {
     const body = original
       ? { ...input, rank: input.rank ?? original.rank, version: original.version }
@@ -139,11 +212,25 @@ export function useWorkspace() {
         const before = original && s.tasks.find((t) => t.id === original.id)
         if (original && before?.version !== original.version)
           throw Error('This task changed. Reopen it to see the latest version.')
+        if (
+          input.parentId &&
+          (!s.tasks.some((t) => t.projectId === input.projectId && t.id === input.parentId) ||
+            (before && descendants(s.tasks, before.id).has(input.parentId)))
+        )
+          throw Error('Choose another parent task in this project.')
+        const project = s.projects.find((p) => p.id === input.projectId)!
+        for (const column of project.columns ?? []) {
+          const required = column.required && (!before || !!before.customValues?.[column.id])
+          const error = validateColumnValue(column, input.customValues?.[column.id] ?? '', required)
+          if (error) throw Error(column.name + ' — ' + error)
+        }
         const now = new Date().toISOString()
         const nextNumber =
           1 + Math.max(0, ...s.tasks.filter((t) => t.projectId === input.projectId).map((t) => t.number))
         const task: Task = {
           ...input,
+          createdBy: before?.createdBy ?? s.user.id,
+          attachments: before?.attachments ?? [],
           rank: input.rank ?? before?.rank ?? before?.number ?? nextNumber,
           id: before?.id ?? crypto.randomUUID(),
           number: before?.number ?? nextNumber,
@@ -196,6 +283,10 @@ export function useWorkspace() {
     saveProject,
     deleteProject,
     rename,
+    saveColumn,
+    deleteColumn,
+    addAttachment,
+    deleteAttachment,
     saveTask,
     update,
     destroy,

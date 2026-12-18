@@ -1,13 +1,14 @@
 import { ChevronDown, Flag, Tag } from 'lucide-react'
 import { Avatar, priorities } from '../shared'
 import { projectStatuses } from '../workflow'
-import type { Member, Project, TaskInput } from '../types'
+import type { Member, Project, Task, TaskInput } from '../types'
 import type { ReactNode } from 'react'
 
 type Props = {
   project: Project
   draft: TaskInput
   members: Member[]
+  parents: Task[]
   onChange: (fields: Partial<TaskInput>) => void
 }
 
@@ -44,7 +45,7 @@ function Choice<T extends string>({ label, value, onChange, options, icon }: Cho
   )
 }
 
-export function TaskProperties({ draft, members, project, onChange }: Props) {
+export function TaskProperties({ draft, members, parents, project, onChange }: Props) {
   const assignee = members.find((member) => member.id === draft.assigneeId)
   const assignees = Object.fromEntries(members.map(({ id, name }) => [id, { label: name }]))
   const statuses = Object.fromEntries(
@@ -117,6 +118,20 @@ export function TaskProperties({ draft, members, project, onChange }: Props) {
             </datalist>
           </span>
         </label>
+        {!!parents.length && (
+          <Choice
+            label="Parent"
+            value={draft.parentId ?? ''}
+            options={{
+              '': { label: 'Top-level task' },
+              ...Object.fromEntries(
+                parents.map((t) => [t.id, { label: '#' + t.number + ' ' + t.title }]),
+              ),
+            }}
+            icon={null}
+            onChange={(value) => onChange({ parentId: value || null })}
+          />
+        )}
         <div className="te-covers" role="group" aria-label="Card cover">
           <span>Card cover</span>
           <div>

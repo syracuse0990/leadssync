@@ -27,7 +27,7 @@ import { matches, type ShowPanel } from './dialogs'
 
 const views = { Board: Columns3, List, Timeline: ChartNoAxesGantt, Calendar: CalendarDays }
 type View = keyof typeof views
-const otherViews = { List: ListView, Calendar: CalendarView, Timeline: TimelineView }
+const otherViews = { Calendar: CalendarView, Timeline: TimelineView }
 const sortLabels = {
   manual: 'Manual order',
   priority: 'Priority',
@@ -61,6 +61,9 @@ type Props = {
   open: (task: Task) => void
   create: (values: Partial<TaskInput>) => void
   update: WorkspaceStore['update']
+  saveColumn: WorkspaceStore['saveColumn']
+  deleteColumn: WorkspaceStore['deleteColumn']
+  notify: WorkspaceStore['notify']
 }
 export function ProjectPage({
   data,
@@ -71,6 +74,9 @@ export function ProjectPage({
   open,
   create,
   update,
+  saveColumn,
+  deleteColumn,
+  notify,
 }: Props) {
   const [view, setView] = useLocalState<View>('view.' + project.id, 'Board')
   const [sort, setSort] = useLocalState<Sort>('sort.' + project.id, 'manual')
@@ -111,7 +117,7 @@ export function ProjectPage({
     onCreate: (dueDate?: string) => add({ dueDate }),
     onUpdate: update,
   }
-  const Alternate = view !== 'Board' ? otherViews[view] : undefined
+  const Alternate = view === 'Calendar' || view === 'Timeline' ? otherViews[view] : undefined
   function clear() {
     setFilters({})
     setQuery('')
@@ -375,7 +381,16 @@ export function ProjectPage({
         </div>
       )}
       <div className="canvas">
-        {Alternate ? (
+        {view === 'List' ? (
+          <ListView
+            {...shared}
+            allTasks={projectTasks}
+            add={add}
+            saveColumn={saveColumn}
+            deleteColumn={deleteColumn}
+            notify={notify}
+          />
+        ) : Alternate ? (
           <Alternate {...shared} />
         ) : (
           <Board

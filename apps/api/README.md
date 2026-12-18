@@ -25,6 +25,10 @@ Use a same-origin proxy for the web client. The backend listens on
 `127.0.0.1:4178` by default. Set `BIND_ADDR` to change it.
 `GET /api/health` also checks database connectivity.
 
+For local attachment testing, set `LEADSSYNC_ATTACHMENT_DIR` to an
+absolute path outside the web root before starting a debug build. Release
+builds use private Wasabi storage. See the [file endpoints](../../docs/api.md#task-attachments).
+
 ## Deployment
 
 - Keep the database local to the service. This build connects to Postgres
@@ -57,10 +61,17 @@ Use a same-origin proxy for the web client. The backend listens on
   a dedicated address for this account. No existing user is promoted.
 - Supply SMTP and object credentials through the service manager. Without
   email configured, public signup still works locally and forgot-password
-  returns 503. In a configured deployment, an unverified Account Holder can
-  begin work immediately but must verify before issuing invitations or
-  uploading a workspace logo. Existing accounts start with verification
-  pending and can request a link on demand.
+  returns 503. When enabled, verification is required for attachment uploads,
+  invitations, request approvals and workspace logo uploads.
+- Allow 25 MiB request bodies for `POST /api/tasks/{id}/attachments`.
+  The Wasabi credential needs GET, PUT and DELETE on private
+  `workspaces/{workspaceId}/attachments/*` objects. Scope logo permissions
+  separately. Back up file objects alongside database metadata.
+- Monitor the `attachment_cleanup` queue. Pending uploads reserve their
+  quota for five minutes before cleanup can claim them. Deleting a file
+  immediately revokes API access. If object deletion fails, the worker
+  retries after five minutes. Persistent failures retain quota and warrant
+  checking the provider credentials, permissions and connectivity.
 - Email dispatch is asynchronous. Up to 32 in-process jobs can be pending
   with two simultaneous deliveries. Each recipient can request one link per
   purpose per minute. Only the latest link for each purpose works. Jobs are
@@ -101,11 +112,13 @@ for email operations.
 | `recovery.rs` | Email verification, recovery links and credential rotation |
 | `delivery.rs` | Provider transport and email formatting |
 | `branding.rs` | Workspace-specific image validation, re-encoding and storage |
+| `attachments.rs`, `attachments/` | Private file transfers, media checks, byte ranges and cleanup |
+| `columns.rs` | Project column definitions and typed task value validation |
 | `workspace.rs` | Workspace settings and consistent reads across collections |
 | `attendance.rs`, `attendance/` | Calendar access, shifts, month locks, schedule colors and Philippine holidays |
 | `maintenance.rs` | Account Holder controls for default statuses and project access |
 | `projects.rs` | Project visibility, workflow retrieval, metadata and owner-only deletion |
-| `tasks.rs` | Task validation, numbering, ordering, revisions, comments and activity |
+| `tasks.rs` | Task validation, nesting, numbering, ordering, revisions, comments and activity |
 | `error.rs` | Shared field checks and HTTP error mapping |
 | `limits.rs` | Transactional capacity checks and activity retention |
 | `tests.rs`, `tests/` | HTTP policy and PostgreSQL integration tests |

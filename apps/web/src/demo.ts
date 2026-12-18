@@ -83,6 +83,7 @@ export function sampleWorkspace(): Snapshot {
       tag,
       priority,
       assigneeId: authorId,
+      createdBy: authorId,
       startDate: day(due - 4 - (number % 4)),
       dueDate: day(due),
       checklist: items.map((text, i) => ({ id: String(i), text, done: i < checked })),

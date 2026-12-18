@@ -1,13 +1,17 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode, type DOMAttributes } from 'react'
 
 type Props = {
   title: string
   children: ReactNode
   onDismiss: () => void
   confirmation?: boolean
+  fileHandlers?: Pick<
+    DOMAttributes<HTMLDialogElement>,
+    'onPaste' | 'onDragOver' | 'onDrop' | 'onDragLeave'
+  >
 }
 
-export function Dialog({ title, children, onDismiss, confirmation }: Props) {
+export function Dialog({ title, children, onDismiss, confirmation, fileHandlers }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const backdrop = useRef(false)
 
@@ -20,6 +24,7 @@ export function Dialog({ title, children, onDismiss, confirmation }: Props) {
 
   return (
     <dialog
+      {...fileHandlers}
       className={confirmation ? 'te-dialog te-confirm' : 'te-dialog'}
       aria-label={title}
       ref={ref}

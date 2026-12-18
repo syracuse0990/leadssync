@@ -1,7 +1,9 @@
 mod accounts;
+mod attachments;
 mod attendance;
 mod auth;
 mod branding;
+mod columns;
 mod delivery;
 mod error;
 mod limits;
@@ -53,6 +55,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .connect(&env::var("DATABASE_URL")?)
         .await?;
     sqlx::migrate!().run(&db).await?;
+    attachments::start_cleanup(db.clone());
     let app = App {
         db: db.clone(),
         origin: env::var("APP_ORIGIN").ok().map(|s| s.parse()).transpose()?,
@@ -124,7 +127,9 @@ fn router(app: App) -> Router {
         .merge(attendance::routes())
         .merge(maintenance::routes())
         .merge(team::routes())
+        .merge(columns::routes())
         .layer(DefaultBodyLimit::max(256 * 1024))
+        .merge(attachments::routes())
         .layer(middleware::from_fn_with_state(app.clone(), request_policy))
         .with_state(app)
 }

@@ -10,6 +10,7 @@ use uuid::Uuid;
 use crate::{
     App,
     auth::Actor,
+    columns::Column,
     error::{ApiError, Result, check_color, check_name, check_text},
     maintenance::Status,
 };
@@ -23,6 +24,8 @@ pub struct Project {
     description: String,
     #[sqlx(json)]
     statuses: Vec<Status>,
+    #[sqlx(json)]
+    columns: Vec<Column>,
 }
 
 #[derive(Deserialize)]
@@ -80,7 +83,9 @@ pub async fn list(
     Ok(sqlx::query_as(
         "SELECT p.id, p.name, p.key, p.color, p.description,
             (SELECT json_agg(s ORDER BY s.position) FROM project_statuses s
-             WHERE s.workspace_id = p.workspace_id AND s.project_id = p.id) AS statuses
+             WHERE s.workspace_id = p.workspace_id AND s.project_id = p.id) AS statuses,
+            COALESCE((SELECT json_agg(c ORDER BY c.created_at, c.id) FROM project_columns c
+             WHERE c.workspace_id = p.workspace_id AND c.project_id = p.id), '[]'::json) AS columns
          FROM projects p WHERE p.workspace_id = $1 AND p.id = ANY($2) ORDER BY p.created_at, p.id",
     )
     .bind(workspace_id)

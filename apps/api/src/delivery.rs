@@ -1,7 +1,10 @@
 //! SMTP and storage share a constrained, TLS-verifying curl transport.
 //! systemd provides private netrc files. No credentials or one-time links in argv or logs.
 use std::{env, path::PathBuf, process::Stdio};
-use tokio::{io::AsyncWriteExt, process::Command};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    process::Command,
+};
 
 pub fn configured() -> bool {
     credential("smtp.netrc").is_some() && env::var("APP_ORIGIN").is_ok()
@@ -13,6 +16,15 @@ fn credential(name: &str) -> Option<PathBuf> {
 }
 
 pub async fn transfer(name: &str, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, ()> {
+    transfer_bounded(name, args, input, 200 * 1024).await
+}
+
+pub async fn transfer_bounded(
+    name: &str,
+    args: &[&str],
+    input: Option<&[u8]>,
+    max_output: usize,
+) -> Result<Vec<u8>, ()> {
     let mut cmd = Command::new("/usr/bin/curl");
     cmd.kill_on_drop(true)
         .args([
@@ -41,11 +53,20 @@ pub async fn transfer(name: &str, args: &[&str], input: Option<&[u8]>) -> Result
         let mut stdin = child.stdin.take().ok_or(())?;
         stdin.write_all(bytes).await.map_err(|_| ())?;
     }
-    let result = child.wait_with_output().await.map_err(|_| ())?;
-    if !result.status.success() {
+    // Enforce a bound even when the remote server omits Content-Length.
+    let mut output = Vec::with_capacity(max_output + 1);
+    child
+        .stdout
+        .take()
+        .ok_or(())?
+        .take((max_output + 1) as u64)
+        .read_to_end(&mut output)
+        .await
+        .map_err(|_| ())?;
+    if output.len() > max_output || !child.wait().await.map_err(|_| ())?.success() {
         return Err(());
     }
-    Ok(result.stdout)
+    Ok(output)
 }
 
 fn message(email: &str, purpose: &str, token: &str, origin: &str) -> Result<String, ()> {

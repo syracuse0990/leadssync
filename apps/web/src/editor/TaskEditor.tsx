@@ -7,6 +7,9 @@ import { Checklist } from './Checklist'
 import { Dialog } from './Dialog'
 import { Discussion } from './Discussion'
 import { TaskProperties } from './TaskProperties'
+import { Attachments, useAttachments, type FileActions } from './Attachments'
+import { ColumnField } from '../columns'
+import { descendants } from '../hierarchy'
 import './editor.css'
 
 interface Props {
@@ -18,14 +21,19 @@ interface Props {
   comments: Comment[]
   activities: Activity[]
   onClose: () => void
-  onSave: (input: TaskInput) => Promise<void>
-  onDelete: () => Promise<void>
-  onComment: (text: string) => Promise<void>
+  projectTasks: Task[]
+  files: FileActions
+  onSave: (input: TaskInput, original?: Task) => Promise<Task>
+  onSaved: () => void
+  onDelete: (id: string) => Promise<void>
+  onComment: (id: string, text: string) => Promise<void>
 }
 
 function initialDraft(project: Project, source: Partial<TaskInput>): TaskInput {
   return {
     projectId: project.id,
+    parentId: source.parentId ?? null,
+    customValues: source.customValues ?? {},
     cover: source.cover ?? null,
     title: source.title ?? '',
     description: source.description ?? '',
@@ -42,12 +50,12 @@ function initialDraft(project: Project, source: Partial<TaskInput>): TaskInput {
 const prompts = {
   delete: {
     title: 'Delete this task?',
-    text: 'The task, checklist, comments and activity will be permanently deleted.',
+    text: 'This deletes the task, files, checklist, comments and activity. Subtasks will become top-level tasks.',
     action: 'Delete task',
   },
   discard: {
     title: 'Discard changes?',
-    text: 'You will lose any unsaved edits and unposted comments.',
+    text: 'You will lose any unsaved edits, queued files and unposted comments.',
     action: 'Discard',
   },
   unposted: {
@@ -58,7 +66,7 @@ const prompts = {
 }
 
 export function TaskEditor({
-  task,
+  task: initialTask,
   defaults,
   project,
   members,
@@ -67,10 +75,21 @@ export function TaskEditor({
   activities,
   onClose,
   onSave,
+  onSaved,
+  files,
+  projectTasks,
   onDelete,
   onComment,
 }: Props) {
-  const [original] = useState(() => initialDraft(project, task ?? defaults))
+  const [task, setTask] = useState(initialTask)
+  const [original, setOriginal] = useState(() => initialDraft(project, task ?? defaults))
+  const attachments = useAttachments(
+    task?.attachments ?? [],
+    files,
+    user.verified || !user.verificationRequired,
+  )
+  const excluded = task ? descendants(projectTasks, task.id) : new Set<string>()
+  const parents = projectTasks.filter((t) => !excluded.has(t.id))
   const [draft, setDraft] = useState(original)
   const [pending, setPending] = useState('')
   const [comment, setComment] = useState('')
@@ -85,7 +104,12 @@ export function TaskEditor({
 
   function close() {
     if (busy) return
-    if (pending.trim() || comment.trim() || JSON.stringify(original) !== JSON.stringify(draft)) {
+    if (
+      pending.trim() ||
+      comment.trim() ||
+      attachments.changed ||
+      JSON.stringify(original) !== JSON.stringify(draft)
+    ) {
       setPrompt('discard')
     } else {
       onClose()
@@ -122,19 +146,35 @@ export function TaskEditor({
       setError('Enter a task title.')
       return
     }
-    void perform('save', () => onSave(input))
+    void perform('save', async () => {
+      const saved =
+        task && JSON.stringify(original) === JSON.stringify(input) ? task : await onSave(input, task)
+      if (attachments.changed) {
+        // If file storage fails, retry against the same saved task and version.
+        setTask(saved)
+        setOriginal(input)
+        setDraft(input)
+        setPending('')
+        await attachments.commit(saved.id)
+      }
+      onSaved()
+    })
   }
 
   function confirmAction() {
     setPrompt(null)
     if (prompt === 'discard') onClose()
-    if (prompt === 'delete') void perform('delete', onDelete)
+    if (prompt === 'delete' && task) void perform('delete', () => onDelete(task.id))
     if (prompt === 'unposted') save()
   }
 
   return createPortal(
     <>
-      <Dialog title={task ? 'Edit task ' + taskKey : 'New task'} onDismiss={close}>
+      <Dialog
+        title={task ? 'Edit task ' + taskKey : 'New task'}
+        onDismiss={close}
+        fileHandlers={busy ? undefined : attachments.handlers}
+      >
         <header className="te-header">
           <span className="te-dot" style={{ backgroundColor: project.color }} />
           <span className="te-project">{project.name}</span>
@@ -198,6 +238,7 @@ export function TaskEditor({
             <label className="te-description">
               Description
               <textarea
+                aria-label="Description"
                 placeholder="Add a description…"
                 rows={3}
                 maxLength={10000}
@@ -205,6 +246,23 @@ export function TaskEditor({
                 onChange={(event) => change({ description: event.target.value })}
               />
             </label>
+            <Attachments {...attachments.props} />
+            {!!project.columns?.length && (
+              <section className="te-custom" aria-label="Custom columns">
+                <h2>Custom columns</h2>
+                {project.columns.map((column) => (
+                  <ColumnField
+                    key={column.id}
+                    column={column}
+                    required={column.required && (!task || !!original.customValues?.[column.id])}
+                    value={draft.customValues?.[column.id] ?? ''}
+                    onChange={(value) =>
+                      change({ customValues: { ...draft.customValues, [column.id]: value } })
+                    }
+                  />
+                ))}
+              </section>
+            )}
             <Checklist
               items={draft.checklist}
               pending={pending}
@@ -219,22 +277,28 @@ export function TaskEditor({
               <Discussion
                 user={user}
                 members={members}
-                comments={comments}
-                activities={activities}
+                comments={comments.filter((c) => c.taskId === task.id)}
+                activities={activities.filter((c) => c.taskId === task.id)}
                 text={comment}
                 busy={!!busy}
                 onType={setComment}
                 onPost={() => {
                   if (!comment.trim()) return
                   void perform('comment', async () => {
-                    await onComment(comment.trim())
+                    await onComment(task.id, comment.trim())
                     setComment('')
                   })
                 }}
               />
             )}
           </div>
-          <TaskProperties project={project} draft={draft} members={members} onChange={change} />
+          <TaskProperties
+            project={project}
+            draft={draft}
+            members={members}
+            parents={parents}
+            onChange={change}
+          />
         </form>
 
         <footer className="te-footer">
@@ -265,7 +329,7 @@ export function TaskEditor({
             title="Save (Ctrl or ⌘ + Enter)"
             disabled={!!busy}
           >
-            {busy === 'save' ? 'Saving…' : task ? 'Save changes' : 'Create task'}
+            {busy === 'save' ? attachments.progress || 'Saving…' : task ? 'Save changes' : 'Create task'}
           </button>
         </footer>
       </Dialog>

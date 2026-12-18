@@ -1,0 +1,165 @@
+.te-files {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  font-size: 12px;
+  margin-top: -12px;
+}
+.te-dialog button.te-file-drop {
+  padding: 12px;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 450;
+  border: 1px dashed #cfd2e3;
+  border-radius: 9px;
+  color: var(--te-muted);
+}
+.te-files .te-file-drop strong,
+.te-file-drop svg {
+  color: var(--te-accent);
+  font-weight: 600;
+}
+.te-files .te-file-drop small {
+  margin-left: auto;
+  font-size: 11px;
+}
+.te-dialog button.te-file-drop:hover {
+  background: #f7f7ff;
+  border-color: var(--te-accent);
+}
+.te-files ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.te-file,
+.te-file-undo,
+.te-file-view header {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  padding: 6px 0;
+}
+.te-file + .te-file {
+  border-top: 1px solid var(--te-rule);
+}
+.te-file-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  height: 40px;
+  width: 44px;
+  background: #f0efff;
+  color: var(--te-accent);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.te-file-icon img {
+  width: 100%;
+  height: 40px;
+  object-fit: cover;
+}
+.te-file a {
+  text-decoration: none;
+  color: inherit;
+}
+.te-file .te-file-name,
+.te-file .te-file-name > span:last-child,
+.te-file-undo span {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  display: block;
+}
+.te-file .te-file-name {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.te-file-view strong,
+.te-file-name strong,
+.te-file-undo span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.te-file-name small {
+  color: var(--te-muted);
+  font-weight: 430;
+  font-size: 11.5px;
+}
+.te-file .te-file-download {
+  color: var(--te-muted);
+  padding: 6px;
+  display: flex;
+}
+.te-file a:hover,
+.te-file .te-file-name:hover,
+.te-file-undo button {
+  color: var(--te-accent);
+}
+.te-drop-overlay {
+  z-index: 5;
+  position: absolute;
+  inset: 10px;
+  background: #f6f5fff5;
+  border: 2px dashed var(--te-accent);
+  border-radius: 12px;
+  pointer-events: none;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  color: var(--te-accent);
+  font-size: 16px;
+  font-weight: 600;
+}
+.te-file-view {
+  border: 0;
+  border-radius: 13px;
+  padding: 0 16px 16px;
+  width: fit-content;
+  max-width: 94vw;
+  margin: auto;
+}
+.te-file-view::backdrop {
+  background: #15172b99;
+}
+.te-file-view header {
+  justify-content: space-between;
+}
+.te-file-view :is(img, video, audio) {
+  display: block;
+  max-width: min(100%, 88vw);
+  max-height: 76dvh;
+  margin: auto;
+  border-radius: 6px;
+}
+.te-custom {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+}
+.te-custom h2 {
+  grid-column: 1/-1;
+}
+@media (max-width: 760px) {
+  .te-files,
+  .te-custom {
+    margin: 14px 16px 0;
+    flex: none;
+  }
+  .te-dialog button.te-file-drop {
+    padding: 11px 9px;
+    gap: 4px;
+  }
+}
+@media (max-width: 410px) {
+  .te-file-drop small {
+    display: none;
+  }
+}

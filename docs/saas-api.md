@@ -16,7 +16,7 @@ Same-origin JSON under `/api`. Send `X-LeadsSync: 1` on mutations. A successful 
 - POST /forgot-password accepts `{email}` and gives the same successful response regardless of account existence when email is configured. Resets expire in 30 minutes.
 - POST /reset-password accepts `{token,password}` and ends all prior sessions. Prompt for login afterward.
 - POST /verify-email accepts `{token}` and confirms email without creating a session. Verification links expire in 24 hours.
-- POST /resend-verification accepts `{}` and requires an authenticated session. When `verificationRequired` is true, Account Holders must verify their email before creating invitations, approving requests or uploading a logo.
+- POST /resend-verification accepts `{}` and requires an authenticated session. When `verificationRequired` is true, customers must verify their email before uploading [task attachments](api.md#task-attachments). Account Holders also need verification to create invitations, approve requests or upload a logo.
 - POST /admin/setup accepts `{token,name,email,password}` and sets the session for the first and only Super Admin. Requires the server's one-time bootstrap secret. Public registration cannot claim this role.
 
 ## Account links
