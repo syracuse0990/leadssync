@@ -372,7 +372,7 @@ export function matches(task: Task, project: Project, query: string) {
   )
 }
 
-export function TaskRow({
+function TaskRow({
   task,
   project,
   member,

@@ -1,5 +1,28 @@
 import { expect, test } from '@playwright/test'
 
+test('Workspace groups Activity and Team on desktop and mobile', async ({ page }) => {
+  await page.goto('/#demo')
+  const nav = page.getByRole('navigation', { name: 'Workspace' })
+  const toggle = nav.getByTestId('workspace-navigation-toggle')
+  const group = nav.getByRole('group', { name: 'Workspace navigation' })
+  const activity = group.getByRole('button', { name: 'Activity' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(nav.getByRole('button', { name: /^(Activity|Team)$/ })).toHaveCount(0)
+  await toggle.click()
+  await activity.click()
+  await expect(page.getByRole('heading', { name: 'Activity', exact: true })).toBeVisible()
+  await expect(activity).toHaveAttribute('aria-current', 'page')
+  await toggle.click()
+  await expect(toggle).toHaveAccessibleName('Expand workspace navigation, current page: Activity')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await toggle.click()
+  await group.getByRole('button', { name: 'Team', exact: true }).click()
+  await expect(nav).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Team members' })).toBeVisible()
+})
+
 test('rank cards, move across columns, persist and filter the shared board', async ({ page }) => {
   await page.goto('/#demo')
   const source = page.getByRole('button', { name: 'Open Homepage hero concepts' })
@@ -80,6 +103,7 @@ test('invite a new team member and share comments between accounts', async ({
   await expect(page.getByText('Ready to review')).toBeVisible()
   await test.step('Only the account holder can suspend and restore a team member', async () => {
     await page.getByRole('button', { name: 'Close task' }).click()
+    await page.getByRole('button', { name: 'Expand workspace navigation' }).click()
     await page.getByRole('button', { name: 'Team', exact: true }).click()
     const members = page.getByRole('dialog', { name: 'Manage members' })
     const suspend = members.getByRole('button', { name: 'Suspend New member' })

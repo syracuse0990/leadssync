@@ -8,7 +8,7 @@ One repository holds two independently built applications. A single Rust service
 Browser
   React + TypeScript
     ProjectPage ─ Board / List / Timeline / Calendar
-    Dashboard, personal tasks, activity and TaskEditor
+    Dashboard, Workspace (Attendance / Activity / Team / Settings), TaskEditor
     useWorkspace
       ├── browser storage for the demo
       └── same-origin JSON for authenticated work

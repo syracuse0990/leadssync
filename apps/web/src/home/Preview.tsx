@@ -1,35 +1,60 @@
-import { useState, useRef, useLayoutEffect } from 'react'
+import { useState, useRef, useLayoutEffect, type ReactNode } from 'react'
 import {
-  Activity,
   ArrowDownUp,
   ArrowUpRight,
   CalendarDays,
   ChartNoAxesGantt,
-  CheckSquare,
   ChevronDown,
   Columns3,
   Ellipsis,
   Filter,
   Globe,
   LayoutDashboard,
+  LayoutGridPlus,
   List,
   Megaphone,
   Palette,
   Plus,
   Smartphone,
   Star,
-  Users,
 } from 'lucide-react'
 import { Board } from '../Board'
 import { Avatar } from '../shared'
 import { sampleWorkspace } from '../demo'
 import { CalendarView, ListView, TimelineView } from '../views'
+import '../sidebar-navigation.css'
 
 const views = { Board: Columns3, List, Timeline: ChartNoAxesGantt, Calendar: CalendarDays }
 type View = keyof typeof views
 const alt = { List: ListView, Timeline: TimelineView, Calendar: CalendarView }
-const nav = [LayoutDashboard, CheckSquare, Activity, Users]
 const projectIcons = [Globe, Smartphone, Palette, Megaphone]
+
+export function PreviewSidebar({ children }: { children: ReactNode }) {
+  return (
+    <div className="hp-navshot" aria-hidden="true">
+      <span className="hp-shotlogo">
+        <img width="29" src="/logo.svg" alt="" />
+        LeadsSync
+      </span>
+      <span>
+        <LayoutDashboard size={18} />
+        Dashboard
+      </span>
+      <div className="workspace-toggle">
+        <span className="workspace-tile">
+          <LayoutGridPlus size={18} />
+        </span>
+        <span className="workspace-caption">
+          Workspace
+          <small>Tools, reports &amp; settings</small>
+        </span>
+        <ChevronDown size={16} className="workspace-chevron" />
+      </div>
+      {children}
+    </div>
+  )
+}
+
 export function Preview({
   open,
   snapshot,
@@ -67,24 +92,7 @@ export function Preview({
   return (
     <div ref={frame}>
       <div className="hp-browser" style={{ zoom: scale }}>
-        <div className="hp-navshot" aria-hidden="true">
-          <span className="hp-shotlogo">
-            <img width="29" src="/logo.svg" alt="" />
-            LeadsSync
-          </span>
-          <span className="hp-orbit">
-            <span>O</span>Orbit Studio
-            <ChevronDown size={15} />
-          </span>
-          {['Dashboard', 'My tasks', 'Activity', 'Team'].map((label, i) => {
-            const Icon = nav[i]
-            return (
-              <span key={label}>
-                <Icon size={18} />
-                {label}
-              </span>
-            )
-          })}
+        <PreviewSidebar>
           <strong>
             Projects
             <Plus size={16} />
@@ -98,7 +106,7 @@ export function Preview({
               </span>
             )
           })}
-        </div>
+        </PreviewSidebar>
         <div className="hp-shotmain">
           <div className="hp-headshot" aria-hidden="true">
             <strong>{project.name}</strong>

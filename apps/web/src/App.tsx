@@ -3,9 +3,7 @@ import {
   Activity,
   Bell,
   CalendarCheck,
-  CheckSquare,
   ChevronRight,
-  ChevronsUpDown,
   CircleHelp,
   FolderClosed,
   Globe,
@@ -38,7 +36,6 @@ import {
   Help,
   ProjectForm,
   Settings as SettingsDialog,
-  TaskRow,
   Team,
   type Panel,
 } from './dialogs'
@@ -46,7 +43,7 @@ import { AuthPage, type AuthRoute } from './auth/AuthPage'
 import { AdminPage } from './admin/AdminPage'
 import { ManageMembers } from './admin/ManageMembers'
 import { Homepage } from './home/Homepage'
-import { WorkspaceIcon, VerificationNotice } from './account/Branding'
+import { VerificationNotice } from './account/Branding'
 import { TaskEditor } from './editor/TaskEditor'
 import { SidebarNavigationGroup } from './SidebarNavigationGroup'
 
@@ -71,14 +68,14 @@ function Attendance({ store }: { store: WorkspaceStore }) {
   )
 }
 
-type Section = 'Dashboard' | 'My tasks' | 'Activity' | 'Projects'
+const sections = ['Dashboard', 'Activity', 'Projects'] as const
+type Section = (typeof sections)[number]
 const projectIcons: Record<string, typeof Globe> = {
   web: Globe,
   app: Smartphone,
   brand: Palette,
   launch: Megaphone,
 }
-const navigation = { Dashboard: LayoutDashboard, 'My tasks': CheckSquare, Activity: Activity }
 
 type Route = AuthRoute | 'home' | 'app' | 'demo' | 'attendance'
 type WorkspaceView = { section: Section; projectId?: string }
@@ -88,7 +85,12 @@ function currentRoute(): AppRoute {
   const [key, token] = location.hash.slice(1).split('=')
   const page =
     authRoutes.includes(key) || ['app', 'demo', 'attendance'].includes(key) ? (key as Route) : 'home'
-  return { page, token, view: history.state?.view }
+  const view = history.state?.view
+  // Browser history can outlive a section removed in a newer release.
+  if (view && !sections.includes(view.section)) {
+    return { page, token, view: { section: 'Dashboard' } }
+  }
+  return { page, token, view }
 }
 
 export function App() {
@@ -185,7 +187,7 @@ function Workspace({
   change: (page: Route, replace?: boolean, view?: WorkspaceView) => void
 }) {
   const { data, demo, notify, refresh } = store
-  const { user, members, projects, tasks, workspace } = data
+  const { user, members, projects, workspace } = data
   const pref = workspace.id + '.'
   const [lastProject, select] = useLocalState(pref + 'selected', projects[0]?.id ?? '')
   const projectId = route.view?.projectId ?? lastProject
@@ -201,10 +203,6 @@ function Workspace({
   const unread = [...data.activities, ...data.comments].some(
     (e) => e.authorId !== user.id && e.createdAt > seen,
   )
-  const [includeDone, setIncludeDone] = useState(false)
-  const myTasks = tasks
-    .filter((t) => t.assigneeId === user.id && (includeDone || t.status !== 'done'))
-    .sort((a, b) => (a.dueDate ?? 'z').localeCompare(b.dueDate ?? 'z'))
   const page = section === 'Projects' && !project ? 'Dashboard' : section
   const title = page === 'Projects' ? project.name : page
   const visible = page === 'Projects'
@@ -341,56 +339,21 @@ function Workspace({
             <X size={19} />
           </button>
         </div>
-        <Popover
-          width={222}
-          label="Workspace menu"
-          align="left"
-          className="workspace-switch"
-          trigger={
-            <>
-              <WorkspaceIcon workspace={workspace} demo={demo} />
-              <span>
-                <strong>{workspace.name}</strong>
-                <small>
-                  {demo
-                    ? 'Demo workspace'
-                    : members.length + ' member' + (members.length !== 1 ? 's' : '')}
-                </small>
-              </span>
-              <ChevronsUpDown size={15} />
-            </>
-          }
-        >
-          {profileActions}
-        </Popover>
         <nav className="side-nav" aria-label="Workspace">
-          {(Object.keys(navigation) as (keyof typeof navigation)[]).map((name) => {
-            const Icon = navigation[name]
-            return (
-              <button
-                key={name}
-                title={name}
-                aria-current={page === name ? 'page' : undefined}
-                className={page === name ? 'selected' : ''}
-                onClick={() => {
-                  navigate(name)
-                  if (name === 'Activity') markRead(new Date().toISOString())
-                }}
-              >
-                <Icon />
-                <span>{name}</span>
-                {name === 'My tasks' && (
-                  <span className="badge">{myTasks.filter((t) => t.status !== 'done').length}</span>
-                )}
-              </button>
-            )
-          })}
-          <button title="Team" onClick={() => show('team')}>
-            <Users />
-            <span>Team</span>
+          <button
+            title="Dashboard"
+            aria-current={page === 'Dashboard' ? 'page' : undefined}
+            className={page === 'Dashboard' ? 'selected' : ''}
+            onClick={() => navigate('Dashboard')}
+          >
+            <LayoutDashboard />
+            <span>Dashboard</span>
           </button>
-          {!demo && (
-            <SidebarNavigationGroup userId={user.id} activeLabel={attendance ? 'Attendance' : ''}>
+          <SidebarNavigationGroup
+            userId={user.id}
+            activeLabel={page === 'Attendance' || page === 'Activity' ? page : ''}
+          >
+            {!demo && (
               <a
                 href="#attendance"
                 title="Attendance"
@@ -404,9 +367,25 @@ function Workspace({
                 <CalendarCheck />
                 <span>Attendance</span>
               </a>
-              {settingsButton}
-            </SidebarNavigationGroup>
-          )}
+            )}
+            <button
+              title="Activity"
+              aria-current={page === 'Activity' ? 'page' : undefined}
+              className={page === 'Activity' ? 'selected' : ''}
+              onClick={() => {
+                navigate('Activity')
+                markRead(new Date().toISOString())
+              }}
+            >
+              <Activity />
+              <span>Activity</span>
+            </button>
+            <button title="Team" onClick={() => show('team')}>
+              <Users />
+              <span>Team</span>
+            </button>
+            {!demo && settingsButton}
+          </SidebarNavigationGroup>
         </nav>
         <div className="projects-label">
           <span>Projects</span>
@@ -540,26 +519,6 @@ function Workspace({
               onOpenTask={open}
               onCreateProject={() => show('newProject')}
             />
-          </div>
-        )}
-        {page === 'My tasks' && (
-          <div className="section-area flow">
-            <div className="heading">
-              <h1>My tasks</h1>
-              <button className="secondary" onClick={() => setIncludeDone(!includeDone)}>
-                {includeDone ? 'Hide' : 'Show'} completed
-              </button>
-            </div>
-            {myTasks.map((t) => (
-              <TaskRow
-                key={t.id}
-                task={t}
-                project={projects.find((p) => p.id === t.projectId)!}
-                member={user}
-                open={() => open(t)}
-              />
-            ))}
-            {!myTasks.length && <p>Tasks assigned to you will appear here.</p>}
           </div>
         )}
         {page === 'Activity' && (

@@ -1,10 +1,11 @@
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import { ChevronDown, Globe } from 'lucide-react'
+import { Globe } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '../../styles.css'
 import '../home.css'
 import { chapters, chapterSeconds, roadmap } from '../chapters'
+import { PreviewSidebar } from '../Preview'
 import { BoardScene } from './BoardScene'
 import { DesignScene, MeetingScene } from './studio'
 import { AttendanceScene, AppsScene } from './work'
@@ -19,15 +20,7 @@ function Scene({ index, progress }: { index: number; progress: number }) {
   const { Icon, title } = roadmap[index - 1]
   return (
     <div className="film-shell">
-      <div className="hp-navshot">
-        <span className="hp-shotlogo">
-          <img width="29" src="/logo.svg" alt="" />
-          LeadsSync
-        </span>
-        <span className="hp-orbit">
-          <span>O</span>Orbit Studio
-          <ChevronDown size={15} />
-        </span>
+      <PreviewSidebar>
         <span>
           <Globe size={18} color="#7761e7" />
           Website Redesign
@@ -43,7 +36,7 @@ function Scene({ index, progress }: { index: number; progress: number }) {
             }
           </span>
         ))}
-      </div>
+      </PreviewSidebar>
       <div>
         <header className="film-title">
           <i>

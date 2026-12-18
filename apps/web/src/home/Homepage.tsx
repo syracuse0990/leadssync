@@ -64,7 +64,7 @@ const faq = [
   ],
   [
     'How do I invite my team?',
-    'After verifying your email, open Team and choose Invite members. Create a single-use invitation link and share it privately. It expires after seven days. Each email address belongs to one workspace.',
+    'After verifying your email, expand Workspace, open Team and choose Invite members. Create a single-use invitation link and share it privately. It expires after seven days. Each email address belongs to one workspace.',
   ],
   [
     'Does LeadsSync track activity on my computer?',

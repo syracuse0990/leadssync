@@ -2,7 +2,7 @@
 
 [Open LeadsSync](https://rust.leadstasker.online) · [Workflow benchmark](docs/benchmark.md) · [Architecture](docs/architecture.md) · [HTTP API](docs/api.md) · [Accounts and authentication](docs/saas-api.md) · [Capacity and retention](docs/limits.md) · [Operations](deploy/README.md)
 
-LeadsSync is a project workspace with a Rust API, PostgreSQL storage and a responsive React client. It includes a Kanban board, inline list editing, timeline, calendar, personal tasks, dashboard, activity feed and a [team attendance calendar](docs/attendance.md).
+LeadsSync is a project workspace with a Rust API, PostgreSQL storage and a responsive React client. It includes a Kanban board, inline list editing, timeline, calendar, dashboard, activity feed and a [team attendance calendar](docs/attendance.md).
 
 ## Try it
 
@@ -10,8 +10,8 @@ The [homepage](https://rust.leadstasker.online) offers an [interactive demo](htt
 
 1. Sign up with your name, email and password. Choose the account type and workspace name.
 2. Choose **New project** and add tasks. Confirm your email before inviting users or uploading a logo under **Settings**.
-3. From **Team**, create private invitations for new members. Each link can be used once within seven days. Members share access to all projects in the workspace. Each email belongs to one workspace.
-4. Expand **Workspace** and choose [Attendance](https://rust.leadstasker.online/#attendance) to view or plot shifts. The sidebar remembers your preference per user.
+3. Expand **Workspace** and open **Team** to create private invitations. Each link can be used once within seven days. Members share access to all projects in the workspace. Each email belongs to one workspace.
+4. Under **Workspace**, choose **Activity** for recent changes or [Attendance](https://rust.leadstasker.online/#attendance) to view or plot shifts. The sidebar remembers your preference per user.
 5. Returning users can [log in](https://rust.leadstasker.online/#login) or [request a reset](https://rust.leadstasker.online/#forgot).
 
 ### Roles

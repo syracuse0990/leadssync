@@ -5,16 +5,11 @@ import { request } from '../api'
 import { errorMessage, type WorkspaceStore } from '../workspace'
 import './branding.css'
 
-export function WorkspaceIcon({ workspace, demo }: { workspace: Snapshot['workspace']; demo: boolean }) {
+function WorkspaceIcon({ workspace }: { workspace: Snapshot['workspace'] }) {
   const [broken, fail] = useState<number>()
   return (
     <span className="workspace-icon">
-      {demo ? (
-        <svg viewBox="0 0 32 32" width="25" fill="none" stroke="currentColor" strokeWidth="2.2">
-          <ellipse cx="16" cy="16" rx="8" ry="12" transform="rotate(40 16 16)" />
-          <ellipse cx="16" cy="16" rx="8" ry="12" transform="rotate(-40 16 16)" />
-        </svg>
-      ) : workspace.logoVersion > 0 && broken !== workspace.logoVersion ? (
+      {workspace.logoVersion > 0 && broken !== workspace.logoVersion ? (
         <img
           src={'/api/workspace/logo?v=' + workspace.logoVersion}
           alt=""
@@ -103,7 +98,7 @@ export function LogoUpload({ store }: { store: WorkspaceStore }) {
   return (
     <div className="ls-brand-upload">
       <div>
-        <WorkspaceIcon workspace={workspace} demo={false} />
+        <WorkspaceIcon workspace={workspace} />
         <input
           hidden
           type="file"
