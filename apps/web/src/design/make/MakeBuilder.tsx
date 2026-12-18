@@ -15,7 +15,7 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react'
-import { request } from '../../api'
+import { useDeepSeek } from '../plugins/useDeepSeek'
 import { errorMessage } from '../../workspace'
 import type { Layer, Scene, Sheet } from '../types'
 import { paint, type Images } from '../render'
@@ -37,7 +37,6 @@ type Props = {
   close: () => void
 }
 const kinds = ['tracker', 'form', 'calculator'] as const
-type Provider = 'deepseek' | 'openai'
 type Versions = { spec: AppSpec; name: string }[]
 function saved(raw?: string) {
   if (raw)
@@ -96,8 +95,7 @@ export default function MakeBuilder({
   const [reset, restart] = useState(0)
   const [prompt, type] = useState('')
   const [target, choose] = useState('')
-  const [provider, select] = useState<Provider>('deepseek')
-  const [ready, init] = useState<{ openai: boolean; deepseek: boolean }>()
+  const ai = useDeepSeek(fileId, !demo)
   const [pending, wait] = useState(false)
   const [issue, fail] = useState('')
   const [refine, include] = useState(!!sheet.make)
@@ -116,22 +114,6 @@ export default function MakeBuilder({
     el.showModal()
     return () => el.close()
   }, [])
-  useEffect(() => {
-    if (demo) return
-    let active = true
-    void request<{ openai: boolean; deepseek: boolean }>('design/ai')
-      .then((options) => {
-        if (!active) return
-        init(options)
-        if (!options.deepseek) select('openai')
-      })
-      .catch((e) => {
-        if (active) fail(errorMessage(e))
-      })
-    return () => {
-      active = false
-    }
-  }, [demo])
   useEffect(() => {
     if (!dirty && !pending) return
     const prevent = (e: BeforeUnloadEvent) => {
@@ -165,12 +147,11 @@ export default function MakeBuilder({
     }
   }
   async function generate() {
-    if (!ready?.[provider] || pending || (!prompt.trim() && !selectedFrame)) return
+    if (!ai.ready || pending || (!prompt.trim() && !selectedFrame)) return
     wait(true)
     fail('')
     try {
-      const result = await request<AppSpec>('design/files/' + fileId + '/make', 'POST', {
-        provider,
+      const result = await ai.draft<AppSpec>('make', {
         prompt: prompt.trim() || 'Create a functional tool based on the attached design.',
         ...(refine ? { current: spec } : {}),
         ...(selectedFrame ? { image: reference(scene, selectedFrame, images) } : {}),
@@ -303,7 +284,7 @@ export default function MakeBuilder({
               </div>
               <div className="mk-section">
                 <h3>Build with AI</h3>
-                <label className="mk-brief">
+                <div className="mk-brief">
                   <textarea
                     aria-label="App prompt"
                     value={prompt}
@@ -317,29 +298,17 @@ export default function MakeBuilder({
                     }
                   />
                   <span>
-                    <select
-                      aria-label="Make AI provider"
-                      disabled={pending || demo}
-                      value={provider}
-                      onChange={(e) => select(e.target.value as Provider)}
-                    >
-                      <option disabled={ready && !ready.deepseek} value="deepseek">
-                        DeepSeek Flash
-                      </option>
-                      <option value="openai" disabled={ready && !ready.openai}>
-                        OpenAI
-                      </option>
-                    </select>
+                    <small>DeepSeek Flash</small>
                     <button
                       className="primary"
-                      disabled={pending || !ready?.[provider] || (!prompt.trim() && !selectedFrame)}
+                      disabled={pending || !ai.ready || (!prompt.trim() && !selectedFrame)}
                       onClick={() => void generate()}
                     >
                       {pending ? 'Building…' : 'Generate'}
                       <ArrowUp size={13} />
                     </button>
                   </span>
-                </label>
+                </div>
                 <label className="mk-field">
                   Reference frame
                   <select
@@ -366,17 +335,15 @@ export default function MakeBuilder({
                   />
                   Refine the current app
                 </label>
-                <p className="mk-help">
+                <p className="mk-help" role="status">
                   {demo
                     ? 'Sign in to use AI. Try a template and customize it here.'
-                    : ready && !ready[provider]
-                      ? 'No AI provider is configured. Templates still work.'
+                    : !ai.ready
+                      ? ai.notice + ' Templates still work.'
                       : 'Generate sends your prompt' +
                         (refine ? ', the app definition and sample data' : '') +
-                        (selectedFrame ? ', and a screenshot of this frame' : '') +
-                        ' to ' +
-                        (provider === 'openai' ? 'OpenAI' : 'DeepSeek') +
-                        '. Omit private data. Usage charges may apply.'}
+                        (selectedFrame ? ' and a screenshot of this frame' : '') +
+                        ' to DeepSeek Flash. Leave out private data. Usage charges may apply.'}
                 </p>
               </div>
               <div className="mk-section">

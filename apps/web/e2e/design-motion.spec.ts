@@ -38,13 +38,14 @@ test('AI motion sends only the prompt and provider, and requires an explicit cur
   await click('Plugins')
   await click('Motion')
   await click('Generate with AI')
-  await modal.getByLabel('Motion AI provider').selectOption('openai')
+  await expect(modal.getByText(/Only your prompt goes to DeepSeek Flash/)).toBeVisible()
+  await expect(modal.getByLabel('Motion AI provider')).toHaveCount(0)
   const prompt = 'Ease in from the right.'
   await modal.getByLabel('Motion prompt').fill(prompt)
   expect(calls).toHaveLength(0)
   await click('Generate')
   await expect(button('Apply keyframes')).toBeVisible()
-  expect(calls).toEqual([{ prompt, provider: 'openai' }])
+  expect(calls).toEqual([{ prompt, provider: 'deepseek' }])
   await expect(button('Export MP4')).toBeDisabled()
   // An unrelated change to the current track invalidates the previous AI suggestion.
   await click('Add keyframe')

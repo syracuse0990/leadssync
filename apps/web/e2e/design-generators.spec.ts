@@ -48,7 +48,9 @@ test('a wireframe and imported HTML remain editable without running embedded cod
   await expect(button('Select Email address')).toBeVisible()
 })
 
-test('screenshot generation sends an explicit brief and inserts only after review', async ({ page }) => {
+test('AI Designer requires DeepSeek for wireframes and screenshot layouts and inserts only after review', async ({
+  page,
+}) => {
   expect(
     (
       await page.request.post('/api/register', {
@@ -62,7 +64,8 @@ test('screenshot generation sends an explicit brief and inserts only after revie
       })
     ).ok(),
   ).toBe(true)
-  await page.route('**/api/design/ai', (r) => r.fulfill({ json: { openai: true, deepseek: true } }))
+  let available = false
+  await page.route('**/api/design/ai', (r) => r.fulfill({ json: { openai: true, deepseek: available } }))
   const requests: unknown[] = []
   await page.route('**/api/design/files/*/generate', (r) => {
     requests.push(r.request().postDataJSON())
@@ -90,6 +93,25 @@ test('screenshot generation sends an explicit brief and inserts only after revie
   const { button, dialog } = await start(page, false)
   await button('Plugins').click()
   await button('AI Designer').click()
+  await dialog.getByLabel('Describe one screen').fill('A single sign-in screen')
+  await expect(dialog.getByText(/DeepSeek Flash is unavailable/)).toBeVisible()
+  await expect(button('Generate preview')).toBeDisabled()
+  await expect(dialog.getByRole('combobox', { name: 'Provider' })).toHaveCount(0)
+  await button('All plugins').click()
+  available = true
+  await button('AI Designer').click()
+  await expect(dialog.getByText(/attached screenshot to DeepSeek Flash/)).toBeVisible()
+  await dialog.getByRole('combobox', { name: 'Output' }).selectOption('wireframe')
+  await dialog.getByLabel('Describe one screen').fill('A single sign-in screen')
+  await button('Generate preview').click()
+  await expect(button('Insert design')).toBeEnabled()
+  expect(requests.shift()).toEqual({
+    provider: 'deepseek',
+    mode: 'wireframe',
+    width: 390,
+    prompt: 'A single sign-in screen',
+  })
+  await dialog.getByRole('combobox', { name: 'Output' }).selectOption('design')
   await dialog.getByLabel('Describe one screen').fill('Simple profile screen')
   await dialog.locator('input[type=file]').setInputFiles('public/valley.webp')
   await expect(dialog.getByAltText('Reference screenshot')).toBeVisible()

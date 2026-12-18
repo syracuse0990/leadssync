@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::{Provider, check_reference, complete, provider};
+use super::{ChatProvider, Provider, check_reference, complete, provider};
 use crate::{
     ApiError, App, Result,
     auth::Actor,
@@ -42,7 +42,7 @@ const INVALID: ApiError = ApiError(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Request {
-    provider: Provider,
+    provider: ChatProvider,
     prompt: String,
     image: Option<String>,
     current: Option<Value>,
@@ -54,7 +54,10 @@ pub(super) async fn generate(
     Path(file): Path<Uuid>,
     Json(request): Json<Request>,
 ) -> Result<Json<Spec>> {
-    let body = complete(&app, &actor, file, request.provider, || payload(request)).await?;
+    let body = complete(&app, &actor, file, Provider::Chat(request.provider), || {
+        payload(request)
+    })
+    .await?;
     Ok(Json(parse(&body)?))
 }
 
@@ -79,7 +82,7 @@ fn payload(request: Request) -> Result<Value> {
         instruction["current"] = json!(current);
     }
     let user = provider::reference(&instruction.to_string(), request.image.as_deref());
-    Ok(provider::chat(request.provider, INSTRUCTIONS, user, 3600))
+    Ok(provider::chat(INSTRUCTIONS, user, 3600))
 }
 
 fn parse(body: &[u8]) -> Result<Spec> {

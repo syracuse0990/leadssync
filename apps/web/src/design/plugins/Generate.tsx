@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { LoaderCircle, Sparkles, X } from 'lucide-react'
-import { request } from '../../api'
+import { useDeepSeek } from './useDeepSeek'
 import { errorMessage } from '../../workspace'
 import type { PluginProps } from './context'
 import { Preview } from './Preview'
@@ -13,8 +13,6 @@ const samples = [
   'A dashboard with a sales chart, KPIs and recent orders',
   'A travel app with a search bar, destinations and prices',
 ]
-type Providers = { openai: boolean; deepseek: boolean }
-type Provider = keyof Providers
 async function screenshot(file: File) {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024)
     throw Error('Choose a PNG, JPEG or WebP up to 10 MB.')
@@ -40,8 +38,7 @@ async function screenshot(file: File) {
 export default function Generate({ tool, page, rows, center, insert, demo, fileId }: PluginProps) {
   const AI = tool === 'ai'
   const [mode, setMode] = useState(AI ? 'design' : 'wireframe')
-  const [provider, choose] = useState<Provider>('deepseek')
-  const [providers, setProviders] = useState<Providers>()
+  const ai = useDeepSeek(fileId, AI && !demo)
   const [prompt, type] = useState('')
   const [image, attach] = useState('')
   const [loading, read] = useState(false)
@@ -53,23 +50,23 @@ export default function Generate({ tool, page, rows, center, insert, demo, fileI
   const [title, rename] = useState(titles[0])
   const [action, label] = useState(actions[0])
   const [count, number] = useState(4)
-  useEffect(() => {
-    if (!AI || demo) return
-    let live = true
-    void request<Providers>('design/ai')
-      .then((p) => {
-        if (live) {
-          setProviders(p)
-          if (!p.deepseek) choose('openai')
-        }
-      })
-      .catch((e) => {
-        if (live) fail(errorMessage(e))
-      })
-    return () => {
-      live = false
-    }
-  }, [demo, AI])
+  const frameSize = (
+    <label className="dsp-field" style={{ flex: 1 }}>
+      Frame size
+      <select
+        disabled={pending}
+        value={width}
+        onChange={(e) => {
+          setWidth(+e.target.value)
+          preview(undefined)
+        }}
+      >
+        <option value={390}>Phone · 390 px</option>
+        <option value={820}>Tablet · 820 px</option>
+        <option value={1440}>Desktop · 1440 px</option>
+      </select>
+    </label>
+  )
   const layout = AI
     ? draft
     : wireframe(
@@ -95,15 +92,14 @@ export default function Generate({ tool, page, rows, center, insert, demo, fileI
     }
   }
   async function generate() {
-    if (!providers?.[provider] || pending || loading) return
+    if (!ai.ready || pending || loading) return
     wait(true)
     fail('')
     preview(undefined)
     try {
-      const result = await request<Drawing>('design/files/' + fileId + '/generate', 'POST', {
+      const result = await ai.draft<Drawing>('generate', {
         prompt: prompt.trim() || 'Reconstruct the supplied screen as editable layers.',
         mode,
-        provider,
         width,
         ...(image ? { image } : {}),
       })
@@ -129,21 +125,6 @@ export default function Generate({ tool, page, rows, center, insert, demo, fileI
           {AI ? (
             <>
               <div className="dsp-line">
-                <label className="dsp-field" style={{ flex: 1 }}>
-                  Provider
-                  <select
-                    value={provider}
-                    disabled={pending}
-                    onChange={(e) => choose(e.target.value as Provider)}
-                  >
-                    <option value="deepseek" disabled={providers && !providers.deepseek}>
-                      DeepSeek Flash
-                    </option>
-                    <option value="openai" disabled={providers && !providers.openai}>
-                      OpenAI
-                    </option>
-                  </select>
-                </label>
                 <label className="dsp-field">
                   Output
                   <select
@@ -158,6 +139,7 @@ export default function Generate({ tool, page, rows, center, insert, demo, fileI
                     <option value="wireframe">Wireframe</option>
                   </select>
                 </label>
+                {frameSize}
               </div>
               <label className="dsp-field">
                 Describe one screen
@@ -263,23 +245,9 @@ export default function Generate({ tool, page, rows, center, insert, demo, fileI
                   />
                 </label>
               )}
+              {frameSize}
             </>
           )}
-          <label className="dsp-field">
-            Frame size
-            <select
-              disabled={pending}
-              value={width}
-              onChange={(e) => {
-                setWidth(+e.target.value)
-                preview(undefined)
-              }}
-            >
-              <option value={390}>Phone · 390 px</option>
-              <option value={820}>Tablet · 820 px</option>
-              <option value={1440}>Desktop · 1440 px</option>
-            </select>
-          </label>
           {AI && (
             <>
               {demo ? (
@@ -287,22 +255,19 @@ export default function Generate({ tool, page, rows, center, insert, demo, fileI
                   Sign in with a verified account to generate a design. Wireframe Designer also works in
                   the demo.
                 </p>
-              ) : providers && !providers[provider] ? (
-                <p className="dsp-muted">
-                  No AI providers configured. Use Wireframe Designer to start locally.
+              ) : !ai.ready ? (
+                <p className="dsp-muted" role="status">
+                  {ai.notice} Wireframe Designer works locally.
                 </p>
               ) : (
                 <p className="dsp-muted">
-                  Generate sends your prompt and any attached screenshot to{' '}
-                  {provider === 'deepseek' ? 'DeepSeek' : 'OpenAI'}. Leave out private data. Provider
-                  usage may incur charges.
+                  Generate sends your prompt and any attached screenshot to DeepSeek Flash. Leave out
+                  private data. Usage charges may apply.
                 </p>
               )}
               <button
                 className="primary"
-                disabled={
-                  demo || !providers?.[provider] || pending || loading || (!prompt.trim() && !image)
-                }
+                disabled={!ai.ready || pending || loading || (!prompt.trim() && !image)}
                 onClick={() => void generate()}
               >
                 <Sparkles size={15} />{' '}

@@ -188,6 +188,26 @@ async fn linked_designs_and_images_preserve_scope_even_after_project_removal(db:
     member.check("PUT", &mirror, frame.clone(), 409).await;
     member.check("DELETE", &mirror, Value::Null, 409).await;
     let generate = format!("{path}/generate");
+    let images = format!("{path}/images/generate");
+    let image_request =
+        json!({"prompt":"A yellow sun","size":"1024x1024","quality":"low","transparent":false});
+    guest
+        .check("POST", &images, image_request.clone(), 401)
+        .await;
+    member
+        .check("POST", &images, image_request.clone(), 503)
+        .await;
+    for (field, value) in [
+        ("prompt", " "),
+        ("provider", "openai"),
+        ("model", "other"),
+        ("quality", "max"),
+        ("size", "auto"),
+    ] {
+        let mut invalid = image_request.clone();
+        invalid[field] = json!(value);
+        member.check("POST", &images, invalid, 422).await;
+    }
     let motion = format!("{path}/motion");
     let make = format!("{path}/make");
     let make_request = json!({"provider":"deepseek","prompt":"Build a request tracker"});
@@ -196,10 +216,19 @@ async fn linked_designs_and_images_preserve_scope_even_after_project_removal(db:
     let mut bad_reference = make_request.clone();
     bad_reference["image"] = json!("https://example.test/image.jpeg");
     member.check("POST", &make, bad_reference, 422).await;
-    let animation = json!({"provider":"openai","prompt":"Bounce twice"});
+    let animation = json!({"provider":"deepseek","prompt":"Bounce twice"});
     guest.check("POST", &motion, animation.clone(), 401).await;
-    member.check("POST", &motion, animation, 503).await;
+    member.check("POST", &motion, animation.clone(), 503).await;
     let brief = json!({"provider":"deepseek","mode":"wireframe","width":390,"prompt":"Profile"});
+    for (route, request) in [
+        (&generate, &brief),
+        (&motion, &animation),
+        (&make, &make_request),
+    ] {
+        let mut invalid = request.clone();
+        invalid["provider"] = json!("openai");
+        member.check("POST", route, invalid, 422).await;
+    }
     guest.check("GET", "design/ai", Value::Null, 401).await;
     guest.check("POST", &generate, brief.clone(), 401).await;
     assert_eq!(
@@ -281,6 +310,10 @@ async fn linked_designs_and_images_preserve_scope_even_after_project_removal(db:
         client.check("GET", &mirror, Value::Null, 404).await;
         client.check("PUT", &mirror, frame.clone(), 404).await;
         client.check("POST", &generate, brief.clone(), 404).await;
+        client
+            .check("POST", &images, image_request.clone(), 404)
+            .await;
+        client.check("POST", &motion, animation.clone(), 404).await;
         client.check("POST", &make, make_request.clone(), 404).await;
         upload(client, &group, PNG, 404).await;
     }

@@ -1,6 +1,6 @@
 # AI design drafts
 
-AI generation is optional. The editor can still create, edit and export local designs without a key. The browser requests a draft on an explicit user action. LeadsSync sends the typed brief, output instructions, relevant settings and any attached image to the chosen provider. Refining a Make app also sends the included app definition and example records. Leave sensitive information out of the prompt, references and sample data. The API does not send the full design document or user identity.
+AI generation is optional. The editor can still create, edit and export local designs without a key. The browser requests a draft on an explicit user action. LeadsSync sends the typed brief, output instructions, relevant settings and any attached image to the provider assigned to that operation. Refining a Make app also sends the included app definition and example records. Leave sensitive information out of the prompt, references and sample data. The API does not send the full design document or user identity.
 
 ## Server configuration
 
@@ -9,7 +9,7 @@ The Rust API reads the following at startup. Configure either provider or both.
 | Provider | systemd credential | Local environment variable | Model |
 | --- | --- | --- | --- |
 | DeepSeek | `deepseek.key` | `DEEPSEEK_API_KEY` | [deepseek-flash](https://api-docs.deepseek.com/guides/vision/) |
-| OpenAI | `openai.key` | `OPENAI_API_KEY` | [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) |
+| OpenAI | `openai.key` | `OPENAI_API_KEY` | [gpt-image-2.6-sunburst](https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst) |
 
 Use a root-readable secret file for each enabled provider. On Linux add only the matching `LoadCredential` lines to a drop-in for the LeadsSync API service.
 
@@ -19,7 +19,7 @@ LoadCredential=deepseek.key:/etc/leadssync/deepseek.key
 LoadCredential=openai.key:/etc/leadssync/openai.key
 ```
 
-After a unit change run `systemctl daemon-reload` and restart `leadssync-api`. To rotate a key, replace the protected file and restart the API. Keep keys out of source control, command arguments, client-side variables and logs. Each provider uses a fixed HTTPS Chat Completions endpoint. The API supplies the credential and JSON through a private stdin pipe to the system curl executable, disables user curl configuration and does not follow redirects. Allow a proxy timeout over 46 seconds on the generation path. The existing 256 KiB body limit is sufficient.
+After a unit change run `systemctl daemon-reload` and restart `leadssync-api`. To rotate a key, replace the protected file and restart the API. Keep keys out of source control, command arguments, client-side variables and logs. DeepSeek handles all structured drafts through Chat Completions. OpenAI handles only PNG generation through the Images API. Each endpoint and model is fixed in Rust. A missing key disables its tools. The API supplies the credential and JSON through a private stdin pipe to the system curl executable, disables user curl configuration and does not follow redirects. The API allows 45 seconds for DeepSeek and 180 seconds for Sunburst. The LeadsSync proxy allows 200 seconds for design file requests. The existing 256 KiB body limit is sufficient.
 
 ## API
 
@@ -27,7 +27,7 @@ All routes require an active signed-in customer account. Generation also checks 
 
 - `GET /api/design/ai` returns `{"openai":true,"deepseek":true}` when both credentials are configured. These booleans do not test billing or provider availability.
 - `POST /api/design/files/{id}/motion` accepts `{"provider":"deepseek","prompt":"Bounce up twice and settle."}` with the normal mutation header. This call sends only the text instruction and server-defined output format. The response holds 2–12 keyframes in `keys`. Times run from 0 through 1000 relative to the page duration. The browser previews the suggestion before the user replaces a layer's track. Motion uses the same provider and rate limits as screen generation.
-- `POST /api/design/files/{id}/generate` accepts JSON with the normal `X-LeadsSync: 1` header. Both `design` and `wireframe` modes produce an editable layout. Use `openai` or `deepseek` as the provider.
+- `POST /api/design/files/{id}/generate` accepts JSON with the normal `X-LeadsSync: 1` header. Both `design` and `wireframe` modes produce an editable layout. The `generate`, `motion` and `make` routes accept only `"provider":"deepseek"`.
 
 ```json
 {
@@ -38,9 +38,24 @@ All routes require an active signed-in customer account. Generation also checks 
 }
 ```
 
-The prompt accepts 1–2,000 characters and width must be an integer from 240 to 1,920 px. Optional `image` accepts one inline JPEG data URL of up to 180,000 characters. Remote image URLs are rejected. Both the [DeepSeek vision guide](https://api-docs.deepseek.com/guides/vision/) and [OpenAI image input guide](https://developers.openai.com/api/docs/guides/images-vision) describe this input format.
+The prompt accepts 1–2,000 characters and width must be an integer from 240 to 1,920 px. Optional `image` accepts one inline JPEG data URL of up to 180,000 characters. Remote image URLs are rejected. A screenshot is input for [DeepSeek vision](https://api-docs.deepseek.com/guides/vision/) when creating editable layers or a Make draft.
 
 A successful response contains `name`, `height`, `background` and `layers`. Each layer carries an allowed `kind` (`rect`, `ellipse`, `text`), name, bounds (`x`, `y`, `w`, `h`) and hex fill. Shapes may include a radius. Text carries plain text, font size and numeric weight. The API discards unknown fields, excludes unsupported layer types and bounds coordinates. It rejects empty, truncated or oversized designs. The returned draft has no file identifiers or external actions. Inserting it into a document uses the normal editor save and undo flow.
+
+## Generate a PNG
+
+`POST /api/design/files/{id}/images/generate` requires `X-LeadsSync: 1`. The API sends a text prompt and generation settings to [OpenAI Images](https://developers.openai.com/api/docs/guides/image-generation). Neither the workspace document nor a screenshot is included.
+
+```json
+{
+  "prompt": "An indigo paper airplane icon with folded edges",
+  "size": "1024x1024",
+  "quality": "medium",
+  "transparent": true
+}
+```
+
+Use a prompt of 1–2,000 characters, size `1024x1024`, `1536x1024` or `1024x1536`, quality `low`, `medium` or `high`, and a boolean for transparency. Provider and model overrides are rejected. The server checks the PNG signature, dimensions, decoded rows and file size up to 10 MiB. The response contains an `image` field with a PNG data URL. Only **Insert image** uploads the chosen PNG through the regular private design asset endpoint.
 
 ## Make an interactive app
 
@@ -79,7 +94,7 @@ The server rejects unsupported structures, malformed arithmetic and truncated re
 
 ## Cost and failure handling
 
-Per API process, both providers and all three generation routes share limits of 6 attempts per minute and 60 per rolling 24 hours per workspace. Across all workspaces the limits are 20 per minute and 300 per rolling 24 hours. Up to four requests may run concurrently. Screen and Make generation allow 3,600 completion tokens and motion allows 1,600. The provider reply limit is 128 KiB. Failures after contacting a provider count toward the limits. There is no automatic retry or automatic transfer to another provider.
+Per API process, both providers and all four generation routes share limits of 6 attempts per minute and 60 per rolling 24 hours per workspace. Across all workspaces the limits are 20 per minute and 300 per rolling 24 hours. Up to four requests may run concurrently. Screen and Make generation allow 3,600 completion tokens and motion allows 1,600. The provider reply limit is 128 KiB for structured drafts and 14 MiB for the encoded image response. Failures after contacting a provider count toward the limits. There is no automatic retry or automatic transfer to another provider.
 
 These limits reset at service restart. Use provider billing controls and enforce shared limits if running multiple API replicas. The service keeps only workspace IDs and timestamps for rate limiting. Provider-side data handling follows the chosen provider's policies.
 

@@ -39,6 +39,7 @@ The [TypeScript contract](../apps/web/src/design/types.ts) defines three respons
 | PUT `/design/files/{id}/mirror/{room}` | `{page, frame}` | Publish a screen for the current presenter |
 | GET `/design/files/{id}/mirror/{room}` | None | `{screen: {page, frame} \| null}` |
 | DELETE `/design/files/{id}/mirror/{room}` | None | Stop broadcasting |
+| POST `/design/files/{id}/images/generate` | [Sunburst generation request](design-ai.md#generate-a-png) | One PNG data URL for review |
 | POST `/design/files/{id}/make` | [AI draft request](design-ai.md) | Validated interactive app definition |
 | POST `/design/projects/{id}/images?name=FILENAME` | URL-encoded filename and raw image bytes with the matching content type | `{id}` |
 | GET `/design/projects/{id}/images/{imageId}` | None | Private image bytes. A single valid byte range returns 206. |

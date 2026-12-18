@@ -54,8 +54,8 @@ Signed-out demo files live in this browser. Use **Open preview** for a second ta
 ## Build an interactive app with Make
 
 1. Select **Make** in the editor. Start with **Tracker**, **Form** or **Calculator**. Try moving a sample project through the board, submitting feedback or editing hours in a quote.
-2. For AI generation, describe what should work, optionally choose a **Reference frame**, then select a provider and press **Generate**. For example, try “Create a QA tracker with a bug title, severity, owner, due date and status. Show three sample bugs.” Choosing only a frame also works. The layout uses built-in controls.
-3. Use **Refine the current app** for follow-up requests. **Generate** sends the prompt, any chosen frame screenshot and, when refining, the definition and sample records to the selected provider. Leave private data out. [AI usage limits and configuration](design-ai.md) apply. The signed-out demo supports manual templates.
+2. For AI generation, describe what should work, optionally choose a **Reference frame**, then press **Generate**. For example, try “Create a QA tracker with a bug title, severity, owner, due date and status. Show three sample bugs.” Choosing only a frame also works. The layout uses built-in controls.
+3. Use **Refine the current app** for follow-up requests. **Generate** sends the prompt, any chosen frame screenshot and, when refining, the definition and sample records to DeepSeek Flash. Leave private data out. [AI usage limits and configuration](design-ai.md) apply. The signed-out demo supports manual templates.
 4. **Customize** the title, colors, button, fields and choices. Calculators use numeric field IDs in a formula like `hours * rate + expenses`. Choose **Apply changes** to try a revision. Use undo, redo or the session history to compare versions. Check both phone and desktop previews.
 5. **Save app** stores one definition and its sample data on this design page. Add a page to keep a second app. When saved, choose **Preview app** for a private link and QR code, or **Open app** in Present. **Reset** restores the examples. Inputs and responses are temporary for each preview. No external submissions, production records, generated scripts or public hosting are involved.
 
@@ -73,6 +73,7 @@ Open a file and click **Plugins** next to Present, or press **Shift P**. Search 
 | Tool | How to use it |
 | --- | --- |
 | Wireframe Designer | Choose a sign-in screen, dashboard, product listing, profile or landing page. Set the frame size, adjust labels and insert a frame of editable layers. Works without AI. |
+| Image generator | Describe a photo, illustration or icon. Choose a size, quality and optional transparent background. OpenAI GPT Image 2.6 Sunburst generates one PNG. Download the preview or choose **Insert image** to store it as a private image layer. |
 | AI Designer | Describe one screen or attach a screenshot. Choose Wireframe or UI design, then generate and review a draft. Insert it beside the existing frames. Images and icons may become simple shapes. |
 | HTML to Design | Paste a snippet or try the example. Preview common inline styles and insert editable shapes and text. Scripts and stylesheets are ignored and images become placeholders. Import works locally with pasted markup. |
 | Motion | Select a layer, use a preset or edit keyframes, then preview and export. See below. |
@@ -95,6 +96,6 @@ Open a file and click **Plugins** next to Present, or press **Shift P**. Search 
 2. Move the playhead and change position, rotation, opacity or scale to set a keyframe. Choose easing for the movement into that keyframe. Use up to 80 keys per layer. **Generate with AI** can suggest keyframes for a text instruction. Review them before applying. **Present** plays saved motion during the prototype.
 3. Export locally as silent MP4 (24 fps, up to 1,280 px on the long side), looping GIF (12 fps, 640 px) or animated SVG (1,920 px). MP4 requires H.264 encoding support in the browser. SVG preserves vector shapes and embeds rasterized text and photos.
 
-AI requires a signed-in account with file access and email verification where enabled. Choose DeepSeek Flash or OpenAI. Generate sends the prompt and, in AI Designer, an optional attached screenshot. Avoid confidential data. Each generation may incur provider charges. Review the preview and insert or apply it explicitly. The [AI setup guide](design-ai.md) covers processing and usage limits.
+AI requires a signed-in account with file access and email verification where enabled. **Image generator** sends only your prompt and image settings to OpenAI. **AI Designer**, including wireframes and screenshot references, **Motion** and **Make** use DeepSeek Flash. The editor keeps each tool on its assigned provider. Avoid confidential data. Each generation may incur provider charges. Review the preview and insert or apply it explicitly. The [AI setup guide](design-ai.md) covers processing and usage limits.
 
 LeadsSync does not import or export Figma files. For storage, permissions and deployment details see the [Design service](design.md).

@@ -2,7 +2,7 @@ use super::*;
 
 fn brief() -> Brief {
     Brief {
-        provider: Provider::DeepSeek,
+        provider: ChatProvider::DeepSeek,
         mode: Mode::Wireframe,
         width: 390,
         prompt: "Confirm booking".into(),
@@ -35,10 +35,26 @@ fn briefs_accept_only_bounded_prompts_widths_and_inline_jpegs() {
     for width in [0, 239, 1921, u16::MAX] {
         assert!(Brief { width, ..brief() }.validate().is_err());
     }
-    let mut input = json!({"mode":"wireframe", "prompt":"hello", "provider":"openai", "width":640});
+    let mut input =
+        json!({"mode":"wireframe", "prompt":"hello", "provider":"deepseek", "width":640});
     assert!(serde_json::from_value::<Brief>(input.clone()).is_ok());
     input["model"] = json!("another-model");
     assert!(serde_json::from_value::<Brief>(input).is_err());
+}
+
+#[test]
+fn chat_routes_reject_other_providers_before_generating_anything() {
+    for provider in ["openai", "gpt-image-2.6-sunburst", "other"] {
+        let request = json!({"provider":provider,"prompt":"Make an illustration"});
+        assert!(serde_json::from_value::<MotionBrief>(request.clone()).is_err());
+        assert!(serde_json::from_value::<make::Request>(request.clone()).is_err());
+        for mode in ["wireframe", "design"] {
+            let mut brief = request.clone();
+            brief["mode"] = json!(mode);
+            brief["width"] = json!(390);
+            assert!(serde_json::from_value::<Brief>(brief).is_err());
+        }
+    }
 }
 
 #[test]

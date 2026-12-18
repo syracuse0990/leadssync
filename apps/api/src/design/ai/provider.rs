@@ -8,14 +8,37 @@ use tokio::{
     time::timeout,
 };
 
-use super::{Brief, Mode, Provider};
+use super::{Brief, ChatProvider, Mode, Provider};
 use crate::{ApiError, Result};
 
 const UNAVAILABLE: ApiError = ApiError(
     StatusCode::BAD_GATEWAY,
     "Could not reach the AI provider. Please try again later.",
 );
-const MAX_RESPONSE: usize = 128 * 1024;
+
+struct Transport {
+    endpoint: &'static str,
+    seconds: u64,
+    max_response: usize,
+}
+
+impl Provider {
+    fn transport(self) -> Transport {
+        match self {
+            Self::Chat(ChatProvider::DeepSeek) => Transport {
+                endpoint: "https://api.deepseek.com/chat/completions",
+                seconds: 45,
+                max_response: 128 * 1024,
+            },
+            Self::Sunburst => Transport {
+                endpoint: "https://api.openai.com/v1/images/generations",
+                seconds: 180,
+                // One base64-encoded PNG (10 MiB decoded) plus JSON metadata.
+                max_response: 14 * 1024 * 1024,
+            },
+        }
+    }
+}
 
 pub(super) fn credential(name: &str, variable: &str) -> Option<String> {
     let value = env::var_os("CREDENTIALS_DIRECTORY")
@@ -50,7 +73,7 @@ pub(super) fn payload(brief: &Brief) -> Value {
     };
     let instruction = format!("{INSTRUCTIONS}\n{style} Width: {} px.", brief.width);
     let user = reference(brief.prompt.trim(), brief.image.as_deref());
-    chat(brief.provider, &instruction, user, 3600)
+    chat(&instruction, user, 3600)
 }
 
 pub(super) fn reference(prompt: &str, image: Option<&str>) -> Value {
@@ -63,25 +86,14 @@ pub(super) fn reference(prompt: &str, image: Option<&str>) -> Value {
     }
 }
 
-pub(super) fn chat(provider: Provider, instruction: &str, user: Value, tokens: u16) -> Value {
-    let mut body = json!({
+pub(super) fn chat(instruction: &str, user: Value, tokens: u16) -> Value {
+    json!({
+        "model":"deepseek-flash",
+        "thinking":{"type":"disabled"},
+        "max_tokens": tokens,
         "messages":[{"role":"system","content":instruction}, {"role":"user","content":user}],
         "response_format":{"type":"json_object"},
-    });
-    match provider {
-        Provider::DeepSeek => {
-            body["model"] = json!("deepseek-flash");
-            body["thinking"] = json!({"type":"disabled"});
-            body["max_tokens"] = json!(tokens);
-        }
-        Provider::OpenAI => {
-            body["model"] = json!("gpt-5.4-mini");
-            body["reasoning_effort"] = json!("none");
-            body["store"] = json!(false);
-            body["max_completion_tokens"] = json!(tokens);
-        }
-    }
-    body
+    })
 }
 
 // Only two quoted config lines go to stdin. JSON serialization protects quotes,
@@ -95,7 +107,7 @@ fn config(key: &str, body: Value) -> Result<String> {
     ))
 }
 
-async fn transfer(endpoint: &str, config: &str) -> io::Result<Vec<u8>> {
+async fn transfer(transport: Transport, config: &str) -> io::Result<Vec<u8>> {
     #[cfg(windows)]
     let mut cmd = Command::new("curl.exe");
     #[cfg(not(windows))]
@@ -115,14 +127,14 @@ async fn transfer(endpoint: &str, config: &str) -> io::Result<Vec<u8>> {
             "--connect-timeout",
             "5",
             "--max-time",
-            "45",
+            &transport.seconds.to_string(),
             "--header",
             "Content-Type: application/json",
             "--config",
             "-",
             "--write-out",
             "%{http_code}",
-            endpoint,
+            transport.endpoint,
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -137,27 +149,30 @@ async fn transfer(endpoint: &str, config: &str) -> io::Result<Vec<u8>> {
         .stdout
         .take()
         .ok_or(io::ErrorKind::BrokenPipe)?
-        .take(MAX_RESPONSE as u64 + 1)
+        .take(transport.max_response as u64 + 1)
         .read_to_end(&mut output)
         .await?;
-    if output.len() > MAX_RESPONSE || !child.wait().await?.success() {
+    if output.len() > transport.max_response || !child.wait().await?.success() {
         return Err(io::ErrorKind::InvalidData.into());
     }
     Ok(output)
 }
 
-fn parse(output: &[u8]) -> Result<Vec<u8>> {
-    let (body, code) = output.split_at(output.len().checked_sub(3).ok_or(UNAVAILABLE)?);
+fn parse(mut output: Vec<u8>) -> Result<Vec<u8>> {
+    let len = output.len().checked_sub(3).ok_or(UNAVAILABLE)?;
     // Never pass raw provider errors to logs or the browser.
-    match code {
-        b"200" => Ok(body.to_vec()),
+    match &output[len..] {
+        b"200" => {
+            output.truncate(len);
+            Ok(output)
+        }
         b"401" | b"402" | b"403" => Err(ApiError(
             StatusCode::BAD_GATEWAY,
             "The provider refused this request. Ask the administrator to check access and credits.",
         )),
         b"429" => Err(ApiError(
             StatusCode::TOO_MANY_REQUESTS,
-            "The provider reached its limit. Try another provider or try again later.",
+            "The provider reached its limit. Try again later.",
         )),
         b"400" | b"422" => Err(ApiError(
             StatusCode::BAD_GATEWAY,
@@ -168,16 +183,16 @@ fn parse(output: &[u8]) -> Result<Vec<u8>> {
 }
 
 pub(super) async fn generate(key: &str, provider: Provider, payload: Value) -> Result<Vec<u8>> {
-    let endpoint = match provider {
-        Provider::OpenAI => "https://api.openai.com/v1/chat/completions",
-        Provider::DeepSeek => "https://api.deepseek.com/chat/completions",
-    };
+    let transport = provider.transport();
     let input = config(key, payload)?;
-    let output = timeout(Duration::from_secs(46), transfer(endpoint, &input))
-        .await
-        .map_err(|_| UNAVAILABLE)?
-        .map_err(|_| UNAVAILABLE)?;
-    parse(&output)
+    let output = timeout(
+        Duration::from_secs(transport.seconds + 1),
+        transfer(transport, &input),
+    )
+    .await
+    .map_err(|_| UNAVAILABLE)?
+    .map_err(|_| UNAVAILABLE)?;
+    parse(output)
 }
 
 #[cfg(test)]
@@ -201,18 +216,35 @@ mod tests {
     fn provider_errors_never_expose_content() {
         for code in ["400", "401", "402", "403", "429", "500"] {
             let output = format!("sensitive provider reply{code}");
-            let err = parse(output.as_bytes()).err().unwrap();
+            let err = parse(output.into_bytes()).err().unwrap();
             assert!(!err.1.contains("sensitive"));
         }
     }
 
     #[test]
-    fn each_provider_has_a_fixed_model_and_bounded_output() {
-        for provider in [Provider::OpenAI, Provider::DeepSeek] {
+    fn chat_and_image_generation_have_distinct_endpoints_and_limits() {
+        let chat = Provider::Chat(ChatProvider::DeepSeek).transport();
+        assert_eq!(chat.endpoint, "https://api.deepseek.com/chat/completions");
+        assert_eq!(chat.max_response, 128 * 1024);
+        assert_eq!(chat.seconds, 45);
+        let image = Provider::Sunburst.transport();
+        assert_eq!(
+            image.endpoint,
+            "https://api.openai.com/v1/images/generations"
+        );
+        assert_eq!(image.max_response, 14 * 1024 * 1024);
+        assert_eq!(image.seconds, 180);
+        assert_eq!(parse(b"reply200".to_vec()).unwrap(), b"reply");
+        assert!(parse(vec![0]).is_err());
+    }
+
+    #[test]
+    fn screen_generation_keeps_screenshot_input_on_deepseek() {
+        for mode in [Mode::Design, Mode::Wireframe] {
             let image = "data:image/jpeg;base64,/9j/Adn/2Q==";
             let body = payload(&Brief {
-                provider,
-                mode: Mode::Design,
+                provider: ChatProvider::DeepSeek,
+                mode,
                 width: 640,
                 prompt: "Sign in".into(),
                 image: Some(image.into()),
@@ -220,18 +252,9 @@ mod tests {
             assert_eq!(body["messages"][1]["content"][1]["image_url"]["url"], image);
             assert_eq!(body["response_format"]["type"], "json_object");
             assert!(body.get("tools").is_none());
-            match provider {
-                Provider::OpenAI => {
-                    assert_eq!(body["model"], "gpt-5.4-mini");
-                    assert_eq!(body["max_completion_tokens"], 3600);
-                    assert_eq!(body["store"], false);
-                }
-                Provider::DeepSeek => {
-                    assert_eq!(body["model"], "deepseek-flash");
-                    assert_eq!(body["max_tokens"], 3600);
-                    assert_eq!(body["thinking"]["type"], "disabled");
-                }
-            }
+            assert_eq!(body["model"], "deepseek-flash");
+            assert_eq!(body["max_tokens"], 3600);
+            assert_eq!(body["thinking"]["type"], "disabled");
         }
     }
 }

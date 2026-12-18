@@ -7,6 +7,7 @@ import {
   CodeXml,
   Contrast,
   Film,
+  ImagePlus,
   Images,
   LayoutDashboard,
   LetterText,
@@ -29,13 +30,14 @@ import type { PluginProps } from './context'
 import './plugins.css'
 
 const imports = import.meta.glob<{ default: ComponentType<PluginProps> }>(
-  './{Assets,Styles,Motion,Generate,Html}.tsx',
+  './{Assets,Styles,Motion,Generate,ImageGenerator,Html}.tsx',
 )
 const plugin = (id: string) => lazy(imports['./' + id + '.tsx'])
 const asset = plugin('Assets'),
   style = plugin('Styles'),
   motion = plugin('Motion'),
   generate = plugin('Generate'),
+  imageGenerator = plugin('ImageGenerator'),
   html = plugin('Html')
 const groups = ['Create', 'Assets', 'Effects', 'Workflow'] as const
 const tools = [
@@ -55,7 +57,16 @@ const tools = [
     Sparkles,
     generate,
     0,
-    'codia ai design openai deepseek',
+    'codia ai design deepseek',
+  ],
+  [
+    'image',
+    'Image generator',
+    'Create a PNG with OpenAI Sunburst',
+    ImagePlus,
+    imageGenerator,
+    0,
+    'openai gpt-image-2.6-sunburst ai photos artwork generate images transparent',
   ],
   ['html', 'HTML to Design', 'Turn markup into layers', CodeXml, html, 0, 'web'],
   [
@@ -113,6 +124,15 @@ export default function Plugins(props: Omit<PluginProps, 'tool'>) {
   const view = useRef<HTMLDialogElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const search = useRef<HTMLInputElement>(null)
+  const generating = useRef(false)
+  function canLeave() {
+    return (
+      !generating.current ||
+      window.confirm(
+        'Leave image generation? You will lose the preview and OpenAI may still charge for this request.',
+      )
+    )
+  }
   const [message, inform] = useState('')
   const [last, remember] = useState(() => {
     try {
@@ -132,6 +152,8 @@ export default function Plugins(props: Omit<PluginProps, 'tool'>) {
     if (active) view.current?.querySelector('button')?.focus()
   }, [active])
   function choose(id?: string) {
+    if (!canLeave()) return
+    generating.current = false
     inform('')
     open(id)
     if (id) {
@@ -182,7 +204,13 @@ export default function Plugins(props: Omit<PluginProps, 'tool'>) {
             {props.picked.length === 1 ? props.picked[0].name : props.picked.length + ' selected'}
           </small>
         )}
-        <button onClick={props.close} aria-label="Close plugins" className="icon-btn">
+        <button
+          onClick={() => {
+            if (canLeave()) props.close()
+          }}
+          aria-label="Close plugins"
+          className="icon-btn"
+        >
           <X size={19} />
         </button>
       </header>
@@ -200,7 +228,15 @@ export default function Plugins(props: Omit<PluginProps, 'tool'>) {
               </p>
             }
           >
-            <Tool key={active} {...props} tool={current[0]} notify={inform} />
+            <Tool
+              key={active}
+              {...props}
+              tool={current[0]}
+              notify={inform}
+              onGenerating={(busy) => {
+                generating.current = busy
+              }}
+            />
           </Suspense>
         ) : (
           <div className="dsp-home">
@@ -263,7 +299,7 @@ export default function Plugins(props: Omit<PluginProps, 'tool'>) {
               Reopen {previous[1]} <ArrowUpRight size={13} />
             </button>
           ) : (
-            <span>16 built-in tools</span>
+            <span>{tools.length} built-in tools</span>
           )}
           <span className="spacer" />
           <SquareDashed size={14} /> Shift P

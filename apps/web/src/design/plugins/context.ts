@@ -14,6 +14,7 @@ export interface PluginProps {
   place: (file: File) => Promise<void>
   close: () => void
   notify: (text: string) => void
+  onGenerating?: (busy: boolean) => void
   center: Point
   demo: boolean
   fileId: string

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { request } from '../../../api'
+import { useDeepSeek } from '../useDeepSeek'
 import { errorMessage } from '../../../workspace'
 import type { Layer } from '../../types'
 import { END, parseMotion, renderTime, type Keyframe, type Clip } from './timeline'
 
-type Options = { deepseek: boolean; openai: boolean }
 type Props = {
   layer: Layer
   clip: Clip
@@ -42,8 +41,7 @@ function Proposal({ clip, layer, keys }: { clip: Clip; layer: Layer; keys: Keyfr
 }
 
 export function MotionAssistant({ layer, clip, fileId, disabled, accept }: Props) {
-  const [options, setup] = useState<Options>()
-  const [provider, choose] = useState<keyof Options>('deepseek')
+  const ai = useDeepSeek(fileId)
   const [prompt, type] = useState('')
   const [pending, wait] = useState(false)
   const [error, fail] = useState('')
@@ -52,30 +50,13 @@ export function MotionAssistant({ layer, clip, fileId, disabled, accept }: Props
   // layer or its timing also invalidates the result, including in-flight work.
   const signature = JSON.stringify([layer, clip.duration])
   const stale = draft && draft.signature !== signature
-  useEffect(() => {
-    let active = true
-    void request<Options>('design/ai')
-      .then((o) => {
-        if (!active) return
-        setup(o)
-        if (!o.deepseek) choose('openai')
-        if (!o.deepseek && !o.openai) fail('No AI provider is available for this workspace.')
-      })
-      .catch((e) => {
-        if (active) fail(errorMessage(e))
-      })
-    return () => {
-      active = false
-    }
-  }, [])
   async function generate() {
-    if (!options?.[provider] || pending || disabled || !prompt.trim()) return
+    if (!ai.ready || pending || disabled || !prompt.trim()) return
     wait(true)
     preview(undefined)
     fail('')
     try {
-      const result = await request<{ keys: unknown }>('design/files/' + fileId + '/motion', 'POST', {
-        provider,
+      const result = await ai.draft<{ keys: unknown }>('motion', {
         prompt: prompt.trim(),
       })
       const keys = parseMotion(JSON.stringify(result?.keys))
@@ -88,7 +69,6 @@ export function MotionAssistant({ layer, clip, fileId, disabled, accept }: Props
       wait(false)
     }
   }
-  const name = provider === 'deepseek' ? 'DeepSeek Flash' : 'OpenAI'
   return (
     <div className="ds-motion-ai">
       {draft && !stale ? (
@@ -120,27 +100,15 @@ export function MotionAssistant({ layer, clip, fileId, disabled, accept }: Props
             maxLength={2000}
             aria-label="Motion prompt"
           />
-          <p>
-            Only your prompt goes to {name}. Provider usage charges may apply. Leave out private data.
+          <p role="status">
+            {ai.notice ||
+              'Only your prompt goes to DeepSeek Flash. Leave out private data. Usage charges may apply.'}
           </p>
           <div className="ds-motion-line">
-            <select
-              aria-label="Motion AI provider"
-              value={provider}
-              disabled={!options || pending || disabled}
-              onChange={(e) => choose(e.target.value as keyof Options)}
-            >
-              <option disabled={!options?.deepseek} value="deepseek">
-                DeepSeek Flash
-              </option>
-              <option disabled={!options?.openai} value="openai">
-                OpenAI
-              </option>
-            </select>
             <button
               type="button"
               className="primary"
-              disabled={!options?.[provider] || !prompt.trim() || pending || disabled}
+              disabled={!ai.ready || !prompt.trim() || pending || disabled}
               onClick={generate}
             >
               {pending ? 'Generating…' : 'Generate'}

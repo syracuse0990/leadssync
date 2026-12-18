@@ -1,5 +1,6 @@
 //! Only the explicit brief, its optional reference image and a user-supplied
 //! app definition go to the provider. Generating a draft never mutates a file.
+mod image;
 mod layout;
 mod make;
 mod motion;
@@ -31,6 +32,10 @@ pub(super) fn routes() -> Router<App> {
     Router::new()
         .route("/api/design/ai", get(available))
         .route("/api/design/files/{id}/generate", post(generate))
+        .route(
+            "/api/design/files/{id}/images/generate",
+            post(image::generate),
+        )
         .route("/api/design/files/{id}/motion", post(keyframes))
         .route("/api/design/files/{id}/make", post(make::generate))
 }
@@ -104,11 +109,19 @@ impl Budget {
     }
 }
 
+// Existing clients name the chat provider explicitly. Only DeepSeek is valid,
+// including for requests that contain reference screenshots.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Provider {
+enum ChatProvider {
     DeepSeek,
-    OpenAI,
+}
+
+// Constructed by the route, never deserialized from user input.
+#[derive(Clone, Copy)]
+enum Provider {
+    Chat(ChatProvider),
+    Sunburst,
 }
 
 #[derive(Deserialize)]
@@ -121,7 +134,7 @@ enum Mode {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Brief {
-    provider: Provider,
+    provider: ChatProvider,
     mode: Mode,
     width: u16,
     prompt: String,
@@ -171,7 +184,7 @@ async fn generate(
     Path(file): Path<Uuid>,
     Json(brief): Json<Brief>,
 ) -> Result<Json<layout::Draft>> {
-    let body = complete(&app, &actor, file, brief.provider, || {
+    let body = complete(&app, &actor, file, Provider::Chat(brief.provider), || {
         brief.validate()?;
         Ok(provider::payload(&brief))
     })
@@ -182,7 +195,7 @@ async fn generate(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MotionBrief {
-    provider: Provider,
+    provider: ChatProvider,
     prompt: String,
 }
 
@@ -192,7 +205,7 @@ async fn keyframes(
     Path(file): Path<Uuid>,
     Json(brief): Json<MotionBrief>,
 ) -> Result<Json<motion::Track>> {
-    let body = complete(&app, &actor, file, brief.provider, || {
+    let body = complete(&app, &actor, file, Provider::Chat(brief.provider), || {
         check_text(
             brief.prompt.trim(),
             1,
@@ -200,7 +213,6 @@ async fn keyframes(
             "Describe the motion in up to 2,000 characters.",
         )?;
         Ok(provider::chat(
-            brief.provider,
             motion::INSTRUCTIONS,
             json!(brief.prompt.trim()),
             1600,
@@ -221,14 +233,16 @@ async fn complete(
     super::can_edit(app, actor, file).await?;
     let payload = build()?;
     let ai = &app.ai;
-    let key = match provider {
-        Provider::OpenAI => ai.openai.as_deref(),
-        Provider::DeepSeek => ai.deepseek.as_deref(),
-    }
-    .ok_or(ApiError(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "This AI provider is not configured. Choose another provider.",
-    ))?;
+    let (key, missing) = match provider {
+        Provider::Sunburst => (
+            ai.openai.as_deref(),
+            "OpenAI image generation is not configured.",
+        ),
+        Provider::Chat(ChatProvider::DeepSeek) => {
+            (ai.deepseek.as_deref(), "DeepSeek is not configured.")
+        }
+    };
+    let key = key.ok_or(ApiError(StatusCode::SERVICE_UNAVAILABLE, missing))?;
     let draft = {
         let _permit = ai.active.try_acquire().map_err(|_| BUSY)?;
         ai.attempts

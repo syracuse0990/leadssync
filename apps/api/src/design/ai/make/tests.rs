@@ -39,7 +39,7 @@ fn refinements_and_provider_outputs_share_the_whitelist() {
     assert_eq!(output["records"][0]["hours"], "3.5");
     assert_eq!(output["fields"][2]["options"], json!([]));
     let brief = Request {
-        provider: Provider::OpenAI,
+        provider: ChatProvider::DeepSeek,
         prompt: "  Add a cost field  ".into(),
         current: Some(input),
         image: Some("data:image/jpeg;base64,/9j/Adn/2Q==".into()),
@@ -52,8 +52,8 @@ fn refinements_and_provider_outputs_share_the_whitelist() {
         content[1]["image_url"]["url"],
         "data:image/jpeg;base64,/9j/Adn/2Q=="
     );
-    assert_eq!(body["store"], false);
-    assert_eq!(body["max_completion_tokens"], 3600);
+    assert_eq!(body["model"], "deepseek-flash");
+    assert_eq!(body["max_tokens"], 3600);
     assert!(body.get("tools").is_none());
 }
 
@@ -142,7 +142,7 @@ fn formulas_must_use_numeric_fields_and_bounded_decimal_arithmetic() {
 #[test]
 fn invalid_inputs_are_rejected_before_provider_access() {
     let make = || Request {
-        provider: Provider::DeepSeek,
+        provider: ChatProvider::DeepSeek,
         prompt: "Build an intake form".into(),
         current: None,
         image: None,
@@ -175,7 +175,7 @@ fn invalid_inputs_are_rejected_before_provider_access() {
     }
     assert!(
         serde_json::from_value::<Request>(
-            json!({"provider":"openai","prompt":"test","model":"other"})
+            json!({"provider":"deepseek","prompt":"test","model":"other"})
         )
         .is_err()
     );

@@ -140,6 +140,8 @@ test('Make sends only the chosen frame, refines a draft and opens a working save
   const first = 'Use this layout to price tickets at $12 each.'
   await prompt.fill(first)
   await reference.selectOption({ index: 1 })
+  await expect(make.getByLabel('Make AI provider')).toHaveCount(0)
+  await expect(make.getByText(/screenshot of this frame to DeepSeek Flash/)).toBeVisible()
   expect(requests).toHaveLength(0)
   await button(make, 'Generate').click()
   await expect(result).toHaveText('24.00')
@@ -152,6 +154,7 @@ test('Make sends only the chosen frame, refines a draft and opens a working save
   ])
   await expect(reference).toHaveValue('')
   await expect(make.getByLabel('Refine the current app')).toBeChecked()
+  await expect(make.getByText(/app definition and sample data to DeepSeek Flash/)).toBeVisible()
   const second = 'Change the price per ticket to $9.'
   await prompt.fill(second)
   await button(make, 'Generate').click()
