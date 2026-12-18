@@ -1,0 +1,107 @@
+# LeadsSync API
+
+The Rust workspace builds one Axum service, `leadssync-api`. See the
+[HTTP contract](../../docs/api.md), [SaaS account routes](../../docs/saas-api.md)
+and [client types](../web/src/types.ts).
+See [capacity and retention](../../docs/limits.md) for public deployment limits.
+
+## Local development
+
+Use Rust 1.94+ and a dedicated local PostgreSQL database with a role that owns
+its schema. The binary runs its embedded SQLx migrations before accepting
+traffic. Create new numbered migrations for schema changes. Editing a migration
+that has already run breaks checksum verification.
+
+Run these commands from the repository root in PowerShell. Replace the
+example database URL with the credentials for your development database.
+
+```powershell
+$env:DATABASE_URL = 'postgresql://leadssync:password@127.0.0.1:5432/leadssync'
+$env:COOKIE_SECURE = 'false'
+cargo run --locked -p leadssync-api
+```
+
+Use a same-origin proxy for the web client. The backend listens on
+`127.0.0.1:4178` by default. Set `BIND_ADDR` to change it.
+`GET /api/health` also checks database connectivity.
+
+## Deployment
+
+- Keep the database local to the service. This build connects to Postgres
+  through a local socket or loopback TCP without database TLS.
+- Terminate HTTPS on the local proxy and pass `/api` through unchanged.
+  Preserve `Origin`, append the direct client IP to `X-Forwarded-For` and
+  leave cross-origin requests disabled. Set `APP_ORIGIN` to the exact
+  browser origin, including the scheme and any non-default port, without
+  a trailing slash.
+- Keep `COOKIE_SECURE` at its default value of `true` for HTTPS.
+  Sessions expire after 14 days or on logout. Owner-issued invite links
+  expire in seven days and are consumed once, on successful registration.
+  Anyone with the link can join, so send it privately.
+- Login, signup, administrator setup and email operations share a limit of
+  20 attempts per minute per client IP
+  within one process. A semaphore caps concurrent password operations at two.
+  If you add replicas, enforce a shared limit at the ingress as well.
+- The API uses at most six PostgreSQL connections per process. A workspace
+  read uses one repeatable-read transaction. Large teams should plan to
+  paginate task history and comments before increasing workspace volume.
+- An unused initial setup URL includes a one-time 256-bit token. Set
+  `ADMIN_SETUP_HASH` to the hex SHA-256 digest of the token's 64-character
+  lowercase hex representation. The initial setup route is closed by
+  default and becomes unusable once the first Super Admin exists. Use
+  a dedicated address for this account. No existing user is promoted.
+- Supply SMTP and object credentials through the service manager. Without
+  email configured, public signup still works locally and forgot-password
+  returns 503. In a configured deployment, an unverified Account Holder can
+  begin work immediately but must verify before issuing invitations or
+  uploading a workspace logo. Existing accounts start with verification
+  pending and can request a link on demand.
+- Email dispatch is asynchronous. Up to 32 in-process jobs can be pending
+  with two simultaneous deliveries. Each recipient can request one link per
+  purpose per minute. Only the latest link for each purpose works. Jobs are
+  transient across service restarts, so a user may need to request another
+  link. See the [OWASP guidance on recovery](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+  for background on generic recovery responses and single-use links.
+
+## Verification
+
+```powershell
+cargo fmt --all --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+```
+
+For full integration testing point `DATABASE_URL` at an **isolated test
+cluster** with a test administrator that can create and drop databases,
+then run `cargo test --locked -- --include-ignored`. SQLx creates a temporary
+database, applies the migrations and runs the HTTP router against it. Tests
+cover registration, permissions, tenant boundaries, invite redemption,
+task ordering, version conflicts, comments, deletion, upgrade compatibility,
+administrator setup, suspension, recovery and session revocation. The tests
+use a private in-memory message sink for email operations.
+
+## Code map
+
+| Module | Responsibility |
+| --- | --- |
+| `main.rs` | Process startup, routing, request policy and shutdown |
+| `auth.rs` | Accounts, sessions, invites, rate limiting and the authenticated user extractor |
+| `accounts.rs` | Platform account directory, team administration and suspension history |
+| `recovery.rs` | Email verification, recovery links and credential rotation |
+| `delivery.rs` | Provider transport and email formatting |
+| `branding.rs` | Workspace-specific image validation, re-encoding and storage |
+| `workspace.rs` | Workspace settings and consistent reads across collections |
+| `projects.rs` | Project metadata and owner-only project deletion |
+| `tasks.rs` | Task validation, numbering, ordering, revisions, comments and activity |
+| `error.rs` | Shared field checks and HTTP error mapping |
+| `limits.rs` | Transactional capacity checks and activity retention |
+| `tests.rs`, `tests/saas.rs` | HTTP policy and PostgreSQL integration tests |
+
+The authenticated session determines the workspace for every action.
+Composite foreign keys also prevent references to records outside that
+workspace. A project row holds the next task number. Assigning a number,
+writing a task and recording its activity share one transaction. Moving
+to another project assigns a number in that project. Sorting uses numeric
+`rank`, with the task number and ID as tie breakers. An edit must supply the
+version originally read. A concurrent change returns HTTP 409 so the client
+can reload before retrying.

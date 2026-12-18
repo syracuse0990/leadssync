@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300">
+<defs>
+<linearGradient id="back" x2="1" y2="1"><stop stop-color="#f8d7c5"/><stop offset="1" stop-color="#eda082"/></linearGradient>
+<linearGradient id="front" x2="1" y2="1"><stop stop-color="#fffaf5"/><stop offset="1" stop-color="#ffe7d9"/></linearGradient>
+<filter id="s" x="-50%" y="-60%" width="200%" height="240%"><feDropShadow dx="-3" dy="13" stdDeviation="11" flood-color="#74351e" flood-opacity=".3"/></filter>
+</defs>
+<path fill="url(#back)" d="M0 0h640v300H0z"/>
+<g transform="rotate(-13 300 145)" filter="url(#s)">
+ <rect x="-14" y="15" width="210" height="245" rx="14" fill="#ef6a4c"/>
+ <path d="M6 142a85 85 0 1 0 170 0a85 85 0 0 0-170 0M38 142a53 53 0 1 1 106 0a53 53 0 0 1-106 0" fill="#ffc2ab" fill-rule="evenodd"/>
+ <rect x="424" y="33" width="212" height="308" rx="12" fill="#57251e"/>
+ <circle cx="524" cy="155" r="90" fill="#f98256"/><circle cx="560" cy="145" r="55" fill="#febb87"/>
+</g>
+<g filter="url(#s)" transform="rotate(-11 315 155)">
+<rect x="145" y="35" width="320" height="239" rx="15" fill="url(#front)"/>
+<text x="166" y="169" fill="#44231f" style="font: 600 136px Georgia,serif;letter-spacing:-10px">Aa</text>
+<path stroke="#d7bfb2" stroke-width="2" d="M166 187h278"/>
+<rect x="169" y="205" width="49" height="45" rx="8" fill="#452421"/><rect x="225" y="205" width="49" height="45" rx="8" fill="#a13e35"/><rect x="281" y="205" width="49" height="45" rx="8" fill="#f96f47"/><rect x="337" y="205" width="49" height="45" rx="8" fill="#ffa977"/><rect x="393" y="205" width="49" height="45" rx="8" fill="#ffd4b7"/>
+<g fill="#a37969"><rect x="363" y="80" width="80" height="6" rx="3"/><rect x="363" y="95" width="57" height="6" rx="3"/><rect x="363" y="110" width="70" height="6" rx="3"/></g></g></svg>

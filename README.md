@@ -1,0 +1,81 @@
+# LeadsSync
+
+[Open LeadsSync](https://rust.leadstasker.online) · [Workflow benchmark](docs/benchmark.md) · [Architecture](docs/architecture.md) · [HTTP API](docs/api.md) · [Accounts and authentication](docs/saas-api.md) · [Capacity and retention](docs/limits.md) · [Operations](deploy/README.md)
+
+LeadsSync is a project workspace with a Rust API, PostgreSQL storage and a responsive React client. It includes a Kanban board, inline list editing, timeline, calendar, personal tasks, dashboard and activity feed.
+
+## Try it
+
+The [homepage](https://rust.leadstasker.online) offers an [interactive demo](https://rust.leadstasker.online/#demo) and a [two-step signup](https://rust.leadstasker.online/#signup). Changes to the demo remain in the current browser. Signup starts an empty workspace for an individual, group or company.
+
+1. Sign up with your name, email and password. Choose the account type and workspace name.
+2. Choose **New project** and add tasks. Confirm your email before inviting users or uploading a logo under **Settings**.
+3. From **Team**, create private invitations for new members. Each link can be used once within seven days. Members share access to all projects in the workspace. Each email belongs to one workspace.
+4. Returning users can [log in](https://rust.leadstasker.online/#login) or [request a reset](https://rust.leadstasker.online/#forgot).
+
+### Roles
+
+| Role | What it controls |
+| --- | --- |
+| Super Admin | Reviews customer registrations and member lists, suspends and reactivates workspaces, and sees the access audit log. Customer tasks and discussions are outside this console. |
+| Account Holder | Owns a customer workspace. Manages branding and team access. Can create and delete projects. |
+| User | Joins an existing account via invitation. Works with projects, tasks, comments and checklists. |
+
+**First Super Admin** uses a private one-time setup link. On the installation computer, open `%LOCALAPPDATA%\LeadsSync\Set up LeadsSync Super Admin.url`. Pick a dedicated email address that has not already been registered. Regular signup always creates a customer account. See [operations](deploy/README.md) for recovery and credential handling.
+
+Use **Ctrl K** or **⌘ K** to find a task across projects. Use **C** inside a project to add a task. Move work by dragging a card or using its actions menu. Choose **Manual order** to rank cards.
+
+## Local development
+
+Use Node.js 24, npm, stable Rust 1.94 or later and a dedicated PostgreSQL 16+ database. The examples below use PowerShell. The app runs on Vite and Axum, independent of the local WAMP installation. The repository's root .htaccess denies direct access through Apache when overrides are enabled. Serve only the compiled web assets in production.
+
+1. Create a local database and role using your own PostgreSQL administrator. The following example connects to the default local PostgreSQL port and prompts for passwords.
+
+```powershell
+$pg = 'C:\Program Files\PostgreSQL\18\bin'
+& "$pg\createuser.exe" -U postgres --pwprompt leadssync_dev
+& "$pg\createdb.exe" -U postgres --owner=leadssync_dev leadssync_dev
+```
+
+2. In the project root, set the development connection URL with the new role's URL-encoded password. Use HTTP cookies only for local development. The binary runs the embedded migrations on startup.
+
+```powershell
+$env:DATABASE_URL = 'postgresql://leadssync_dev:REPLACE_ME@127.0.0.1:5432/leadssync_dev'
+$env:COOKIE_SECURE = 'false'
+cargo run --locked -p leadssync-api
+```
+
+3. In a second terminal, start Vite. Open [the local site](http://127.0.0.1:5173). Vite proxies requests under `/api` to the API on port 4178.
+
+```powershell
+Set-Location apps/web
+npm.cmd ci
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+## Verification
+
+From the repository root, run the Rust checks. The [API guide](apps/api/README.md) explains how to run the full PostgreSQL integration suite with an isolated test cluster.
+
+```powershell
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+```
+
+Run the frontend checks from `apps/web`. Playwright uses installed Chrome and creates test accounts. Point the local app at a disposable development database. The browser suite refuses remote targets.
+
+```powershell
+npm.cmd run lint
+npm.cmd test
+npm.cmd run build
+npm.cmd run e2e -- --workers=1
+```
+
+The Super Admin browser test requires a fresh disposable local database. Generate a random 32-byte value encoded as 64 lowercase hex digits. Supply its SHA-256 digest as `ADMIN_SETUP_HASH` in the local API process and the raw hex string as `TEST_SETUP_TOKEN` only to the browser test process. Never reuse the live setup link for testing. Local registration works with SMTP disabled. The Rust tests use a private delivery sink for reset and verification links.
+
+The deployment serves the built files under `apps/web/dist` and the Linux Rust binary. No source trees, local credentials, test databases or JavaScript development servers are required on the host.
+
+## Deferred integrations
+
+Wasabi currently stores private workspace logos. Task attachments, collaborative design, meetings, attendance, external activity capture, AI assistance and user journey mapping remain on the roadmap. The built-in task covers are bundled SVGs. See [asset credits](docs/assets.md). The [architecture notes](docs/architecture.md) describe how to add the design editor without coupling the board to its synchronization model.

@@ -1,0 +1,288 @@
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ChevronRight, Trash2, X } from 'lucide-react'
+import type { Activity, Comment, Member, Project, Task, TaskInput, User } from '../types'
+import { Checklist } from './Checklist'
+import { Dialog } from './Dialog'
+import { Discussion } from './Discussion'
+import { TaskProperties } from './TaskProperties'
+import './editor.css'
+
+interface Props {
+  task?: Task
+  defaults: Partial<TaskInput>
+  project: Project
+  members: Member[]
+  user: User
+  comments: Comment[]
+  activities: Activity[]
+  onClose: () => void
+  onSave: (input: TaskInput) => Promise<void>
+  onDelete: () => Promise<void>
+  onComment: (text: string) => Promise<void>
+}
+
+function initialDraft(projectId: string, source: Partial<TaskInput>): TaskInput {
+  return {
+    projectId,
+    cover: source.cover ?? null,
+    title: source.title ?? '',
+    description: source.description ?? '',
+    status: source.status ?? 'todo',
+    priority: source.priority ?? 'medium',
+    tag: source.tag ?? '',
+    assigneeId: source.assigneeId ?? null,
+    startDate: source.startDate ?? null,
+    dueDate: source.dueDate ?? null,
+    checklist: source.checklist ?? [],
+  }
+}
+
+const prompts = {
+  delete: {
+    title: 'Delete this task?',
+    text: 'The task, checklist, comments and activity will be permanently deleted.',
+    action: 'Delete task',
+  },
+  discard: {
+    title: 'Discard changes?',
+    text: 'You will lose any unsaved edits and unposted comments.',
+    action: 'Discard',
+  },
+  unposted: {
+    title: 'Save without posting your comment?',
+    text: 'Your task changes will be saved and the unfinished comment will be discarded.',
+    action: 'Save without comment',
+  },
+}
+
+export function TaskEditor({
+  task,
+  defaults,
+  project,
+  members,
+  user,
+  comments,
+  activities,
+  onClose,
+  onSave,
+  onDelete,
+  onComment,
+}: Props) {
+  const [original] = useState(() => initialDraft(project.id, task ?? defaults))
+  const [draft, setDraft] = useState(original)
+  const [pending, setPending] = useState('')
+  const [comment, setComment] = useState('')
+  const [prompt, setPrompt] = useState<keyof typeof prompts | null>(null)
+  const [busy, setBusy] = useState<'save' | 'comment' | 'delete' | null>(null)
+  const [error, setError] = useState('')
+  const taskKey = task ? project.key + '-' + task.number : 'New task'
+
+  function change(fields: Partial<TaskInput>) {
+    setDraft((current) => ({ ...current, ...fields }))
+  }
+
+  function close() {
+    if (busy) return
+    if (pending.trim() || comment.trim() || JSON.stringify(original) !== JSON.stringify(draft)) {
+      setPrompt('discard')
+    } else {
+      onClose()
+    }
+  }
+
+  async function perform(operation: NonNullable<typeof busy>, action: () => Promise<void>) {
+    if (busy) return
+    setBusy(operation)
+    setError('')
+    try {
+      await action()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not save your changes. Try again.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function checklistWithPending() {
+    if (!pending.trim()) return draft.checklist
+    return [...draft.checklist, { id: crypto.randomUUID(), text: pending.trim(), done: false }]
+  }
+
+  function save() {
+    const input = {
+      ...draft,
+      title: draft.title.trim(),
+      description: draft.description.trim(),
+      tag: draft.tag.trim(),
+      checklist: checklistWithPending().map((item) => ({ ...item, text: item.text.trim() })),
+    }
+    if (!input.title) {
+      setError('Enter a task title.')
+      return
+    }
+    void perform('save', () => onSave(input))
+  }
+
+  function confirmAction() {
+    setPrompt(null)
+    if (prompt === 'discard') onClose()
+    if (prompt === 'delete') void perform('delete', onDelete)
+    if (prompt === 'unposted') save()
+  }
+
+  return createPortal(
+    <>
+      <Dialog title={task ? 'Edit task ' + taskKey : 'New task'} onDismiss={close}>
+        <header className="te-header">
+          <span className="te-dot" style={{ backgroundColor: project.color }} />
+          <span className="te-project">{project.name}</span>
+          <ChevronRight size={14} />
+          <span className="te-key">{taskKey}</span>
+          <button
+            className="te-icon"
+            type="button"
+            aria-label="Close task"
+            title="Close (Esc)"
+            data-initial-focus={task ? '' : undefined}
+            disabled={!!busy}
+            onClick={close}
+          >
+            <X size={18} />
+          </button>
+        </header>
+
+        <form
+          id="te-form"
+          className="te-body"
+          aria-busy={!!busy}
+          inert={busy === 'save' || busy === 'delete'}
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!busy) {
+              if (comment.trim()) setPrompt('unposted')
+              else save()
+            }
+          }}
+          onKeyDown={(event) => {
+            if (
+              (event.ctrlKey || event.metaKey) &&
+              event.key === 'Enter' &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault()
+              event.currentTarget.requestSubmit()
+            }
+          }}
+        >
+          <div className="te-content">
+            <textarea
+              className="te-title"
+              data-initial-focus={!task ? '' : undefined}
+              aria-label="Task title"
+              placeholder="Task title"
+              required
+              rows={1}
+              maxLength={200}
+              value={draft.title}
+              onChange={(event) => change({ title: event.target.value.replace(/[\r\n]+/g, ' ') })}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  event.currentTarget.form?.requestSubmit()
+                }
+              }}
+            />
+            <label className="te-description">
+              Description
+              <textarea
+                placeholder="Add a description…"
+                rows={3}
+                maxLength={10000}
+                value={draft.description}
+                onChange={(event) => change({ description: event.target.value })}
+              />
+            </label>
+            <Checklist
+              items={draft.checklist}
+              pending={pending}
+              onType={setPending}
+              onChange={(checklist) => change({ checklist })}
+              onAdd={() => {
+                change({ checklist: checklistWithPending() })
+                setPending('')
+              }}
+            />
+            {task && (
+              <Discussion
+                user={user}
+                members={members}
+                comments={comments}
+                activities={activities}
+                text={comment}
+                busy={!!busy}
+                onType={setComment}
+                onPost={() => {
+                  if (!comment.trim()) return
+                  void perform('comment', async () => {
+                    await onComment(comment.trim())
+                    setComment('')
+                  })
+                }}
+              />
+            )}
+          </div>
+          <TaskProperties draft={draft} members={members} onChange={change} />
+        </form>
+
+        <footer className="te-footer">
+          {error && (
+            <p className="te-error" role="alert">
+              {error}
+            </p>
+          )}
+          {task && (
+            <button
+              className="te-icon te-danger"
+              type="button"
+              title="Delete task"
+              aria-label="Delete task"
+              disabled={!!busy}
+              onClick={() => setPrompt('delete')}
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
+          <button type="button" className="te-action" disabled={!!busy} onClick={close}>
+            Cancel
+          </button>
+          <button
+            className="te-action te-primary"
+            type="submit"
+            form="te-form"
+            title="Save (Ctrl or ⌘ + Enter)"
+            disabled={!!busy}
+          >
+            {busy === 'save' ? 'Saving…' : task ? 'Save changes' : 'Create task'}
+          </button>
+        </footer>
+      </Dialog>
+      {prompt && (
+        <Dialog confirmation title={prompts[prompt].title} onDismiss={() => setPrompt(null)}>
+          <h2>{prompts[prompt].title}</h2>
+          <p>{prompts[prompt].text}</p>
+          <footer className="te-footer">
+            <button type="button" className="te-action" onClick={() => setPrompt(null)}>
+              Keep editing
+            </button>
+            <button type="button" className="te-action te-primary te-danger" onClick={confirmAction}>
+              {prompts[prompt].action}
+            </button>
+          </footer>
+        </Dialog>
+      )}
+    </>,
+    document.body,
+  )
+}

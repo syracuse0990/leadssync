@@ -1,0 +1,28 @@
+# LeadsSync HTTP API
+
+See the [account API](saas-api.md) for signup, recovery, the three roles, permissions, verification, workspace branding and suspension.
+
+All routes are under `/api`. Use JSON and the camelCase [client types](../apps/web/src/types.ts). IDs are UUIDs, date-only fields use YYYY-MM-DD, and timestamps use RFC 3339. Project colors are hex RGB. Project keys are 2–6 uppercase letters and digits, starting with a letter.
+
+Send `X-LeadsSync: 1` on mutations. Production validates the browser origin and uses an HttpOnly, Secure, SameSite=Lax session cookie. An unauthenticated workspace request returns 401. Errors use `{"error":"message"}` with an appropriate status code. Read the [limits](limits.md) before importing large projects.
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| GET /health | None | 200 with `{"ok":true}` after a database check |
+| POST /register | name, email, password, workspaceName, kind, optional inviteToken | 204 and session cookie. With a token, joins the inviting workspace. |
+| POST /login | email, password | 204 and session cookie |
+| POST /logout | Empty object | 204, revokes the session |
+| GET /workspace | None | 200 Snapshot |
+| PATCH /workspace | name | 204, owner only |
+| POST /invites | Empty object | 200 with token. Verified owner only, single use, expires in seven days. |
+| POST /projects | name, key, color, description | 200 Project |
+| PUT /projects/{id} | name, key, color, description | 200 Project |
+| DELETE /projects/{id} | None | 204, owner only |
+| POST /tasks | TaskInput | 200 Task with project number and version |
+| PUT /tasks/{id} | Full TaskInput plus version | 200 Task or 409 on a stale version |
+| DELETE /tasks/{id} | None | 204 |
+| POST /tasks/{id}/comments | text | 200 Comment |
+
+A task may select the built-in cover `landscape`, `palette` or `pricing`. Omitting the cover on a full replacement or passing null clears it. If rank is omitted, creation appends a task and an edit preserves its position. Moving to another project assigns the next task number there. Task changes populate activity history. Deleting a project or task also removes its associated records.
+
+The authenticated session supplies the workspace ID. All members can create and edit projects and manage tasks. Owners can rename the workspace, issue invitations and delete projects. See the [API service guide](../apps/api/README.md) for environment variables, tests and internals.

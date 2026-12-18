@@ -1,0 +1,394 @@
+import { useState } from 'react'
+import {
+  ArrowDownUp,
+  CalendarDays,
+  ChartNoAxesGantt,
+  Check,
+  Columns3,
+  Ellipsis,
+  List,
+  Pencil,
+  Plus,
+  Search,
+  Settings2,
+  SlidersHorizontal,
+  Star,
+  UserRoundPlus,
+  X,
+} from 'lucide-react'
+import { CalendarView, ListView, TimelineView } from './views'
+import { Board, statusKeys, type DisplayOptions } from './Board'
+import type { Priority, Project, Snapshot, Status, Task, TaskInput } from './types'
+import { Avatar, priorities, statuses } from './shared'
+import { rank, type WorkspaceStore } from './workspace'
+import { Popover, useLocalState } from './ui'
+import { matches, type ShowPanel } from './dialogs'
+
+const views = { Board: Columns3, List, Timeline: ChartNoAxesGantt, Calendar: CalendarDays }
+type View = keyof typeof views
+const otherViews = { List: ListView, Calendar: CalendarView, Timeline: TimelineView }
+const sortLabels = {
+  manual: 'Manual order',
+  priority: 'Priority',
+  date: 'Due date',
+  title: 'Task name',
+  recent: 'Recently updated',
+}
+type Sort = keyof typeof sortLabels
+const priorityKeys = Object.keys(priorities) as Priority[]
+const order: Record<Sort, (a: Task, b: Task) => number> = {
+  manual: (a, b) => rank(a) - rank(b) || a.number - b.number,
+  priority: (a, b) => priorityKeys.indexOf(a.priority) - priorityKeys.indexOf(b.priority),
+  title: (a, b) => a.title.localeCompare(b.title),
+  date: (a, b) => (a.dueDate ?? 'z').localeCompare(b.dueDate ?? 'z'),
+  recent: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+}
+const defaultOptions = { covers: true, descriptions: true, priorities: true, keys: false }
+const fields: Record<keyof DisplayOptions, string> = {
+  covers: 'Cover images',
+  descriptions: 'Descriptions',
+  priorities: 'Priority flags',
+  keys: 'Task IDs',
+}
+type Filters = { status?: Status; priority?: Priority; assignee?: string; tag?: string }
+type Props = {
+  data: Snapshot
+  project: Project
+  favorites: string[]
+  toggleFavorite: () => void
+  show: ShowPanel
+  open: (task: Task) => void
+  create: (values: Partial<TaskInput>) => void
+  update: WorkspaceStore['update']
+}
+export function ProjectPage({
+  data,
+  project,
+  favorites,
+  toggleFavorite,
+  show,
+  open,
+  create,
+  update,
+}: Props) {
+  const [view, setView] = useLocalState<View>('view.' + project.id, 'Board')
+  const [sort, setSort] = useLocalState<Sort>('sort.' + project.id, 'manual')
+  const [options, setOptions] = useLocalState<DisplayOptions>('cards.' + project.id, defaultOptions)
+  const [filters, setFilters] = useState<Filters>({})
+  const [query, setQuery] = useState('')
+  const [search, searching] = useState(false)
+  const projectTasks = data.tasks.filter((t) => t.projectId === project.id)
+  const tags = [...new Set(projectTasks.map((t) => t.tag).filter(Boolean))]
+  const tasks = projectTasks
+    .filter(
+      (t) =>
+        matches(t, project, query) &&
+        (!filters.priority || filters.priority === t.priority) &&
+        (!filters.tag || filters.tag === t.tag) &&
+        (!filters.status || filters.status === t.status) &&
+        (!filters.assignee || filters.assignee === (t.assigneeId ?? 'unassigned')),
+    )
+    .sort(order[sort])
+  const filterCount = Object.values(filters).filter(Boolean).length
+  const starred = favorites.includes(project.id)
+  const comments = new Map<string, number>()
+  for (const c of data.comments) comments.set(c.taskId, (comments.get(c.taskId) ?? 0) + 1)
+  function add(values: Partial<TaskInput> = {}) {
+    create({
+      assigneeId: filters.assignee === 'unassigned' ? null : filters.assignee,
+      priority: filters.priority,
+      status: filters.status,
+      tag: filters.tag,
+      ...values,
+    })
+  }
+  const shared = {
+    project,
+    tasks,
+    members: data.members,
+    onOpen: open,
+    onCreate: (dueDate?: string) => add({ dueDate }),
+    onUpdate: update,
+  }
+  const Alternate = view !== 'Board' ? otherViews[view] : undefined
+  function clear() {
+    setFilters({})
+    setQuery('')
+    searching(false)
+  }
+
+  return (
+    <>
+      <section className="project-header">
+        <div className="heading">
+          <div className="heading-title">
+            <h1 title={project.description || project.name}>{project.name}</h1>
+            <button
+              className="icon-btn"
+              title={starred ? 'Unstar project' : 'Star project'}
+              aria-pressed={starred}
+              onClick={toggleFavorite}
+            >
+              <Star
+                size={19}
+                fill={starred ? '#ffc44e' : 'none'}
+                color={starred ? '#f3ab29' : 'currentColor'}
+              />
+            </button>
+            <Popover label="Project options" trigger={<Ellipsis size={20} />} align="left">
+              {(close) => (
+                <>
+                  <button
+                    onClick={() => {
+                      close()
+                      show('project')
+                    }}
+                  >
+                    <Pencil /> Project settings
+                  </button>
+                  <button
+                    onClick={() => {
+                      close()
+                      toggleFavorite()
+                    }}
+                  >
+                    <Star />
+                    {starred ? 'Unstar' : 'Star'} project
+                  </button>
+                </>
+              )}
+            </Popover>
+          </div>
+          <div className="project-actions">
+            <button className="avatars" aria-label="View team members" onClick={() => show('team')}>
+              {data.members.slice(0, 4).map((m) => (
+                <Avatar key={m.id} member={m} size={32} />
+              ))}
+              {data.members.length > 4 && <span>+{data.members.length - 4}</span>}
+            </button>
+            {data.user.role === 'owner' && (
+              <button onClick={() => show('invite')} className="secondary invite" aria-label="Invite">
+                <UserRoundPlus size={16} />
+                <span>Invite</span>
+              </button>
+            )}
+            <span className="divider" />
+            <button className="primary" onClick={() => add()}>
+              <Plus size={18} />
+              Add task
+            </button>
+          </div>
+        </div>
+        <div className="view-nav">
+          <nav aria-label="Project views">
+            {(Object.keys(views) as View[]).map((key) => {
+              const Icon = views[key]
+              return (
+                <button
+                  key={key}
+                  className={key === view ? 'active' : ''}
+                  aria-pressed={key === view}
+                  onClick={() => setView(key)}
+                >
+                  <Icon size={17} />
+                  {key}
+                </button>
+              )
+            })}
+          </nav>
+          <div className="tools">
+            {search ? (
+              <div className="quick-find">
+                <input
+                  aria-label="Search tasks"
+                  placeholder="Search tasks…"
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      searching(false)
+                      setQuery('')
+                    }
+                  }}
+                />
+                <button
+                  className="icon-btn"
+                  onClick={() => {
+                    searching(false)
+                    setQuery('')
+                  }}
+                  aria-label="Close search"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            ) : (
+              <button className="icon-btn" title="Search tasks" onClick={() => searching(true)}>
+                <Search size={17} />
+              </button>
+            )}
+            <Popover
+              label="Filter tasks"
+              trigger={
+                <>
+                  <SlidersHorizontal size={16} />
+                  <span>Filter{filterCount ? ' (' + filterCount + ')' : ''}</span>
+                </>
+              }
+              className={'tool' + (filterCount ? ' applied' : '')}
+              width={246}
+            >
+              {(close) => (
+                <div className="stack filter">
+                  <strong>Filter tasks</strong>
+                  <label>
+                    Assignee
+                    <select
+                      value={filters.assignee ?? ''}
+                      onChange={(e) => setFilters({ ...filters, assignee: e.target.value || undefined })}
+                    >
+                      <option value="">Everyone</option>
+                      <option value="unassigned">Unassigned</option>
+                      {data.members.map((m) => (
+                        <option value={m.id} key={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Priority
+                    <select
+                      value={filters.priority ?? ''}
+                      onChange={(e) =>
+                        setFilters({ ...filters, priority: (e.target.value || undefined) as Priority })
+                      }
+                    >
+                      <option value="">Any priority</option>
+                      {priorityKeys.map((p) => (
+                        <option key={p} value={p}>
+                          {priorities[p].label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Status
+                    <select
+                      value={filters.status ?? ''}
+                      onChange={(e) =>
+                        setFilters({ ...filters, status: (e.target.value || undefined) as Status })
+                      }
+                    >
+                      <option value="">All statuses</option>
+                      {statusKeys.map((s) => (
+                        <option key={s} value={s}>
+                          {statuses[s].label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Tag
+                    <select
+                      value={filters.tag ?? ''}
+                      onChange={(e) => setFilters({ ...filters, tag: e.target.value || undefined })}
+                    >
+                      <option value="">All tags</option>
+                      {tags.map((t) => (
+                        <option key={t}>{t}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <footer>
+                    <button className="text-link" onClick={clear}>
+                      Reset
+                    </button>
+                    <button className="primary" onClick={close}>
+                      Done
+                    </button>
+                  </footer>
+                </div>
+              )}
+            </Popover>
+            {!['Timeline', 'Calendar'].includes(view) && (
+              <Popover
+                label="Sort tasks"
+                trigger={
+                  <>
+                    <ArrowDownUp size={16} />
+                    <span>Sort</span>
+                  </>
+                }
+                className={'tool' + (sort !== 'manual' ? ' applied' : '')}
+              >
+                {(close) => (
+                  <>
+                    <small>Sort by</small>
+                    {(Object.keys(sortLabels) as Sort[]).map((key) => (
+                      <button
+                        key={key}
+                        onClick={() => {
+                          setSort(key)
+                          close()
+                        }}
+                      >
+                        {sortLabels[key]}
+                        {sort === key && <Check className="trailing" />}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </Popover>
+            )}
+            {view === 'Board' && (
+              <>
+                <span className="divider" />
+                <Popover label="Board settings" trigger={<Settings2 size={18} />}>
+                  {() => (
+                    <>
+                      <small>Show on cards</small>
+                      {(Object.keys(fields) as (keyof DisplayOptions)[]).map((key) => (
+                        <button
+                          key={key}
+                          aria-pressed={options[key]}
+                          onClick={() => setOptions({ ...options, [key]: !options[key] })}
+                        >
+                          {fields[key]}
+                          {options[key] && <Check className="trailing" />}
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </Popover>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+      {(filterCount > 0 || query) && (
+        <div className="filtered">
+          {tasks.length} of {projectTasks.length} tasks
+          <button className="text-link" onClick={clear}>
+            Clear filters <X size={13} />
+          </button>
+        </div>
+      )}
+      <div className="canvas">
+        {Alternate ? (
+          <Alternate {...shared} />
+        ) : (
+          <Board
+            {...shared}
+            comments={comments}
+            options={options}
+            manual={sort === 'manual'}
+            createIn={(status) => add({ status })}
+            projectKey={project.key}
+          />
+        )}
+      </div>
+    </>
+  )
+}

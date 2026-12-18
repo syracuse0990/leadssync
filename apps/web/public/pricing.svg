@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300">
+<defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#abbef2"/><stop offset="1" stop-color="#cee5fa"/></linearGradient><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="4" dy="11" stdDeviation="12" flood-color="#1d387e" flood-opacity=".27"/></filter></defs>
+<path fill="url(#b)" d="M0 0h640v300H0z"/>
+<g transform="translate(36 37) rotate(-6 240 133) skewX(4)" font-family="Arial,sans-serif">
+<rect x="40" width="483" height="345" rx="11" fill="#f8faff" filter="url(#s)"/>
+<circle cx="65" cy="19" r="6" fill="#6156e7"/>
+<path d="M80 19h32m250 0h33m12 0h31m12 0h25" stroke="#abb3d0" stroke-width="5" stroke-linecap="round"/>
+<text x="280" y="73" fill="#101b39" text-anchor="middle" font-size="23" font-weight="700">Simple pricing</text>
+<g transform="translate(69 100)" fill="#212e48">
+<rect width="132" height="200" rx="9" fill="white" stroke="#dee2f2"/>
+<text x="14" y="25" font-size="12" font-weight="600">Starter</text>
+<text x="14" y="66" font-size="30" font-weight="700">$0</text>
+<rect x="14" y="82" width="102" height="20" rx="5" fill="#6363e3"/>
+<path d="M17 125h95m-95 19h80m-80 19h85" stroke="#b7c2e2" stroke-width="5" stroke-linecap="round"/></g><g transform="translate(214 100)" fill="white">
+<rect width="132" height="200" rx="9" fill="#4444ce" stroke="#dee2f2"/>
+<text x="14" y="25" font-size="12" font-weight="600">Pro</text>
+<text x="14" y="66" font-size="30" font-weight="700">$29</text>
+<rect x="14" y="82" width="102" height="20" rx="5" fill="white"/>
+<path d="M17 125h95m-95 19h80m-80 19h85" stroke="#b7c2e2" stroke-width="5" stroke-linecap="round"/></g><g transform="translate(359 100)" fill="#212e48">
+<rect width="132" height="200" rx="9" fill="white" stroke="#dee2f2"/>
+<text x="14" y="25" font-size="12" font-weight="600">Enterprise</text>
+<text x="14" y="66" font-size="30" font-weight="700">$99</text>
+<rect x="14" y="82" width="102" height="20" rx="5" fill="#6363e3"/>
+<path d="M17 125h95m-95 19h80m-80 19h85" stroke="#b7c2e2" stroke-width="5" stroke-linecap="round"/></g>
+</g></svg>

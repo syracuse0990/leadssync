@@ -1,0 +1,3 @@
+# This directory is a source tree under the local WAMP document root.
+# Run the Vite dev server locally or serve only the built web assets in production.
+Require all denied

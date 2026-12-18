@@ -1,0 +1,34 @@
+[Unit]
+Description=LeadsSync private PostgreSQL cluster
+After=local-fs.target
+
+[Service]
+Type=notify
+User=leadssync-pg
+Group=leadssync-pg
+RuntimeDirectory=leadssync-pg
+RuntimeDirectoryMode=0750
+StateDirectory=leadssync-pg
+StateDirectoryMode=0700
+ExecStart=/usr/lib/postgresql/16/bin/postgres -D /var/lib/leadssync-pg
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=90
+Restart=on-failure
+RestartSec=5
+MemoryMax=384M
+CPUQuota=50%
+TasksMax=48
+Nice=5
+ProtectHome=true
+ProtectSystem=strict
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target

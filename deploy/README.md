@@ -1,0 +1,101 @@
+# Operating LeadsSync
+
+The active installation uses Ubuntu 24.04, Apache, systemd and the installed PostgreSQL 16 binaries. The project uses a separate database cluster. Check disk usage before deploying, backing up or raising capacity limits. The shared root filesystem was 93% occupied at installation.
+
+## Inventory
+
+| Component | Location |
+| --- | --- |
+| Public site | [rust.leadstasker.online](https://rust.leadstasker.online) |
+| Release directories | `/opt/leadssync/releases/<release>` and the `/opt/leadssync/current` symlink |
+| Apache configuration | `/etc/apache2/sites-available/leadssync-{http,ssl}.conf` |
+| Browser assets | `/opt/leadssync/current/www` |
+| Rust service | `leadssync-api.service`, user `leadssync`, HTTP on loopback port 4178 |
+| PostgreSQL service | `leadssync-db.service`, user `leadssync-pg`, data in `/var/lib/leadssync-pg` |
+| Database access | `/run/leadssync-pg`, socket 55438, database and role `leadssync` |
+| TLS | Certbot webroot `/var/www/leadssync-acme` with renewal through the existing timer |
+| Logs | Journald for the two services, `/var/log/apache2/leadssync-*.log` for the site |
+
+The private database uses [PostgreSQL peer authentication](https://www.postgresql.org/docs/16/auth-peer.html). The OS account identifies the database role. There is no database password in the repo. The database has no TCP listener. The service files cap CPU and memory. The frontend has no direct connection to PostgreSQL.
+
+## SaaS release and first administrator
+
+Release `20261218.3` introduced account types, the administrator console, email recovery and private workspace logos. Migration 0004 preserves the customer workspaces, assigns legacy ones the group type and defaults existing users to unverified. The pre-upgrade dump is root-only under `/opt/leadssync/backups`. It shares the production disk and is only a rollback aid.
+
+The first administrator uses the private **Set up LeadsSync Super Admin** shortcut in the installing user's local LeadsSync folder. It contains a bearer token. Keep it private until claimed and discard it afterward. The API checks a SHA-256 digest and a platform-wide database uniqueness rule. A successful setup permanently closes this route while the administrator exists. Use a unique email, separate from any customer workspace. For subsequent access use [Log in](https://rust.leadstasker.online/#login) or [Forgot password](https://rust.leadstasker.online/#forgot).
+
+If the unused link is lost or exposed, generate a fresh 32-byte secret on a trusted machine and encode it as 64 lowercase hex characters. Set `ADMIN_SETUP_HASH` in the server bootstrap file to the lowercase SHA-256 digest of that ASCII string. Replace the shortcut target with the site root followed by `#setup=` and the new secret, and restart only the LeadsSync API. Once claimed, clear the hash in the service configuration by leaving an empty bootstrap file. Do not set the variable to an empty string.
+
+### Runtime credentials
+
+The API requires the existing system curl package with SMTP, TLS and AWS SigV4 support. Install the following files outside the repository under `/etc/leadssync`. The directory is mode 0700, owned by root, with mode 0600 files. The service reads the digest via EnvironmentFile and uses LoadCredential for the two netrc files. Limit Wasabi credentials to private GET and PUT access under the dedicated workspace object prefix.
+
+| File | Contents |
+| --- | --- |
+| `bootstrap.env` | The admin digest environment assignment, or an empty file after setup |
+| `smtp.netrc` | One netrc machine entry for smtp.hostinger.com with the sender mailbox as login and its password |
+| `wasabi.netrc` | One netrc machine entry for s3.ap-southeast-1.wasabisys.com with the access key as login and the secret as password |
+
+The platform sends verification and recovery links using [Hostinger SMTP](https://www.hostinger.com/support/1575756-how-to-get-email-account-configuration-details-for-hostinger-email/) on port 587 with required STARTTLS. The private `leadssync` bucket uses Wasabi's [Singapore region](https://docs.wasabi.com/docs/service-urls-for-wasabis-storage-regions) and path-style requests. The browser cannot access the provider credentials. For rotation, update the protected files using a secure channel, restart only `leadssync-api`, verify access, and revoke old credentials. Avoid putting credentials in command arguments, browser variables or shared logs.
+
+Email queueing is in memory. After a restart, users may need to request another link. Production monitoring should watch for delivery errors and disk usage. Before a wide rollout, configure encrypted off-host database backups, perform a restore drill and select a retention policy for branding objects. Wasabi logo storage is separate from database backups.
+
+## Health checks on the server
+
+```bash
+systemctl is-active leadssync-db leadssync-api apache2
+curl -fsS https://rust.leadstasker.online/api/health
+journalctl -u leadssync-api -u leadssync-db --since '15 min ago' --no-pager
+df -h /
+du -sh /var/lib/leadssync-pg /opt/leadssync
+runuser -u leadssync -- /usr/lib/postgresql/16/bin/psql \
+  -h /run/leadssync-pg -p 55438 -d leadssync \
+  -c 'SELECT version, success FROM _sqlx_migrations ORDER BY version'
+```
+
+## Updating the app
+
+1. Check the migrations and make a verified database backup before schema changes. Run the checks in the [root README](../README.md). Build on a development machine or CI to avoid compiling on the shared host.
+2. Stage a fresh release folder containing the Linux binary `leadssync-api` and `www/` with the contents of `apps/web/dist`. Upload to a unique path in `/opt/leadssync/releases`. Verify hashes. Keep release directories and files owned by root. Use 0755 for directories and the binary, 0644 for web assets. If unpacking a Windows archive, explicitly set modes.
+3. Change the symlink atomically, restart only the API, then check the site and migrations. Existing Apache routing follows the current symlink. Only reload Apache when its configuration changes, following a successful `apache2ctl configtest`.
+
+The tested Windows cross-build uses the Rust-provided linker and a static musl target.
+
+```powershell
+rustup target add x86_64-unknown-linux-musl
+$env:CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER = 'rust-lld'
+$env:CARGO_TARGET_DIR = 'target/linux'
+cargo build --release --target x86_64-unknown-linux-musl --locked
+```
+
+For an already uploaded release, set the shell variable `release` to the new directory name. Record the previous release for rollback.
+
+```bash
+set -eu
+cd /opt/leadssync
+previous=$(readlink current)
+echo "Previous release $previous"
+test -x "releases/$release/leadssync-api"
+test -r "releases/$release/www/index.html"
+ln -s "releases/$release" next
+mv -T next current
+systemctl restart leadssync-api
+curl --retry 6 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4178/api/health
+curl -fsS https://rust.leadstasker.online/api/health
+```
+
+To roll back, repeat the symlink switch with a known good, complete release compatible with the migrated schema. Release `20261218.1` was for database bootstrapping only. The first complete release is `20261218.2`. Never roll back the database blindly. Restore a verified dump into a separate recovery cluster and inspect it before switching a live site.
+
+## Backups
+
+Off-host backups are pending storage configuration. To make a custom-format dump from the server, run the following command in a binary-safe shell on the **backup destination**. Use a protected, encrypted storage location. Validate with a test restore in a separate PostgreSQL instance. Treat the file as sensitive.
+
+```bash
+umask 077
+ssh "${LEADSSYNC_HOST:?Set LEADSSYNC_HOST to the deployment SSH target}" 'runuser -u leadssync -- /usr/lib/postgresql/16/bin/pg_dump -Fc -h /run/leadssync-pg -p 55438 -d leadssync' > leadssync.dump
+pg_restore --list leadssync.dump
+```
+
+## First installation only
+
+The included scripts document the original setup. Do not rerun them to update an existing installation. They assume the same host layout and domain. Check DNS, ports, system accounts, Apache hosts, installed modules and the existing Certbot account first. Prepare all runtime credentials, then stage the release and symlink before running `bootstrap-db.sh`, then `enable-site.sh`. The latter uses [Certbot webroot](https://eff-certbot.readthedocs.io/en/stable/using.html#webroot) and enables just these two site files. The shared Apache process performs a [graceful reload](https://httpd.apache.org/docs/2.4/stopping.html#graceful).

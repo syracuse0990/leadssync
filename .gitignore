@@ -1,0 +1,17 @@
+node_modules/
+dist/
+target/
+.env
+.env.*
+!.env.example
+.playwright/
+test-results/
+playwright-report/
+*.log
+.temp/
+*.local
+*.netrc
+*.dump
+*.pem
+*.key
+*.url

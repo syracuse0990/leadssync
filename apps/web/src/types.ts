@@ -1,0 +1,69 @@
+export type Status = 'todo' | 'progress' | 'review' | 'done'
+export type Priority = 'low' | 'medium' | 'high' | 'urgent'
+export interface Member {
+  id: string
+  name: string
+  avatar?: string
+}
+export interface User extends Member {
+  email: string
+  role: 'owner' | 'member' | 'super_admin'
+  verified: boolean
+  verificationRequired: boolean
+}
+export interface Project {
+  id: string
+  name: string
+  key: string
+  color: string
+  description: string
+}
+export interface ChecklistItem {
+  id: string
+  text: string
+  done: boolean
+}
+export interface TaskInput {
+  rank?: number
+  cover?: 'landscape' | 'palette' | 'pricing' | null
+  projectId: string
+  title: string
+  description: string
+  status: Status
+  priority: Priority
+  tag: string
+  assigneeId: string | null
+  startDate: string | null
+  dueDate: string | null
+  checklist: ChecklistItem[]
+}
+export interface Task extends TaskInput {
+  id: string
+  number: number
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+export interface Comment {
+  id: string
+  taskId: string
+  authorId: string
+  text: string
+  createdAt: string
+}
+export interface Activity {
+  id: string
+  taskId: string
+  authorId: string
+  text: string
+  createdAt: string
+}
+export interface Snapshot {
+  user: User
+  workspace: { id: string; name: string; kind: 'company' | 'group' | 'individual'; logoVersion: number }
+  members: Member[]
+  projects: Project[]
+  tasks: Task[]
+  comments: Comment[]
+  activities: Activity[]
+}

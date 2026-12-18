@@ -1,0 +1,232 @@
+.popover {
+  position: fixed;
+  z-index: 99;
+  background: white;
+  padding: 6px;
+  box-shadow:
+    0 6px 28px #161b3320,
+    0 2px 6px #161b330a;
+  border: 1px solid #e2e4eb;
+  border-radius: 12px;
+  outline: none;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+.popover > button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  gap: 10px;
+  border-radius: 6px;
+  font-weight: 480;
+  font-size: 13px;
+  color: #34384a;
+}
+.popover > button:hover,
+.task-row:hover,
+.feed button:hover {
+  background: #f3f4f9;
+}
+.popover > button svg {
+  width: 16px;
+  height: 16px;
+}
+.popover > button svg.trailing {
+  margin-left: auto;
+  color: var(--accent);
+}
+.popover > small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  font-weight: 590;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+}
+.popover hr {
+  border: 0;
+  border-top: 1px solid var(--edge);
+  margin: 5px 0;
+}
+.modal {
+  color: var(--ink);
+  width: min(440px, calc(100% - 26px));
+  border: none;
+  padding: 0;
+  max-height: 90dvh;
+  overflow: auto;
+  border-radius: 16px;
+  box-shadow: 0 15px 60px #0f123432;
+  outline: none;
+}
+.modal.wide {
+  width: min(580px, calc(100% - 26px));
+}
+.modal::backdrop {
+  background: #1217295e;
+  backdrop-filter: blur(2px);
+}
+.modal-body {
+  padding: 24px;
+}
+.modal-body header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.modal-body h2 {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+  font-weight: 650;
+}
+.modal-body p,
+.flow p {
+  font-size: 13.5px;
+  color: #5d6479;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.modal-body small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 440;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.stack.filter {
+  padding: 10px;
+  gap: 12px;
+}
+.stack label {
+  font-size: 13px;
+  font-weight: 560;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stack input,
+.stack textarea,
+.stack select,
+.search-box {
+  width: 100%;
+  border: 1px solid #dadde7;
+  background: #fff;
+  box-shadow: 0 1px 2px #191a2d05;
+  border-radius: 7px;
+  font-weight: 430;
+  color: var(--ink);
+  padding: 9px 11px;
+  font-size: 14px;
+  resize: vertical;
+}
+.stack select {
+  padding: 7px 8px;
+  font-size: 13px;
+}
+.stack footer {
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.stack .error {
+  color: #c9374f;
+}
+.swatches {
+  display: flex;
+  gap: 12px;
+}
+.swatches button {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: white;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.search-box input {
+  border: 0;
+  outline: none;
+  min-width: 0;
+  flex: 1;
+  color: var(--ink);
+}
+.search-box:focus-within {
+  border-color: var(--accent);
+}
+.results {
+  max-height: 55dvh;
+  overflow: auto;
+}
+.team-row,
+.task-row,
+.feed button {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  font-size: 13.5px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.task-row,
+.feed button {
+  width: 100%;
+  border-bottom: 1px solid #f1f1f6;
+  padding: 13px 9px;
+}
+.task-row small,
+.feed small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
+}
+.task-row strong,
+.feed strong {
+  font-weight: 600;
+}
+.task-row time,
+.task-priority {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.feed {
+  margin-top: 16px;
+}
+.feed button {
+  align-items: flex-start;
+}
+.feed button > span:last-child {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 520px) {
+  .modal-body {
+    padding: 18px;
+  }
+  .task-row {
+    gap: 9px;
+    font-size: 13px;
+  }
+  .task-row .task-priority,
+  .task-row time {
+    display: none;
+  }
+}

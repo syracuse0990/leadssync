@@ -1,0 +1,611 @@
+.te-dialog {
+  --te-text: #222638;
+  --te-muted: #666c80;
+  --te-rule: #e6e7ec;
+  --te-faint: #f6f7fa;
+  --te-accent: #5755d9;
+  --te-focus: rgba(87, 85, 217, 0.18);
+  --te-red: #b82b3a;
+
+  padding: 0;
+  width: min(900px, calc(100vw - 48px));
+  max-width: none;
+  max-height: calc(100dvh - 64px);
+  margin: auto;
+  overflow: hidden;
+  color: var(--te-text);
+  background: #fff;
+  border: 1px solid rgba(35, 37, 60, 0.08);
+  border-radius: 16px;
+  box-shadow:
+    0 30px 100px rgba(26, 27, 49, 0.22),
+    0 6px 28px rgba(26, 27, 49, 0.08);
+  font:
+    400 14px/1.5 'Inter Variable',
+    Inter,
+    sans-serif;
+}
+
+.te-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.te-dialog::backdrop {
+  background: rgba(20, 25, 45, 0.34);
+  backdrop-filter: blur(3px);
+}
+
+body:has(.te-dialog[open]) {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .te-dialog[open] {
+    animation: te-arrive 0.15s ease-out;
+  }
+  @keyframes te-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+.te-dialog :is(input, textarea, select, button) {
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  background-color: transparent;
+  border: 0;
+  border-radius: 7px;
+}
+
+.te-dialog :is(input, textarea)::placeholder {
+  color: #81869a;
+}
+.te-dialog :is(input, textarea, select, button):focus-visible {
+  outline: 2px solid var(--te-accent);
+  outline-offset: 2px;
+}
+.te-dialog :is(select, button) {
+  cursor: pointer;
+}
+.te-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+  font-weight: 550;
+  font-size: 13px;
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+}
+.te-dialog button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+.te-dialog svg {
+  flex-shrink: 0;
+}
+.te-dialog :is(h2, h3, p) {
+  margin: 0;
+}
+
+.te-header,
+.te-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  font-size: 13px;
+}
+
+.te-header {
+  color: var(--te-muted);
+  border-bottom: 1px solid var(--te-rule);
+}
+
+.te-dialog button.te-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: var(--te-muted);
+}
+.te-dialog button.te-icon:hover:enabled {
+  color: var(--te-text);
+  background: #eef0f5;
+}
+.te-dialog button.te-icon.te-danger:hover:enabled {
+  color: var(--te-red);
+  background: #fff1f3;
+}
+
+.te-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.te-footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--te-rule);
+}
+
+.te-dialog button.te-action {
+  padding: 8px 14px;
+  min-height: 36px;
+  border: 1px solid var(--te-rule);
+  white-space: nowrap;
+}
+.te-dialog button.te-action:enabled:hover {
+  background: var(--te-faint);
+}
+.te-dialog button.te-primary {
+  border-color: transparent;
+  background: var(--te-accent);
+  color: #fff;
+}
+.te-dialog button.te-primary:hover:enabled {
+  background: #4442c6;
+}
+.te-dialog button.te-primary.te-danger {
+  background: var(--te-red);
+}
+.te-dialog button.te-primary.te-danger:hover:enabled {
+  background: #9b1929;
+}
+
+.te-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+}
+.te-project,
+.te-key,
+.te-value-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.te-key {
+  flex: none;
+  color: var(--te-text);
+  font-weight: 550;
+}
+.te-header .te-icon {
+  margin-inline-start: auto;
+}
+.te-footer {
+  flex-wrap: wrap;
+}
+.te-footer .te-danger.te-icon {
+  margin-inline-end: auto;
+}
+.te-error {
+  width: 100%;
+  max-height: 16dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: var(--te-red);
+}
+
+.te-dialog .te-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+.te-content {
+  min-width: 0;
+  padding: 24px 28px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.te-dialog h2,
+.te-description {
+  color: var(--te-text);
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.te-dialog textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.55;
+  padding: 10px 12px;
+  field-sizing: content;
+  max-height: 30dvh;
+}
+.te-dialog .te-title {
+  min-height: 1.6em;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  width: calc(100% + 12px);
+  color: var(--te-text);
+  font-weight: 670;
+  font-size: 23px;
+  letter-spacing: -0.025em;
+  line-height: 1.35;
+  resize: none;
+}
+.te-dialog .te-title:hover {
+  background-color: var(--te-faint);
+}
+.te-dialog .te-title:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--te-focus);
+}
+.te-dialog .te-description textarea {
+  color: #41465b;
+  min-height: 90px;
+  margin-top: 8px;
+  border: 1px solid var(--te-rule);
+}
+
+.te-section-heading,
+.te-check,
+.te-add-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.te-section-heading {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--te-muted);
+}
+.te-section-heading progress {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  accent-color: var(--te-accent);
+}
+.te-section-heading progress::-webkit-progress-bar {
+  background: #ebeef5;
+}
+.te-section-heading progress::-webkit-progress-value {
+  background: var(--te-accent);
+  border-radius: 99px;
+}
+.te-check {
+  padding: 2px 0 2px 4px;
+}
+.te-dialog .te-check [type='checkbox'] {
+  appearance: auto;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--te-accent);
+  cursor: pointer;
+}
+.te-check [type='text'],
+.te-add-check input {
+  flex: 1;
+  padding: 4px 0;
+}
+.te-check [type='text'] {
+  text-overflow: ellipsis;
+}
+.te-check:has(:checked) [type='text']:not(:focus) {
+  color: var(--te-muted);
+  text-decoration: line-through;
+}
+.te-add-check {
+  min-height: 38px;
+  color: var(--te-muted);
+  padding-inline: 8px;
+  background-color: var(--te-faint);
+  border-radius: 7px;
+  font-size: 13px;
+}
+.te-check + .te-add-check {
+  margin-top: 8px;
+}
+.te-add-check input {
+  color: var(--te-text);
+}
+.te-add-check button {
+  padding: 4px;
+  color: var(--te-accent);
+}
+
+.te-aside {
+  background: #fbfbfd;
+  border-inline-start: 1px solid var(--te-rule);
+}
+.te-properties {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 26px 20px;
+  gap: 15px;
+}
+.te-property {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--te-muted);
+}
+.te-dialog .te-control {
+  background-color: #fff;
+  color: var(--te-text);
+  border: 1px solid var(--te-rule);
+  border-radius: 7px;
+  width: 100%;
+  height: 36px;
+  padding-inline: 10px;
+  position: relative;
+}
+.te-control:hover,
+.te-dialog .te-description textarea:hover {
+  border-color: #ccd0dd;
+}
+.te-value,
+.te-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+}
+.te-value > svg:last-child {
+  margin-inline-start: auto;
+  color: var(--te-muted);
+}
+.te-tag > svg {
+  color: var(--te-muted);
+}
+.te-dialog .te-tag input {
+  width: 100%;
+  padding: 0;
+  height: 100%;
+}
+.te-dialog .te-choice select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.te-choice:focus-within,
+.te-dialog .te-control:focus,
+.te-dialog .te-description textarea:focus,
+.te-tag:focus-within,
+.te-compose:focus-within,
+.te-add-check:focus-within {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--te-focus);
+  border-color: var(--te-accent);
+}
+.te-dialog .te-tag input:focus,
+.te-dialog .te-compose textarea:focus,
+.te-dialog .te-add-check input:focus {
+  outline: none;
+}
+
+.te-switch {
+  display: flex;
+  gap: 18px;
+  border-bottom: 1px solid var(--te-rule);
+  margin-bottom: 16px;
+}
+.te-switch button {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  min-height: 36px;
+  margin-bottom: -1px;
+  color: var(--te-muted);
+}
+.te-switch button[aria-pressed='true'] {
+  color: var(--te-accent);
+  border-color: var(--te-accent);
+}
+.te-switch button span {
+  border-radius: 6px;
+  padding: 1px 5px;
+  background: var(--te-faint);
+  font-size: 11px;
+}
+.te-discussion > p {
+  font-size: 13px;
+  color: var(--te-muted);
+}
+.te-comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 18px;
+}
+.te-compose {
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  min-width: 0;
+  margin-top: -5px;
+  padding: 5px;
+  border-radius: 9px;
+  border: 1px solid var(--te-rule);
+}
+.te-dialog .te-compose textarea {
+  padding: 3px 7px;
+  max-height: 140px;
+  resize: none;
+}
+.te-compose button {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.te-message {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.te-message strong {
+  font-weight: 620;
+}
+.te-message time {
+  display: inline-block;
+  margin-inline-start: 8px;
+  color: var(--te-muted);
+  font-size: 11px;
+}
+.te-message p {
+  white-space: pre-wrap;
+  margin-top: 3px;
+  color: #41465b;
+}
+
+.te-dialog.te-confirm {
+  width: min(430px, calc(100vw - 32px));
+  padding: 24px;
+  gap: 12px;
+  overflow: auto;
+}
+.te-confirm h2 {
+  font-size: 17px;
+}
+.te-confirm p {
+  color: var(--te-muted);
+  overflow: auto;
+}
+.te-confirm .te-footer {
+  border: 0;
+  padding: 8px 0 0;
+}
+
+@media (max-height: 580px) {
+  .te-properties {
+    position: static;
+  }
+  .te-dialog {
+    max-height: calc(100dvh - 16px);
+  }
+}
+
+@media (max-width: 760px) {
+  .te-dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    border: 0;
+  }
+  .te-dialog.te-confirm {
+    height: auto;
+    max-height: calc(100dvh - 20px);
+    border-radius: 14px;
+  }
+  .te-header,
+  .te-footer {
+    padding: 10px 16px;
+  }
+  .te-footer {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .te-dialog .te-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .te-content {
+    display: contents;
+  }
+  .te-dialog .te-title {
+    flex: none;
+    width: calc(100% - 20px);
+    margin: 12px 10px;
+    font-size: 20px;
+  }
+  .te-description,
+  .te-list,
+  .te-discussion {
+    padding: 18px 16px 0;
+    flex: none;
+  }
+  .te-dialog .te-description textarea {
+    min-height: 76px;
+  }
+  .te-aside {
+    order: 1;
+    margin-top: 18px;
+    border-block: 1px solid var(--te-rule);
+    border-inline: none;
+    flex: none;
+  }
+  .te-properties {
+    position: static;
+    padding: 18px 16px;
+    gap: 10px;
+  }
+  .te-property {
+    grid-template-columns: 28% minmax(0, 1fr);
+  }
+  .te-dialog .te-control {
+    height: 40px;
+  }
+  .te-list,
+  .te-discussion {
+    order: 2;
+  }
+  .te-discussion,
+  .te-list:last-child {
+    padding-bottom: 22px;
+  }
+  .te-dialog button.te-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .te-dialog button.te-action {
+    min-height: 40px;
+  }
+}
+@media (max-width: 760px) and (pointer: coarse) {
+  .te-dialog :is(input, select, textarea):focus {
+    font-size: 16px;
+  }
+}
+.te-covers {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 10px;
+  color: var(--te-muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+.te-covers > div {
+  display: flex;
+  gap: 8px;
+}
+.te-covers button {
+  background: #fff;
+  border: 1px solid var(--te-rule);
+  font-size: 11px;
+  flex: 1;
+  height: 33px;
+}
+.te-covers button[aria-pressed='true'] {
+  outline: 2px solid var(--te-accent);
+  outline-offset: 1px;
+}
+.te-covers img {
+  border-radius: 6px;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
