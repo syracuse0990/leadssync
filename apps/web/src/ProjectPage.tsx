@@ -6,6 +6,8 @@ import {
   Check,
   Columns3,
   Ellipsis,
+  FolderPlus,
+  FolderPen,
   List,
   Pencil,
   Plus,
@@ -18,7 +20,7 @@ import {
 } from 'lucide-react'
 import { CalendarView, ListView, TimelineView } from './views'
 import { Board, type DisplayOptions } from './Board'
-import type { Priority, Project, Snapshot, Status, Task, TaskInput } from './types'
+import type { Priority, Project, ProjectModule, Snapshot, Status, Task, TaskInput } from './types'
 import { Avatar, priorities } from './shared'
 import { projectStatuses } from './workflow'
 import { rank, type WorkspaceStore } from './workspace'
@@ -55,6 +57,8 @@ type Filters = { status?: Status; priority?: Priority; assignee?: string; tag?: 
 type Props = {
   data: Snapshot
   project: Project
+  module: ProjectModule
+  manageModule: (project: Project, module?: ProjectModule) => void
   favorites: string[]
   toggleFavorite: () => void
   show: ShowPanel
@@ -68,6 +72,8 @@ type Props = {
 export function ProjectPage({
   data,
   project,
+  module,
+  manageModule,
   favorites,
   toggleFavorite,
   show,
@@ -84,9 +90,9 @@ export function ProjectPage({
   const [filters, setFilters] = useState<Filters>({})
   const [query, setQuery] = useState('')
   const [search, searching] = useState(false)
-  const projectTasks = data.tasks.filter((t) => t.projectId === project.id)
-  const tags = [...new Set(projectTasks.map((t) => t.tag).filter(Boolean))]
-  const tasks = projectTasks
+  const moduleTasks = data.tasks.filter((t) => t.moduleId === module.id)
+  const tags = [...new Set(moduleTasks.map((t) => t.tag).filter(Boolean))]
+  const tasks = moduleTasks
     .filter(
       (t) =>
         matches(t, project, query) &&
@@ -145,6 +151,22 @@ export function ProjectPage({
             <Popover label="Project options" trigger={<Ellipsis size={20} />} align="left">
               {(close) => (
                 <>
+                  <button
+                    onClick={() => {
+                      close()
+                      manageModule(project)
+                    }}
+                  >
+                    <FolderPlus /> Add module
+                  </button>
+                  <button
+                    onClick={() => {
+                      close()
+                      manageModule(project, module)
+                    }}
+                  >
+                    <FolderPen /> Edit module
+                  </button>
                   <button
                     onClick={() => {
                       close()
@@ -374,7 +396,7 @@ export function ProjectPage({
       </section>
       {(filterCount > 0 || query) && (
         <div className="filtered">
-          {tasks.length} of {projectTasks.length} tasks
+          {tasks.length} of {moduleTasks.length} tasks
           <button className="text-link" onClick={clear}>
             Clear filters <X size={13} />
           </button>
@@ -384,7 +406,7 @@ export function ProjectPage({
         {view === 'List' ? (
           <ListView
             {...shared}
-            allTasks={projectTasks}
+            allTasks={moduleTasks}
             add={add}
             saveColumn={saveColumn}
             deleteColumn={deleteColumn}

@@ -91,6 +91,24 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
     ] {
         sqlx::raw_sql(sql).execute(&db).await.unwrap();
     }
+    // Existing projects may share a name. Existing subtasks must retain
+    // their parent links, versions and project-wide numbers on upgrade.
+    sqlx::raw_sql(
+        "INSERT INTO projects (workspace_id, name, key, color, description, created_at)
+         SELECT workspace_id, 'Launch!', 'DUP', color, '', created_at + interval '1 second'
+         FROM projects;
+         INSERT INTO tasks (workspace_id, project_id, number, rank, title, description,
+                            status, priority, tag, checklist, parent_id, version)
+         SELECT workspace_id, project_id, 2, 2, 'Legacy child', '', status, priority, '', '[]', id, 7
+         FROM tasks;",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::raw_sql(include_str!("../../migrations/0013_project_modules.sql"))
+        .execute(&db)
+        .await
+        .unwrap();
     let app = api(db.clone());
     let mut user = Client::new(&app);
     user.cookie = format!("__Host-leadssync={old_token}");
@@ -99,6 +117,17 @@ async fn upgrading_keeps_project_access_and_existing_sessions(db: PgPool) {
     assert_eq!(original["user"]["role"], "owner");
     assert_eq!(original["user"]["verified"], false);
     assert_eq!(original["projects"][0]["name"], "Launch");
+    assert_eq!(original["projects"][0]["slug"], "launch");
+    assert_eq!(original["projects"][1]["slug"], "launch-2");
+    let module = &original["projects"][0]["modules"][0];
+    assert_eq!(module["name"], "General");
+    assert_eq!(module["slug"], "general");
+    assert_ne!(module["id"], original["projects"][1]["modules"][0]["id"]);
+    assert_eq!(original["tasks"][0]["moduleId"], module["id"]);
+    assert_eq!(original["tasks"][1]["moduleId"], module["id"]);
+    assert_eq!(original["tasks"][1]["parentId"], original["tasks"][0]["id"]);
+    assert_eq!(original["tasks"][1]["number"], 2);
+    assert_eq!(original["tasks"][1]["version"], 7);
     assert_eq!(original["projects"][0]["statuses"][2]["id"], "review");
     assert_eq!(original["tasks"][0]["status"], "review");
     assert_eq!(original["tasks"][0]["description"], "Original notes");

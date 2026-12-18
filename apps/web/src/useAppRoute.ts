@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { readRoute, routePath, type Route, type WorkspaceView } from './routes'
+import { readRoute, routePath, type Route, type WorkspaceView, type ModulePath } from './routes'
 
 export type LeaveGuard = RefObject<((proceed: () => void) => void) | null>
 
@@ -14,7 +14,11 @@ const position = (): number => history.state?.position ?? 0
 export function useAppRoute(authenticated: boolean) {
   const [current, setRoute] = useState(currentRoute)
   const route =
-    authenticated && current.page === 'demo/users' ? { ...current, page: 'users' as const } : current
+    authenticated && current.page === 'demo/users'
+      ? { ...current, page: 'users' as const }
+      : authenticated && current.page === 'demo'
+        ? { ...current, page: 'app' as const }
+        : current
   const guard: LeaveGuard = useRef(null)
   const confirmed = useRef(false)
 
@@ -25,7 +29,7 @@ export function useAppRoute(authenticated: boolean) {
 
   useLayoutEffect(() => {
     const start = position()
-    const path = routePath(route.page, route.taskId)
+    const path = routePath(route.page, route.taskId, route.scope)
     // Keep one-time credentials in memory only, never in history.state.
     if (location.pathname !== path || location.hash || location.search) {
       history.replaceState(history.state, '', path)
@@ -49,10 +53,16 @@ export function useAppRoute(authenticated: boolean) {
       window.removeEventListener('hashchange', legacyLink)
       window.removeEventListener('popstate', pop)
     }
-  }, [route.page, route.taskId, current])
+  }, [route.page, route.taskId, route.scope, current])
 
-  function change(page: Route, replace = false, view?: WorkspaceView, taskId?: string) {
-    const next = routePath(page, taskId)
+  function change(
+    page: Route,
+    replace = false,
+    view?: WorkspaceView,
+    taskId?: string,
+    scope?: ModulePath,
+  ) {
+    const next = routePath(page, taskId, scope)
     const reuse = replace || !!route.token
     const state = {
       view,
@@ -61,12 +71,12 @@ export function useAppRoute(authenticated: boolean) {
     }
     if (reuse) history.replaceState(state, '', next)
     else history.pushState(state, '', next)
-    setRoute({ page, view, taskId })
+    setRoute({ page, view, taskId, scope })
   }
 
-  function closeTask(projectId?: string) {
+  function closeTask(projectId?: string, moduleId?: string, scope?: ModulePath) {
     if (history.state?.taskOrigin) travel(-1)
-    else change(route.page, true, { section: 'Projects', projectId })
+    else change(route.page, true, { section: 'Projects', projectId, moduleId }, undefined, scope)
   }
 
   return { route, change, guard, closeTask }

@@ -4,6 +4,33 @@ import { readRoute, routePath } from './routes'
 const at = (link: string) => readRoute(new URL(link, 'https://example.test'))
 
 describe('application links', () => {
+  it('preserves clean module and task paths and keeps demo links separate', () => {
+    const scope = { projectSlug: 'digisaka-mobile', moduleSlug: 'login-page' }
+    const id = '97a07fec-aa90-4840-b116-769ceae48fe3'
+    for (const page of ['app', 'demo'] as const) {
+      const path = (page === 'demo' ? '/demo/' : '/') + 'digisaka-mobile/login-page/'
+      expect(routePath(page, undefined, scope)).toBe(path)
+      expect(at(path.slice(0, -1))).toMatchObject({ page, scope })
+      expect(routePath(page, id, scope)).toBe(path + 'tasks/' + id)
+      expect(at(path + 'tasks/' + id)).toMatchObject({ page, taskId: id, scope })
+    }
+  })
+
+  it('does not treat protected namespaces or unsafe paths as project links', () => {
+    for (const path of [
+      '/api/workspace',
+      '/s/token',
+      '/demo/users',
+      '/assets/static',
+      '/app/unknown',
+      '/example/%2F',
+      '/project/bad--slug',
+      '/demo/test/view/tasks/extra/id',
+      '/test/view/tasks/a%2Fb',
+    ]) {
+      expect(at(path).scope).toBeUndefined()
+    }
+  })
   it('resolves old bookmarks, aliases and trailing slashes to a single path', () => {
     for (const link of [
       '/maintenance',

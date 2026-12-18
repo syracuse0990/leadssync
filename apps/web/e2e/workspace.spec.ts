@@ -59,6 +59,7 @@ test('an owner can create a project and recover its tasks after signing back in'
     await projectDialog.getByLabel(/^Key/).fill('PRO')
     await submit('projects', projectDialog.getByRole('button', { name: 'Create project' }))
     await expect(projectDialog).toBeHidden()
+    await expect(page).toHaveURL('/product-launch/general/')
 
     await page.getByRole('button', { name: 'Add task', exact: true }).first().click()
     const editor = page.getByRole('dialog', { name: 'New task' })
@@ -76,6 +77,7 @@ test('an owner can create a project and recover its tasks after signing back in'
     await card.click()
     const detail = page.getByRole('region', { name: 'Edit task PRO-1' })
     await expect(detail.getByLabel('Task title')).toHaveValue(title)
+    await expect(page).toHaveURL(/\/product-launch\/general\/tasks\/[a-f0-9-]{36}$/)
     taskUrl = page.url()
     await expect(detail.getByRole('button', { name: 'landscape cover', exact: true })).toHaveAttribute(
       'aria-pressed',
@@ -85,7 +87,7 @@ test('an owner can create a project and recover its tasks after signing back in'
     await expect(detail.getByLabel('Priority')).toHaveValue('high')
     await expect(detail.getByLabel('Checklist item 1', { exact: true })).toHaveValue('Check copy')
     await detail.getByRole('button', { name: 'Back to project' }).click()
-    await expect(page).toHaveURL('/app')
+    await expect(page).toHaveURL('/product-launch/general/')
   })
 
   await test.step('Manage the workspace through Maintenance', async () => {

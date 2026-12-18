@@ -1,0 +1,39 @@
+.module-project,
+.module-path {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+.module-project {
+  font-size: 13px;
+  font-weight: 550;
+  background: #f6f7fb;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.module-project small {
+  flex: none;
+  margin-left: auto;
+}
+.module-path {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: -6px;
+}
+.module-path strong {
+  font-weight: 560;
+  color: var(--accent);
+}
+.module-form footer {
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+}
+@media (max-width: 390px) {
+  .module-form footer {
+    gap: 6px;
+  }
+  .module-form :is(.primary, .secondary) {
+    padding-inline: 9px;
+  }
+}

@@ -18,9 +18,16 @@ export interface User extends Member {
   verified: boolean
   verificationRequired: boolean
 }
+export interface ProjectModule {
+  id: string
+  name: string
+  slug: string
+}
 export interface Project {
   id: string
   name: string
+  slug: string
+  modules: ProjectModule[]
   key: string
   color: string
   description: string
@@ -57,6 +64,7 @@ export interface TaskInput {
   rank?: number
   cover?: 'landscape' | 'palette' | 'pricing' | null
   projectId: string
+  moduleId: string
   title: string
   description: string
   descriptionImages?: DescriptionImage[]

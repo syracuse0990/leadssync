@@ -62,7 +62,7 @@ test('comment images stay separate from task files and survive an upload retry',
   await button(page, 'Create task').click()
   const task: Task = await (await created).json()
   await button(page, 'Open Review screenshots').click()
-  await expect(page).toHaveURL('/app/tasks/' + task.id)
+  await expect(page).toHaveURL('/campaign/general/tasks/' + task.id)
 
   const input = composer(page)
   await input.fill('Check the layout')
@@ -108,6 +108,7 @@ test('demo supports image-only comments on mobile and deletes stored files with 
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/demo/tasks/web-18')
+  await expect(page).toHaveURL('/demo/website-redesign/general/tasks/web-18')
   const post = button(page, 'Post comment')
   await expect(post).toBeDisabled()
   await paste(
@@ -146,6 +147,6 @@ test('demo supports image-only comments on mobile and deletes stored files with 
     .getByRole('dialog', { name: 'Delete this task?' })
     .getByRole('button', { name: 'Delete task' })
     .click()
-  await expect(page).toHaveURL('/demo')
+  await expect(page).toHaveURL('/demo/website-redesign/general/')
   await expect.poll(countFiles).toBe(0)
 })

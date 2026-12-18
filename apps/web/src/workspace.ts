@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Attachment, Comment, CustomColumn, Project, Snapshot, Task, TaskInput } from './types'
+import type {
+  Attachment,
+  Comment,
+  CustomColumn,
+  Project,
+  ProjectModule,
+  Snapshot,
+  Task,
+  TaskInput,
+} from './types'
 import {
   commentImageError,
   maxFiles,
@@ -11,7 +20,8 @@ import {
 import { descendants } from './hierarchy'
 import { validateColumnValue } from './columns/validation'
 import { ApiError, currentWorkspace, request } from './api'
-import { demoId, demoKey, readDemo } from './demo'
+import { demoId, demoKey, generalModule, readDemo } from './demo'
+import { maxModules, moduleSlug, projectSlug } from './modules/slugs'
 
 export const rank = (task: Task) => task.rank ?? task.number
 
@@ -122,16 +132,59 @@ export function useWorkspace() {
       throw error
     }
   }
-  async function saveProject(input: Omit<Project, 'id' | 'statuses'>, id?: string) {
+  async function saveProject(
+    input: Pick<Project, 'name' | 'key' | 'description' | 'color'>,
+    id?: string,
+  ) {
     return mutate(
       () => request<Project>(id ? 'projects/' + id : 'projects', id ? 'PUT' : 'POST', input),
       (s) => {
         if (s.projects.some((p) => p.id !== id && p.key === input.key))
           throw Error('This project key is already in use.')
-        const project = { ...input, id: id ?? crypto.randomUUID() }
-        if (id) s.projects = s.projects.map((p) => (p.id === id ? { ...p, ...project } : p))
+        const current = s.projects.find((p) => p.id === id)
+        const projectId = id ?? crypto.randomUUID()
+        const project = {
+          ...current,
+          ...input,
+          id: projectId,
+          slug: projectSlug(s.projects, input.name, current),
+          modules: current?.modules ?? [generalModule(projectId)],
+        }
+        if (id) s.projects = s.projects.map((p) => (p.id === id ? project : p))
         else s.projects.push(project)
         return project
+      },
+    )
+  }
+  async function saveModule(projectId: string, name: string, id?: string) {
+    const url = 'projects/' + projectId + '/modules'
+    name = name.trim()
+    if (!name || [...name].length > 80) throw Error('Enter a module name of up to 80 characters.')
+    return mutate(
+      () => request<ProjectModule>(id ? url + '/' + id : url, id ? 'PUT' : 'POST', { name }),
+      (s) => {
+        const project = s.projects.find((p) => p.id === projectId)
+        const current = project?.modules.find((m) => m.id === id)
+        if (!project || (id && !current)) throw Error('This module is no longer available.')
+        if (!id && project.modules.length >= maxModules)
+          throw Error('This project has reached its module limit.')
+        const module = { id: id ?? crypto.randomUUID(), name, slug: moduleSlug(project, name, current) }
+        if (id) project.modules = project.modules.map((m) => (m.id === id ? module : m))
+        else project.modules.push(module)
+        return module
+      },
+    )
+  }
+  async function deleteModule(projectId: string, id: string) {
+    await mutate(
+      () => request('projects/' + projectId + '/modules/' + id, 'DELETE'),
+      (s) => {
+        const project = s.projects.find((p) => p.id === projectId)
+        if (!project || project.modules.length < 2)
+          throw Error('Keep at least one module in the project.')
+        if (s.tasks.some((t) => t.moduleId === id))
+          throw Error('Move all tasks before deleting this module.')
+        project.modules = project.modules.filter((m) => m.id !== id)
       },
     )
   }
@@ -231,17 +284,33 @@ export function useWorkspace() {
           throw Error('This task changed. Reopen it to see the latest version.')
         if (
           input.parentId &&
-          (!s.tasks.some((t) => t.projectId === input.projectId && t.id === input.parentId) ||
+          (!s.tasks.some(
+            (t) =>
+              t.projectId === input.projectId &&
+              t.moduleId === input.moduleId &&
+              t.id === input.parentId,
+          ) ||
             (before && descendants(s.tasks, before.id).has(input.parentId)))
         )
-          throw Error('Choose another parent task in this project.')
-        const project = s.projects.find((p) => p.id === input.projectId)!
+          throw Error('Choose another parent task in this module.')
+        const project = s.projects.find((p) => p.id === input.projectId)
+        if (!project?.modules.some((m) => m.id === input.moduleId))
+          throw Error('Choose a module in this project.')
         for (const column of project.columns ?? []) {
           const required = column.required && (!before || !!before.customValues?.[column.id])
           const error = validateColumnValue(column, input.customValues?.[column.id] ?? '', required)
           if (error) throw Error(column.name + ' — ' + error)
         }
         const now = new Date().toISOString()
+        if (before && before.moduleId !== input.moduleId) {
+          const branch = descendants(s.tasks, before.id)
+          for (const child of s.tasks) {
+            if (child.id === before.id || !branch.has(child.id)) continue
+            child.moduleId = input.moduleId
+            child.version++
+            child.updatedAt = now
+          }
+        }
         const nextNumber =
           1 + Math.max(0, ...s.tasks.filter((t) => t.projectId === input.projectId).map((t) => t.number))
         const task: Task = {
@@ -329,6 +398,8 @@ export function useWorkspace() {
     notify,
     saveProject,
     deleteProject,
+    saveModule,
+    deleteModule,
     rename,
     saveColumn,
     deleteColumn,

@@ -4,7 +4,7 @@ use axum::{
     http::StatusCode,
 };
 use serde::{Deserialize, Serialize};
-use sqlx::{FromRow, PgConnection};
+use sqlx::{FromRow, PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::{
@@ -13,12 +13,14 @@ use crate::{
     columns::Column,
     error::{ApiError, Result, check_color, check_name, check_text},
     maintenance::Status,
+    modules::Module,
 };
 
 #[derive(Serialize, FromRow)]
 pub struct Project {
     id: Uuid,
     name: String,
+    slug: String,
     key: String,
     color: String,
     description: String,
@@ -26,6 +28,8 @@ pub struct Project {
     statuses: Vec<Status>,
     #[sqlx(json)]
     columns: Vec<Column>,
+    #[sqlx(json)]
+    modules: Vec<Module>,
 }
 
 #[derive(Deserialize)]
@@ -75,13 +79,32 @@ pub async fn visible_ids(conn: &mut PgConnection, actor: &Actor) -> Result<Vec<U
     .await?)
 }
 
+/// Check access under the workspace lock for project, module and column writes.
+pub async fn write(
+    app: &App,
+    actor: &Actor,
+    project: Uuid,
+) -> Result<Transaction<'static, Postgres>> {
+    actor.require_customer()?;
+    let mut tx = app.db.begin().await?;
+    crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
+    if !visible_ids(&mut tx, actor).await?.contains(&project) {
+        return Err(ApiError::NOT_FOUND);
+    }
+    Ok(tx)
+}
+
 pub async fn list(
     conn: &mut PgConnection,
     workspace_id: Uuid,
     ids: &[Uuid],
 ) -> Result<Vec<Project>> {
     Ok(sqlx::query_as(
-        "SELECT p.id, p.name, p.key, p.color, p.description,
+        "SELECT p.id, p.name, p.slug, p.key, p.color, p.description,
+            (SELECT json_agg(json_build_object('id', m.id, 'name', m.name, 'slug', m.slug)
+                             ORDER BY m.created_at, m.id)
+             FROM project_modules m
+             WHERE m.workspace_id = p.workspace_id AND m.project_id = p.id) AS modules,
             (SELECT json_agg(s ORDER BY s.position) FROM project_statuses s
              WHERE s.workspace_id = p.workspace_id AND s.project_id = p.id) AS statuses,
             COALESCE((SELECT json_agg(c ORDER BY c.created_at, c.id) FROM project_columns c
@@ -132,13 +155,8 @@ pub async fn update(
     Path(id): Path<Uuid>,
     Json(input): Json<ProjectInput>,
 ) -> Result<Json<Project>> {
-    actor.require_customer()?;
+    let mut tx = write(&app, &actor, id).await?;
     input.validate()?;
-    let mut tx = app.db.begin().await?;
-    crate::limits::lock_workspace(&mut tx, actor.workspace_id).await?;
-    if !visible_ids(&mut tx, &actor).await?.contains(&id) {
-        return Err(ApiError::NOT_FOUND);
-    }
     sqlx::query(
         "UPDATE projects SET name = $3, key = $4, color = $5, description = $6
          WHERE workspace_id = $1 AND id = $2",

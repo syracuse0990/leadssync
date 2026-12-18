@@ -1,4 +1,12 @@
-import { Activity as KeepView, lazy, Suspense, useEffect, useState, type MouseEvent } from 'react'
+import {
+  Activity as KeepView,
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type MouseEvent,
+} from 'react'
 import {
   Activity,
   Bell,
@@ -6,26 +14,22 @@ import {
   ChevronRight,
   CircleHelp,
   FolderClosed,
-  Globe,
   LayoutDashboard,
   LogIn,
   LogOut,
-  Megaphone,
   Menu,
-  Palette,
   PanelLeft,
   Plus,
   Search,
-  Smartphone,
-  Square,
-  Star,
   Users,
   Wrench,
   X,
 } from 'lucide-react'
 import { useWorkspace, errorMessage, type WorkspaceStore } from './workspace'
 import { request } from './api'
-import type { Project, Task, TaskInput } from './types'
+import type { Project, ProjectModule, Task, TaskInput } from './types'
+import { ProjectTree } from './modules/ProjectTree'
+import { ModuleDialog } from './modules/ModuleDialog'
 import { Avatar } from './shared'
 import { ProjectPage } from './ProjectPage'
 import { Dashboard } from './views/Dashboard'
@@ -36,7 +40,7 @@ import { AdminPage } from './admin/AdminPage'
 import { Homepage } from './home/Homepage'
 import { VerificationNotice } from './account/Branding'
 import { SidebarNavigationGroup } from './SidebarNavigationGroup'
-import { authRoutes, isTool, routePath, tools, type Section } from './routes'
+import { authRoutes, isTool, modulePath, routePath, tools, type Section } from './routes'
 import { useAppRoute } from './useAppRoute'
 
 const AttendancePage = lazy(async () => ({
@@ -61,13 +65,6 @@ function Attendance({ store }: { store: WorkspaceStore }) {
       <AttendancePage store={store} />
     </Suspense>
   )
-}
-
-const projectIcons: Record<string, typeof Globe> = {
-  web: Globe,
-  app: Smartphone,
-  brand: Palette,
-  launch: Megaphone,
 }
 
 export function App() {
@@ -102,7 +99,7 @@ export function App() {
         }}
         onSuccess={async () => {
           await store.refresh()
-          change(isTool(page) ? page : 'app', true, route.view, route.taskId)
+          change(isTool(page) ? page : 'app', true, route.view, route.taskId, route.scope)
         }}
       />
     )
@@ -162,10 +159,25 @@ function Workspace({
   const { user, members, projects, workspace } = data
   const pref = workspace.id + '.'
   const [lastProject, select] = useLocalState(pref + 'selected', projects[0]?.id ?? '')
+  const [lastModules, remember] = useLocalState<Record<string, string>>(pref + 'modules', {})
   const task = route.taskId ? data.tasks.find((t) => t.id === route.taskId) : undefined
   const taskProject = task && projects.find((p) => p.id === task.projectId)
+  const taskModule = taskProject?.modules.find((m) => m.id === task?.moduleId)
+  // An in-app history entry remembers IDs across renames. A pasted URL must
+  // resolve both slugs inside this user's visible projects.
+  const scoped = route.scope && !route.taskId
   const projectId = route.view?.projectId ?? taskProject?.id ?? lastProject
-  const project = projects.find((p) => p.id === projectId) ?? projects[0]
+  const project =
+    scoped && !route.view?.projectId
+      ? projects.find((p) => p.slug === route.scope?.projectSlug)
+      : (projects.find((p) => p.id === projectId) ?? (scoped ? undefined : projects[0]))
+  const activeModule = scoped
+    ? project?.modules.find((m) =>
+        route.view?.moduleId ? m.id === route.view.moduleId : m.slug === route.scope?.moduleSlug,
+      )
+    : (project?.modules.find(
+        (m) => m.id === (route.view?.moduleId ?? taskModule?.id ?? lastModules[project.id]),
+      ) ?? project?.modules[0])
   const tool = isTool(route.page) ? tools[route.page] : undefined
   const teamRoute = demo ? 'demo/users' : 'users'
   const section = route.taskId ? 'Task' : (tool ?? route.view?.section ?? 'Projects')
@@ -175,6 +187,9 @@ function Workspace({
   const [collapsed, collapse] = useLocalState('leadssync.sidebar.collapsed.' + user.id, false)
   const [panel, setPanel] = useState<Panel>()
   const [editingProjectId, setEditingProjectId] = useState<string>()
+  const [managing, manage] = useState<{ projectId: string; moduleId?: string }>()
+  const managedProject = projects.find((p) => p.id === managing?.projectId)
+  const managedModule = managedProject?.modules.find((m) => m.id === managing?.moduleId)
   const [creation, edit] = useState<{ project: Project; defaults: Partial<TaskInput> }>()
   const editorProject = route.taskId
     ? taskProject
@@ -186,27 +201,59 @@ function Workspace({
   const unread = [...data.activities, ...data.comments].some(
     (e) => e.authorId !== user.id && e.createdAt > seen,
   )
-  const page = section === 'Projects' && !project ? 'Dashboard' : section
+  const page =
+    section === 'Projects' && !activeModule ? (scoped ? 'Module unavailable' : 'Dashboard') : section
   const title =
     page === 'Task'
       ? (taskProject?.name ?? 'Task unavailable')
       : page === 'Projects'
-        ? project.name
+        ? (project?.name ?? 'Projects')
         : page
   const visible = page === 'Projects'
   const workspaceRoute = demo ? 'demo' : 'app'
+  const currentProject = taskProject ?? (visible ? project : undefined)
+  const currentModule = taskModule ?? (visible ? activeModule : undefined)
+  useLayoutEffect(() => {
+    if (!currentProject || !currentModule) return
+    const scope = modulePath(currentProject, currentModule)
+    if (
+      route.scope?.projectSlug !== scope.projectSlug ||
+      route.scope?.moduleSlug !== scope.moduleSlug ||
+      (!route.taskId && route.view?.moduleId !== currentModule.id)
+    ) {
+      const view = route.taskId
+        ? route.view
+        : { section: 'Projects' as const, projectId: currentProject.id, moduleId: currentModule.id }
+      change(workspaceRoute, true, view, route.taskId, scope)
+    }
+  }, [change, currentModule, currentProject, route, workspaceRoute])
+  useEffect(() => {
+    if (!visible || !project || !activeModule) return
+    select(project.id)
+    remember((prev) =>
+      prev[project.id] === activeModule.id ? prev : { ...prev, [project.id]: activeModule.id },
+    )
+  }, [activeModule, project, visible, select, remember])
   function leave(action: () => void) {
     if (guard.current) guard.current(action)
     else action()
   }
   function closeEditor() {
-    if (route.taskId) closeTask(taskProject?.id)
+    if (route.taskId)
+      closeTask(
+        taskProject?.id,
+        taskModule?.id,
+        taskProject && taskModule ? modulePath(taskProject, taskModule) : undefined,
+      )
     else edit(undefined)
   }
-  function navigate(section: Section, id = project?.id) {
+  function navigate(section: Section) {
     leave(() => {
-      if (section === 'Projects') select(id ?? '')
-      change(workspaceRoute, !tool && !route.taskId, { section, projectId: id })
+      change(workspaceRoute, !tool && !route.taskId && !route.scope, {
+        section,
+        projectId: project?.id,
+        moduleId: activeModule?.id,
+      })
     })
     drawer(false)
   }
@@ -218,8 +265,6 @@ function Workspace({
       return
     event?.preventDefault()
     // Preserve the current board or dashboard when following a tool link.
-    if (!route.view && (page === 'Dashboard' || page === 'Activity' || page === 'Projects'))
-      navigate(page)
     if (target !== route.page) leave(() => change(target))
     drawer(false)
   }
@@ -237,25 +282,38 @@ function Workspace({
     if (next === 'project') setEditingProjectId(project?.id)
     setPanel(next)
   }
-  function go(p?: Project) {
-    navigate('Projects', p?.id ?? '')
-  }
-  function open(target: Task) {
-    show()
-    if (target.id === route.taskId || !projects.some((p) => p.id === target.projectId)) return
-    if (!route.view && (page === 'Dashboard' || page === 'Activity' || visible)) navigate(page)
+  function go(p?: Project, module?: ProjectModule, replace = false) {
+    if (!p) {
+      change(workspaceRoute, true, { section: 'Projects' })
+      return
+    }
+    const target = module ?? p.modules.find((m) => m.id === lastModules[p.id]) ?? p.modules[0]
+    const view = { section: 'Projects' as const, projectId: p.id, moduleId: target.id }
     leave(() =>
       change(
         workspaceRoute,
-        !!route.taskId,
-        route.view ?? { section: 'Projects', projectId: project?.id },
-        target.id,
+        replace || (visible && activeModule?.id === target.id),
+        view,
+        undefined,
+        modulePath(p, target),
       ),
     )
+    drawer(false)
+  }
+  function open(target: Task) {
+    show()
+    const owner = projects.find((p) => p.id === target.projectId)
+    const module = owner?.modules.find((m) => m.id === target.moduleId)
+    if (target.id === route.taskId || !owner || !module) return
+    leave(() => change(workspaceRoute, !!route.taskId, route.view, target.id, modulePath(owner, module)))
   }
   function create(defaults: Partial<TaskInput> = {}) {
-    if (project) edit({ project, defaults })
+    if (project && activeModule) edit({ project, defaults: { ...defaults, moduleId: activeModule.id } })
     else show('newProject')
+  }
+  function manageModule(p: Project, module?: ProjectModule) {
+    drawer(false)
+    manage({ projectId: p.id, moduleId: module?.id })
   }
   async function signOut() {
     try {
@@ -265,28 +323,34 @@ function Workspace({
     }
   }
   useEffect(() => {
-    document.title = (task ? task.title + ' · ' : '') + title + ' · LeadsSync'
+    document.title =
+      (task ? task.title + ' · ' : '') +
+      (currentModule ? currentModule.name + ' · ' : '') +
+      title +
+      ' · LeadsSync'
     function shortcuts(e: KeyboardEvent) {
       if (e.key === 'Escape') drawer(false)
-      if (panel || creation || document.querySelector('dialog[open]')) return
+      if (panel || managing || creation || document.querySelector('dialog[open]')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPanel('search')
       } else if (
         e.key === 'c' &&
         visible &&
+        project &&
+        activeModule &&
         !e.ctrlKey &&
         !e.altKey &&
         !e.metaKey &&
         !(e.target as HTMLElement)?.closest('input,select,textarea,[contenteditable]')
       ) {
         e.preventDefault()
-        edit({ project, defaults: {} })
+        edit({ project, defaults: { moduleId: activeModule.id } })
       }
     }
     document.addEventListener('keydown', shortcuts)
     return () => document.removeEventListener('keydown', shortcuts)
-  }, [panel, creation, title, visible, project, task])
+  }, [panel, managing, creation, title, visible, project, task, activeModule, currentModule])
 
   const profileActions = (close: () => void) => (
     <>
@@ -421,36 +485,18 @@ function Workspace({
             <Plus size={17} />
           </button>
         </div>
-        <nav className="side-nav project-links" aria-label="Projects">
-          {[...projects]
-            .sort((a, b) => Number(favorites.includes(b.id)) - Number(favorites.includes(a.id)))
-            .map((p) => {
-              const Icon = projectIcons[p.id] ?? Square
-              return (
-                <button
-                  key={p.id}
-                  title={p.name}
-                  aria-current={visible && project.id === p.id ? 'page' : undefined}
-                  className={
-                    (visible && project.id === p.id) || taskProject?.id === p.id ? 'selected' : ''
-                  }
-                  onClick={() => go(p)}
-                >
-                  <Icon color={p.color} />
-                  <span>{p.name}</span>
-                  {favorites.includes(p.id) && !(visible && project.id === p.id) && (
-                    <Star size={13} fill="#ffc44e" color="#ffc44e" />
-                  )}
-                </button>
-              )
-            })}
-          {!projects.length && (
-            <button title="Create project" onClick={() => show('newProject')}>
-              <Plus />
-              <span>Create project</span>
-            </button>
-          )}
-        </nav>
+        <ProjectTree
+          projects={projects}
+          activeProjectId={currentProject?.id}
+          activeModuleId={currentModule?.id}
+          favorites={favorites}
+          userId={user.id}
+          onProject={go}
+          onModule={go}
+          onManage={manageModule}
+          onNewProject={() => show('newProject')}
+          moduleUrl={(p, module) => routePath(workspaceRoute, undefined, modulePath(p, module))}
+        />
         <nav className="side-nav bottom" aria-label="Account">
           <button title="Help & support" onClick={() => show('help')}>
             <CircleHelp />
@@ -474,7 +520,7 @@ function Workspace({
               <PanelLeft size={18} />
             </button>
           )}
-          <div className="crumbs">
+          <div className={'crumbs' + (currentModule ? ' module-crumbs' : '')}>
             {(visible || taskProject) && (
               <>
                 <button onClick={() => navigate('Dashboard')}>
@@ -484,7 +530,15 @@ function Workspace({
                 <ChevronRight size={14} />
               </>
             )}
-            <strong>{title}</strong>
+            {currentModule ? (
+              <>
+                <span title={title}>{title}</span>
+                <ChevronRight size={14} />
+                <strong title={currentModule.name}>{currentModule.name}</strong>
+              </>
+            ) : (
+              <strong>{title}</strong>
+            )}
           </div>
           <div className="spacer" />
           <button className="global-search" aria-label="Search workspace" onClick={() => show('search')}>
@@ -547,6 +601,15 @@ function Workspace({
               </button>
             </div>
           ))}
+        {page === 'Module unavailable' && (
+          <section className="section-area flow">
+            <h1>Module unavailable</h1>
+            <p>The project or module may have been renamed, deleted or made private.</p>
+            <button className="text-link" onClick={() => navigate('Dashboard')}>
+              Back to dashboard
+            </button>
+          </section>
+        )}
         {route.taskId && !editorProject && (
           <section className="section-area flow">
             <h1>Task unavailable</h1>
@@ -585,37 +648,58 @@ function Workspace({
               }}
               onComment={store.comment}
               onSave={store.saveTask}
-              onSaved={() => {
-                closeEditor()
-                notify(task ? 'Changes saved' : 'Task created')
+              onSaved={(moduleId) => {
+                const destination = editorProject.modules.find((m) => m.id === moduleId)
+                const moved = destination && moduleId !== (task?.moduleId ?? activeModule?.id)
+                if (moved) {
+                  edit(undefined)
+                  change(
+                    workspaceRoute,
+                    !!task,
+                    { section: 'Projects', projectId: editorProject.id, moduleId },
+                    undefined,
+                    modulePath(editorProject, destination),
+                  )
+                } else closeEditor()
+                notify(
+                  moved && task
+                    ? 'Moved to ' + destination.name
+                    : task
+                      ? 'Changes saved'
+                      : 'Task created',
+                )
               }}
             />
           </Suspense>
         )}
-        {project && (visible || (route.taskId && route.view?.section === 'Projects')) && (
-          <KeepView mode={visible ? 'visible' : 'hidden'}>
-            <ProjectPage
-              key={project.id}
-              project={project}
-              data={data}
-              show={show}
-              open={open}
-              create={create}
-              update={store.update}
-              saveColumn={store.saveColumn}
-              deleteColumn={store.deleteColumn}
-              notify={notify}
-              favorites={favorites}
-              toggleFavorite={() =>
-                star(
-                  favorites.includes(project.id)
-                    ? favorites.filter((id) => id !== project.id)
-                    : [...favorites, project.id],
-                )
-              }
-            />
-          </KeepView>
-        )}
+        {project &&
+          activeModule &&
+          (visible || (route.taskId && route.view?.section === 'Projects')) && (
+            <KeepView mode={visible ? 'visible' : 'hidden'}>
+              <ProjectPage
+                key={activeModule.id}
+                project={project}
+                module={activeModule}
+                manageModule={manageModule}
+                data={data}
+                show={show}
+                open={open}
+                create={create}
+                update={store.update}
+                saveColumn={store.saveColumn}
+                deleteColumn={store.deleteColumn}
+                notify={notify}
+                favorites={favorites}
+                toggleFavorite={() =>
+                  star(
+                    favorites.includes(project.id)
+                      ? favorites.filter((id) => id !== project.id)
+                      : [...favorites, project.id],
+                  )
+                }
+              />
+            </KeepView>
+          )}
         {page === 'Dashboard' && (
           <div className="section-area">
             <Dashboard
@@ -637,6 +721,37 @@ function Workspace({
         <Modal title="Notifications" onClose={() => show()} wide>
           <ActivityFeed data={data} open={open} />
         </Modal>
+      )}
+      {managedProject && (!managing?.moduleId || managedModule) && (
+        <ModuleDialog
+          key={managedModule?.id ?? managedProject.id}
+          demo={demo}
+          project={managedProject}
+          module={managedModule}
+          taskCount={
+            managedModule ? data.tasks.filter((t) => t.moduleId === managedModule.id).length : 0
+          }
+          canDelete={user.role === 'owner'}
+          onClose={() => manage(undefined)}
+          onSave={async (name) => {
+            const saved = await store.saveModule(managedProject.id, name, managedModule?.id)
+            manage(undefined)
+            if (!managedModule) go(managedProject, saved)
+            notify(managedModule ? 'Module renamed' : 'Module created')
+          }}
+          onDelete={async () => {
+            if (!managedModule) return
+            await store.deleteModule(managedProject.id, managedModule.id)
+            manage(undefined)
+            if (currentModule?.id === managedModule.id)
+              go(
+                managedProject,
+                managedProject.modules.find((m) => m.id !== managedModule.id),
+                true,
+              )
+            notify('Module deleted')
+          }}
+        />
       )}
       {(panel === 'project' || panel === 'newProject') && (
         <ProjectForm

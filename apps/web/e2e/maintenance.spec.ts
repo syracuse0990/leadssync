@@ -54,7 +54,7 @@ test('Maintenance controls future project statuses and member access', async ({
     })
     expect(await table.evaluate((el) => el.clientWidth)).toBeGreaterThanOrEqual(available - 3)
     await page.goBack()
-    await expect(page).toHaveURL('/app')
+    await expect(page).toHaveURL('/existing-project/general/')
     await page.goForward()
     await expect(page).toHaveURL('/maintenance')
   })

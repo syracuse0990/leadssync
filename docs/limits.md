@@ -16,6 +16,7 @@ Each account belongs to a single workspace. The owner counts as a member.
 | Project | 30 custom columns | Remove an unused column before adding another. |
 | Dropdown column | 1–50 unique choices | Update affected tasks before removing an option in use. |
 | Workspace | 1,000 tasks | New task creation stops. Existing tasks remain editable. |
+| Project | 1–100 modules | Names accept 1–80 characters. Only empty modules can be removed. |
 | Task | 12 task attachments | Comment images have their own limit. |
 | Comment | 6 images, 25 MiB combined | PNG, JPEG, GIF, WebP or AVIF. Images count against workspace storage and file count. |
 | Task | One public link, 1 to 8,760 hours | Creating another link invalidates the previous one. |

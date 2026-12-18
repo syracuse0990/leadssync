@@ -130,8 +130,10 @@ mod attachments;
 mod attendance;
 mod columns;
 mod maintenance;
+mod modules;
 mod saas;
 mod shares;
+mod task_modules;
 mod team;
 
 // Use a disposable PostgreSQL admin DATABASE_URL and cargo test -- --include-ignored.

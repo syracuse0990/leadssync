@@ -27,16 +27,24 @@ Only the Account Holder sees **Pending** and **Invites** in [Team](docs/saas-api
 
 **First Super Admin** uses a private one-time setup link. On the installation computer, open `%LOCALAPPDATA%\LeadsSync\Set up LeadsSync Super Admin.url`. Pick a dedicated email address that has not already been registered. Regular signup always creates a customer account. See [operations](deploy/README.md) for recovery and credential handling.
 
+### Projects and modules
+
+Projects contain modules. Each module has its own tasks and subtasks. Use the chevron beside a project to expand or collapse it. Choose **+** on the project row to add a module, or use the menu beside a module to rename it. Account Holders can remove empty modules while keeping at least one per project.
+
+Each project starts with **General**, including projects created before modules were added. The Board, List, Timeline and Calendar show the selected module. Statuses, columns, project access and task numbering apply across its modules. Changing **Module** in a task moves its subtasks with it. Moving a subtask to a different module detaches it from its former parent.
+
+LeadsSync generates a URL from the names. For example, **Digisaka Mobile** → **Login Page** opens at `/digisaka-mobile/login-page/`. A task opens at `/digisaka-mobile/login-page/tasks/{id}`. After renaming a project or module, copy its updated module link. Task links continue to resolve by ID, including older `/app/tasks/{id}` links. Demo URLs use the `/demo/` prefix.
+
 ### Working with tasks
 
-Use **Ctrl K** or **⌘ K** to find a task across projects. Press **C** inside a project to add one. In **Board**, drag a card or use its actions menu. Choose **Manual order** to rank cards.
+Use **Ctrl K** or **⌘ K** to find a project, module or task. Press **C** inside a module to add a task. In **Board**, drag a card or use its actions menu. Choose **Manual order** to rank cards.
 
 - **New task** opens a wide dialog. Select an existing task to open its own page. Use **Copy link** to share the URL with people who have project access. The browser Back button returns to your previous view. The demo uses browser-local data, so links to tasks you create in the demo work only in that browser.
 - In a signed-in workspace, open a task and choose **Share** to give anyone with the link read-only access. Select a duration from one hour to one year. The default is seven days. Visitors see the saved task and future changes when they refresh. The project name and the names shown on the task are visible.
 - **Include attachments** shares all task files, inline screenshots and their notes. **Include comments** shares discussion text and author names. Both start off. Turn on both to share comment images. Copy the URL before leaving the task. **Replace link** disables the previous URL and **Revoke link** ends access. Visitors can keep anything they already downloaded.
 - In **Comments**, paste screenshots, drop images or use the image button. Preview or remove them before posting, with or without text. Each comment accepts up to six images totaling 25 MiB. Use Ctrl+Enter or Command+Enter to post.
 - **List** groups top-level tasks by status. Expand a row to see its subtasks. Each subtask keeps its own status, assignee, priority and due date. Edit these fields inline and check **Created by** for the author. Select multiple rows to change their status or assignee together.
-- Drag a row onto another task to nest it. Drop it on a status header to make it a top-level task in that status. In the task form, use **Parent** to choose a task in the same project or select **Top-level task**. Deleting a parent promotes its direct children.
+- Drag a row onto another task to nest it. Drop it on a status header to make it a top-level task in that status. In the task form, use **Parent** to choose a task in the same module or select **Top-level task**. Deleting a parent promotes its direct children.
 - Choose **Add column** to track project-specific details such as a budget, review date or approval status. Pick a field type, preview it and decide whether new tasks require a value. Edit values in the list or task form. Select a column heading to edit its definition. Removing a column deletes its saved values.
 - In **Description**, paste screenshots at the cursor, drop in images or choose **Insert image**. Each image has its own optional **Concern** and **Expected Output**. Click the image to enlarge it. Type general notes above, between or below images. Search finds text in both the description and the image notes.
 - Erasing a newly pasted image before saving cancels its upload. Erasing a previously saved image removes its notes and leaves the file attached. Use **Remove file** to remove it from both places.

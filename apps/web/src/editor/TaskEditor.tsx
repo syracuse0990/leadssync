@@ -30,7 +30,7 @@ interface Props {
   projectTasks: Task[]
   files: FileActions
   onSave: (input: TaskInput, original?: Task) => Promise<Task>
-  onSaved: () => void
+  onSaved: (moduleId: string) => void
   onDelete: (id: string) => Promise<void>
   onComment: (id: string, text: string, images?: File[]) => Promise<void>
 }
@@ -38,6 +38,7 @@ interface Props {
 function initialDraft(project: Project, source: Partial<TaskInput>): TaskInput {
   return {
     projectId: project.id,
+    moduleId: source.moduleId ?? project.modules[0].id,
     parentId: source.parentId ?? null,
     customValues: source.customValues ?? {},
     cover: source.cover ?? null,
@@ -107,7 +108,7 @@ export function TaskEditor({
     images,
   )
   const excluded = task ? descendants(projectTasks, task.id) : new Set<string>()
-  const parents = projectTasks.filter((t) => !excluded.has(t.id))
+  const parents = projectTasks.filter((t) => t.moduleId === draft.moduleId && !excluded.has(t.id))
   const [pending, setPending] = useState('')
   const [comment, setComment] = useState('')
   const [commentImages, setCommentImages] = useState<File[]>([])
@@ -219,7 +220,7 @@ export function TaskEditor({
         }
         if (result.error) throw result.error
       }
-      onSaved()
+      onSaved(saved.moduleId)
     })
   }
 
@@ -263,6 +264,10 @@ export function TaskEditor({
         <header className="te-header">
           <span className="te-dot" style={{ backgroundColor: project.color }} />
           <span className="te-project">{project.name}</span>
+          <ChevronRight size={14} />
+          <span className="te-project">
+            {project.modules.find((m) => m.id === draft.moduleId)?.name}
+          </span>
           <ChevronRight size={14} />
           <span className="te-key">{taskKey}</span>
           <button
@@ -392,6 +397,7 @@ export function TaskEditor({
           draft={draft}
           members={members}
           parents={parents}
+          movingSubtasks={!!task && task.moduleId !== draft.moduleId && excluded.size > 1}
           onChange={change}
         />
       </form>

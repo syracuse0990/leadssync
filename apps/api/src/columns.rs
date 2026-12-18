@@ -11,7 +11,7 @@ use axum::{
 };
 use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
-use sqlx::{FromRow, PgConnection, Postgres, Transaction};
+use sqlx::{FromRow, PgConnection};
 use url::Url;
 use uuid::Uuid;
 
@@ -19,7 +19,7 @@ use crate::{
     App,
     auth::{Actor, normalize_email},
     error::{ApiError, Result, check_name, check_text},
-    limits, projects,
+    projects,
 };
 
 pub type Values = BTreeMap<Uuid, String>;
@@ -167,19 +167,6 @@ pub async fn validate_values(
     Ok(())
 }
 
-async fn write(app: &App, actor: &Actor, project: Uuid) -> Result<Transaction<'static, Postgres>> {
-    actor.require_customer()?;
-    let mut tx = app.db.begin().await?;
-    limits::lock_workspace(&mut tx, actor.workspace_id).await?;
-    if !projects::visible_ids(&mut tx, actor)
-        .await?
-        .contains(&project)
-    {
-        return Err(ApiError::NOT_FOUND);
-    }
-    Ok(tx)
-}
-
 fn write_error(err: sqlx::Error) -> ApiError {
     if err.as_database_error().and_then(|e| e.constraint()) == Some("project_column_names") {
         return ApiError::conflict("This project already has a column with that name.");
@@ -193,7 +180,7 @@ async fn create(
     Path(project): Path<Uuid>,
     Json(mut input): Json<Definition>,
 ) -> Result<Json<Column>> {
-    let mut tx = write(&app, &actor, project).await?;
+    let mut tx = projects::write(&app, &actor, project).await?;
     input.validate()?;
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM project_columns WHERE workspace_id=$1 AND project_id=$2",
@@ -230,7 +217,7 @@ async fn edit(
     Path((project, id)): Path<(Uuid, Uuid)>,
     Json(mut input): Json<Definition>,
 ) -> Result<Json<Column>> {
-    let mut tx = write(&app, &actor, project).await?;
+    let mut tx = projects::write(&app, &actor, project).await?;
     input.validate()?;
     let column: Column = sqlx::query_as(
         "UPDATE project_columns SET name=$4, type=$5, options=$6, required=$7
@@ -272,7 +259,7 @@ async fn remove(
     actor: Actor,
     Path((project, id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode> {
-    let mut tx = write(&app, &actor, project).await?;
+    let mut tx = projects::write(&app, &actor, project).await?;
     sqlx::query(
         "DELETE FROM project_columns WHERE workspace_id=$1 AND project_id=$2 AND id=$3 RETURNING id",
     )

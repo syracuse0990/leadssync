@@ -1,8 +1,23 @@
 import { addDays, format } from 'date-fns'
 import type { Activity, Member, Priority, Project, Snapshot, Status, Task } from './types'
+import { projectSlug } from './modules/slugs'
 
 export const demoKey = 'leadssync.demo.v1'
 export const demoId = 'preview'
+
+export function generalModule(id: string) {
+  return { id: 'general-' + id, name: 'General', slug: 'general' }
+}
+
+// Deterministic IDs keep old browser-local tasks linked before the next save.
+export function upgradeDemo(data: Snapshot) {
+  for (const project of data.projects) {
+    project.slug ||= projectSlug(data.projects, project.name)
+    if (!project.modules?.length) project.modules = [generalModule(project.id)]
+  }
+  for (const task of data.tasks) task.moduleId ||= generalModule(task.projectId).id
+  return data
+}
 
 export function sampleWorkspace(): Snapshot {
   const members: Member[] = [
@@ -43,7 +58,7 @@ export function sampleWorkspace(): Snapshot {
       color: '#2bb58c',
       description: 'Plan the launch campaign and editorial calendar.',
     },
-  ]
+  ].map((p) => ({ ...p, slug: projectSlug([], p.name), modules: [generalModule(p.id)] }))
   const now = new Date()
   const day = (i: number) => format(addDays(now, i), 'yyyy-MM-dd')
   const ago = (i: number) => new Date(now.valueOf() - i * 3600000).toISOString()
@@ -79,6 +94,7 @@ export function sampleWorkspace(): Snapshot {
       description,
       number,
       projectId,
+      moduleId: generalModule(projectId).id,
       status,
       tag,
       priority,
@@ -277,7 +293,7 @@ export function sampleWorkspace(): Snapshot {
 export function readDemo(): Snapshot {
   try {
     const raw = localStorage.getItem(demoKey)
-    if (raw) return JSON.parse(raw)
+    if (raw) return upgradeDemo(JSON.parse(raw))
     const data = sampleWorkspace()
     if (location.pathname === '/demo') localStorage.setItem(demoKey, JSON.stringify(data))
     return data

@@ -8,6 +8,7 @@ mod delivery;
 mod error;
 mod limits;
 mod maintenance;
+mod modules;
 mod projects;
 mod recovery;
 mod shares;
@@ -127,6 +128,7 @@ fn router(app: App) -> Router {
         .route("/api/tasks/{id}/comments", post(tasks::comment))
         .merge(attendance::routes())
         .merge(maintenance::routes())
+        .merge(modules::routes())
         .merge(shares::routes())
         .merge(team::routes())
         .merge(columns::routes())

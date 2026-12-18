@@ -9,9 +9,9 @@ const reviews = [
 const block = (description: Locator, index: number) => description.locator('.te-image-block').nth(index)
 const field = (row: Locator, name: string) => row.getByRole('textbox', { name, exact: true })
 
-async function expectTaskClosed(page: Page) {
+async function expectTaskClosed(page: Page, modulePath = '/demo/website-redesign/general/') {
   await expect(page.getByLabel('Task title', { exact: true })).toHaveCount(0)
-  await expect(page).toHaveURL(/\/(?:app|demo)$/)
+  await expect(page).toHaveURL(modulePath)
 }
 
 function descriptionText(description: Locator) {
@@ -121,7 +121,7 @@ test('paste media into a new task, retry an interrupted file, reopen and remove'
   await expect(page.getByRole('alert')).toContainText('Storage offline')
   expect((await snapshot()).tasks[0].attachments).toHaveLength(1)
   await button('Save changes').click()
-  await expectTaskClosed(page)
+  await expectTaskClosed(page, '/campaign/general/')
   const saved = await snapshot()
   expect(saved.tasks).toHaveLength(1)
   expect(saved.tasks[0].attachments?.map((file) => file.name)).toEqual([
@@ -139,7 +139,7 @@ test('paste media into a new task, retry an interrupted file, reopen and remove'
   expect(saved.tasks[0].descriptionImages).toEqual(expectedImages)
   await page.reload()
   await button('Open Review media').click()
-  await expect(page).toHaveURL('/app/tasks/' + saved.tasks[0].id)
+  await expect(page).toHaveURL('/campaign/general/tasks/' + saved.tasks[0].id)
   await expectReviews(description)
   await button('Preview mockup.webp').click()
   await expect
@@ -166,7 +166,7 @@ test('paste media into a new task, retry an interrupted file, reopen and remove'
   await expectReviews(description)
   await button('Remove copy notes.txt').click()
   await button('Save changes').click()
-  await expectTaskClosed(page)
+  await expectTaskClosed(page, '/campaign/general/')
   const updated = (await snapshot()).tasks[0]
   expect(updated.descriptionImages).toEqual(expectedImages)
   expect(updated.attachments?.map((file) => file.name)).toEqual([

@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Check, Copy, Globe, Search, Trash2 } from 'lucide-react'
+import { Check, Copy, FolderClosed, Globe, Search, Trash2 } from 'lucide-react'
 import { format, formatDistanceToNow, parseISO } from 'date-fns'
 import { Avatar, priorities } from './shared'
 import { descriptionSummary } from './attachments'
 import { statusFor } from './workflow'
 import { StatusIcon } from './Board'
 import { request } from './api'
-import type { Member, Project, Snapshot, Task } from './types'
+import type { Member, Project, ProjectModule, Snapshot, Task } from './types'
 import { VerificationNotice } from './account/Branding'
 import { AvatarColor } from './account/AvatarColor'
 import { Modal } from './ui'
@@ -401,7 +401,8 @@ function TaskRow({
       <span>
         <strong>{task.title}</strong>
         <small>
-          {project.name} · {project.key}-{task.number} · {status.name}
+          {project.name} / {project.modules.find((m) => m.id === task.moduleId)?.name} · {project.key}-
+          {task.number} · {status.name}
         </small>
       </span>
       <span className="spacer" />
@@ -422,11 +423,18 @@ export function CommandSearch({
 }: {
   data: Snapshot
   close: Dismiss
-  go: (p: Project) => void
+  go: (p: Project, module?: ProjectModule) => void
   open: (t: Task) => void
 }) {
   const [query, setQuery] = useState('')
   const projects = data.projects.filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
+  const modules = query.trim()
+    ? data.projects.flatMap((project) =>
+        project.modules
+          .filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase()))
+          .map((module) => ({ project, module })),
+      )
+    : []
   const tasks = data.tasks.filter((t) =>
     matches(
       t,
@@ -440,7 +448,7 @@ export function CommandSearch({
         <Search size={17} />
         <input
           data-focus
-          placeholder="Find a task or project"
+          placeholder="Find a task, module or project"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -459,6 +467,22 @@ export function CommandSearch({
             {p.name}
           </button>
         ))}
+        {modules.map(({ project, module }) => (
+          <button
+            className="task-row"
+            key={module.id}
+            onClick={() => {
+              close()
+              go(project, module)
+            }}
+          >
+            <FolderClosed size={18} color={project.color} />
+            <span>
+              <strong>{module.name}</strong>
+              <small>{project.name}</small>
+            </span>
+          </button>
+        ))}
         {tasks.map((t) => (
           <TaskRow
             key={t.id}
@@ -471,7 +495,9 @@ export function CommandSearch({
             }}
           />
         ))}
-        {projects.length + tasks.length === 0 && <p>No matching projects or tasks.</p>}
+        {projects.length + modules.length + tasks.length === 0 && (
+          <p>No matching projects, modules or tasks.</p>
+        )}
       </div>
     </Modal>
   )

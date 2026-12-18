@@ -1,4 +1,6 @@
 import type { AuthRoute } from './auth/AuthPage'
+import { reservedProjects } from './modules/slugs'
+import type { Project, ProjectModule } from './types'
 
 const sections = ['Dashboard', 'Activity', 'Projects'] as const
 export type Section = (typeof sections)[number]
@@ -12,13 +14,37 @@ export function isTool(page: string): page is keyof typeof tools {
   return Object.hasOwn(tools, page)
 }
 export type Route = AuthRoute | 'home' | 'app' | 'demo' | keyof typeof tools
-export type WorkspaceView = { section: Section; projectId?: string }
-export type AppRoute = { page: Route; token?: string; view?: WorkspaceView; taskId?: string }
+export type WorkspaceView = { section: Section; projectId?: string; moduleId?: string }
+export type ModulePath = { projectSlug: string; moduleSlug: string }
+export type AppRoute = {
+  page: Route
+  token?: string
+  view?: WorkspaceView
+  taskId?: string
+  scope?: ModulePath
+}
 export const authRoutes: string[] = ['login', 'signup', 'forgot', 'verify', 'reset', 'invite', 'setup']
 const tokenRoutes = new Set(['verify', 'reset', 'invite', 'setup'])
 const taskIdPattern = /^[A-Za-z0-9_-]{1,64}$/
+const validSlug = (s: string) => s.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s)
 
-export function routePath(page: Route, taskId?: string) {
+export const modulePath = (project: Project, module: ProjectModule): ModulePath => ({
+  projectSlug: project.slug,
+  moduleSlug: module.slug,
+})
+
+export function routePath(page: Route, taskId?: string, scope?: ModulePath) {
+  if (scope && (page === 'app' || page === 'demo')) {
+    const prefix = page === 'demo' ? '/demo/' : '/'
+    return (
+      prefix +
+      scope.projectSlug +
+      '/' +
+      scope.moduleSlug +
+      '/' +
+      (taskId && taskIdPattern.test(taskId) ? 'tasks/' + taskId : '')
+    )
+  }
   if ((page === 'app' || page === 'demo') && taskId && taskIdPattern.test(taskId)) {
     return '/' + page + '/tasks/' + taskId
   }
@@ -38,6 +64,23 @@ export function readRoute(url: URL, view?: WorkspaceView): AppRoute {
     extra === undefined
   ) {
     return { page: workspace, taskId, view }
+  }
+  const parts = path.split('/')
+  const demo = parts[0] === 'demo'
+  if (demo) parts.shift()
+  if (
+    (parts.length === 2 ||
+      (parts.length === 4 && parts[2] === 'tasks' && taskIdPattern.test(parts[3]))) &&
+    validSlug(parts[0]) &&
+    validSlug(parts[1]) &&
+    !reservedProjects.has(parts[0])
+  ) {
+    return {
+      page: demo ? 'demo' : 'app',
+      scope: { projectSlug: parts[0], moduleSlug: parts[1] },
+      taskId: parts[3],
+      view,
+    }
   }
   // Bookmarks and email links from earlier releases used fragments at the site root.
   const legacy = url.pathname === '/' && url.hash.length > 1

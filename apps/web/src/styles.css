@@ -317,6 +317,12 @@ h1 {
 .crumbs > svg {
   color: #979aaa;
 }
+.module-crumbs > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 22vw;
+}
 .crumbs strong {
   color: #323746;
   font-weight: 545;
@@ -469,6 +475,12 @@ h1 {
     display: none;
   }
   .crumbs strong:first-child {
+    display: block;
+  }
+  .crumbs.module-crumbs > :is(button, span) {
+    display: none;
+  }
+  .crumbs.module-crumbs strong {
     display: block;
   }
   .global-search {

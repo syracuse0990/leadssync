@@ -1,4 +1,4 @@
-import { ChevronDown, Flag, Tag } from 'lucide-react'
+import { ChevronDown, Flag, FolderClosed, Tag } from 'lucide-react'
 import { Avatar, priorities } from '../shared'
 import { projectStatuses } from '../workflow'
 import type { Member, Project, Task, TaskInput } from '../types'
@@ -9,6 +9,7 @@ type Props = {
   draft: TaskInput
   members: Member[]
   parents: Task[]
+  movingSubtasks: boolean
   onChange: (fields: Partial<TaskInput>) => void
 }
 
@@ -45,7 +46,7 @@ function Choice<T extends string>({ label, value, onChange, options, icon }: Cho
   )
 }
 
-export function TaskProperties({ draft, members, parents, project, onChange }: Props) {
+export function TaskProperties({ draft, members, parents, project, onChange, movingSubtasks }: Props) {
   const assignee = members.find((member) => member.id === draft.assigneeId)
   const assignees = Object.fromEntries(members.map(({ id, name }) => [id, { label: name }]))
   const statuses = Object.fromEntries(
@@ -56,6 +57,18 @@ export function TaskProperties({ draft, members, parents, project, onChange }: P
     <aside className="te-aside" aria-label="Task details">
       <div className="te-properties">
         <h2>Details</h2>
+        <Choice
+          label="Module"
+          value={draft.moduleId}
+          options={Object.fromEntries(project.modules.map((m) => [m.id, { label: m.name }]))}
+          icon={<FolderClosed size={15} />}
+          onChange={(moduleId) => onChange({ moduleId, parentId: null })}
+        />
+        {movingSubtasks && (
+          <p className="te-branch-hint" role="status">
+            Subtasks will move with this task.
+          </p>
+        )}
         <Choice
           label="Status"
           value={draft.status}

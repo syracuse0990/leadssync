@@ -100,6 +100,8 @@ pub struct TaskInput {
     #[serde(flatten)]
     fields: Fields,
     #[serde(default, deserialize_with = "provided")]
+    module_id: Option<Uuid>,
+    #[serde(default, deserialize_with = "provided")]
     parent_id: Option<Option<Uuid>>,
     custom_values: Option<Values>,
     #[serde(default, deserialize_with = "provided")]
@@ -108,6 +110,7 @@ pub struct TaskInput {
 
 struct ResolvedInput {
     fields: Fields,
+    module_id: Uuid,
     parent_id: Option<Uuid>,
     custom_values: Values,
     description_images: Vec<DescriptionImage>,
@@ -129,6 +132,7 @@ pub struct Task {
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
     created_by: Option<Uuid>,
+    module_id: Uuid,
     parent_id: Option<Uuid>,
     #[sqlx(json)]
     custom_values: Values,
@@ -248,6 +252,8 @@ impl ResolvedInput {
         let mut changes = Vec::new();
         if fields.project_id != prev.project_id {
             changes.push("moved to a different project".to_owned());
+        } else if self.module_id != current.module_id {
+            changes.push("moved to a different module".to_owned());
         }
         if fields.status != prev.status {
             changes.push(format!("moved to {status_name}"));
@@ -362,38 +368,99 @@ async fn next_number(conn: &mut PgConnection, workspace_id: Uuid, project_id: Uu
     .await?)
 }
 
+// Old clients omit moduleId, or echo a saved task when only changing projectId.
+// Preserve the current assignment on edits. New tasks and project moves without
+// a destination module use the project's first module in sidebar order.
+async fn resolve_module(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    project: Uuid,
+    requested: Option<Uuid>,
+    current: Option<&Task>,
+) -> Result<Uuid> {
+    let requested = requested.filter(|&id| current.is_none_or(|task| task.module_id != id));
+    if requested.is_none()
+        && let Some(task) = current.filter(|task| task.fields.project_id == project)
+    {
+        return Ok(task.module_id);
+    }
+    sqlx::query_scalar(
+        "SELECT id FROM project_modules
+         WHERE workspace_id=$1 AND project_id=$2 AND ($3::uuid IS NULL OR id=$3)
+         ORDER BY created_at, id LIMIT 1",
+    )
+    .bind(workspace)
+    .bind(project)
+    .bind(requested)
+    .fetch_optional(conn)
+    .await?
+    .ok_or(ApiError::invalid("Choose a module from this project."))
+}
+
 // Every hierarchy write holds the workspace lock, so two concurrent moves
 // cannot both pass this check and then create a cycle.
 async fn check_parent(
     conn: &mut PgConnection,
     workspace: Uuid,
     project: Uuid,
+    module: Uuid,
     parent: Uuid,
     task: Option<Uuid>,
 ) -> Result<()> {
     let (found, cycle): (bool, bool) = sqlx::query_as(
         "WITH RECURSIVE ancestors AS (
-             SELECT id, parent_id FROM tasks WHERE workspace_id=$1 AND project_id=$2 AND id=$3
+             SELECT id, parent_id FROM tasks
+             WHERE workspace_id=$1 AND project_id=$2 AND module_id=$3 AND id=$4
              UNION
              SELECT t.id, t.parent_id FROM tasks t JOIN ancestors a ON t.id=a.parent_id
-             WHERE t.workspace_id=$1 AND t.project_id=$2
+             WHERE t.workspace_id=$1 AND t.project_id=$2 AND t.module_id=$3
          )
-         SELECT count(*) > 0, coalesce(bool_or(id=$4), false) FROM ancestors",
+         SELECT count(*) > 0, coalesce(bool_or(id=$5), false) FROM ancestors",
     )
     .bind(workspace)
     .bind(project)
+    .bind(module)
     .bind(parent)
     .bind(task)
     .fetch_one(conn)
     .await?;
     if !found {
-        return Err(ApiError::invalid("Choose a parent task from this project."));
+        return Err(ApiError::invalid("Choose a parent task from this module."));
     }
     if cycle {
         return Err(ApiError::invalid(
             "A task cannot be nested under itself or a descendant.",
         ));
     }
+    Ok(())
+}
+
+// The module-aware parent constraint is deferred until commit. Move every
+// descendant together with the edited task, invalidating stale child edits.
+async fn move_descendants(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    current: &Task,
+    module: Uuid,
+) -> Result<()> {
+    sqlx::query(
+        "WITH RECURSIVE descendants AS (
+             SELECT id FROM tasks
+             WHERE workspace_id=$1 AND project_id=$2 AND module_id=$3 AND parent_id=$4
+             UNION ALL
+             SELECT t.id FROM tasks t JOIN descendants d ON t.parent_id=d.id
+             WHERE t.workspace_id=$1 AND t.project_id=$2 AND t.module_id=$3
+         )
+         UPDATE tasks SET module_id=$5, version=version+1, updated_at=now()
+         WHERE workspace_id=$1 AND project_id=$2 AND id IN (SELECT id FROM descendants)",
+    )
+    .bind(workspace)
+    .bind(current.fields.project_id)
+    .bind(current.module_id)
+    .bind(current.id)
+    .bind(module)
+    .execute(conn)
+    .await?;
     Ok(())
 }
 
@@ -490,11 +557,12 @@ impl TaskInput {
                 ));
             }
         }
+        let module = resolve_module(conn, workspace, project, self.module_id, current).await?;
         let parent = self
             .parent_id
             .unwrap_or_else(|| current.and_then(|old| old.parent_id));
         if let Some(id) = parent {
-            check_parent(conn, workspace, project, id, current.map(|t| t.id)).await?;
+            check_parent(conn, workspace, project, module, id, current.map(|t| t.id)).await?;
         }
         let previous = current
             .filter(|old| old.fields.project_id == project)
@@ -532,6 +600,7 @@ impl TaskInput {
         .await?;
         Ok(ResolvedInput {
             fields: self.fields,
+            module_id: module,
             parent_id: parent,
             custom_values: values,
             description_images: images,
@@ -569,10 +638,11 @@ pub async fn create(
     let task: Task = sqlx::query_as(
         "INSERT INTO tasks (workspace_id, project_id, number, title, description, status, priority,
                             tag, assignee_id, start_date, due_date, checklist, rank, cover,
-                            created_by, parent_id, custom_values)
+                            created_by, parent_id, custom_values, module_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
             COALESCE($13, GREATEST($3::integer, (SELECT max(rank) + 1 FROM tasks
-                WHERE workspace_id = $1 AND project_id = $2))), $14, $15, $16, $17) RETURNING *",
+                WHERE workspace_id = $1 AND project_id = $2 AND module_id = $18))),
+            $14, $15, $16, $17, $18) RETURNING *",
     )
     .bind(actor.workspace_id)
     .bind(input.project_id)
@@ -591,6 +661,7 @@ pub async fn create(
     .bind(actor.id)
     .bind(resolved.parent_id)
     .bind(DbJson(resolved.custom_values))
+    .bind(resolved.module_id)
     .fetch_one(&mut *tx)
     .await?;
     record(&mut tx, &actor, task.id, "created the task").await?;
@@ -641,7 +712,7 @@ pub async fn update(
         "UPDATE tasks SET project_id = $3, number = $4, title = $5, description = $6, status = $7,
           priority = $8, tag = $9, assignee_id = $10, start_date = $11, due_date = $12, checklist = $13,
           rank = COALESCE($14, rank), cover = $15, parent_id = $16, custom_values = $17,
-          description_images = $18, version = version + 1, updated_at = now()
+          description_images = $18, module_id = $19, version = version + 1, updated_at = now()
          WHERE workspace_id = $1 AND id = $2 RETURNING *",
     )
     .bind(actor.workspace_id)
@@ -662,8 +733,12 @@ pub async fn update(
     .bind(resolved.parent_id)
     .bind(DbJson(resolved.custom_values))
     .bind(DbJson(resolved.description_images))
+    .bind(resolved.module_id)
     .fetch_one(&mut *tx)
     .await?;
+    if current.fields.project_id == input.project_id && current.module_id != resolved.module_id {
+        move_descendants(&mut tx, actor.workspace_id, &current, resolved.module_id).await?;
+    }
     record(&mut tx, &actor, id, &summary).await?;
     finish(tx, actor.workspace_id, task).await
 }

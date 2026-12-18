@@ -1,0 +1,163 @@
+.project-tree {
+  flex: none;
+  gap: 3px;
+  margin-inline: -7px;
+}
+.project-branch-head,
+.project-branch-name,
+.project-modules li,
+.project-modules a {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.project-branch-head {
+  color: #444d64;
+  padding-right: 3px;
+  border-radius: 8px;
+}
+.project-branch-head:is(:hover, :focus-within),
+.project-modules li:is(:hover, :focus-within) {
+  background: #eff1f7;
+}
+.project-branch-head.current {
+  color: var(--ink);
+}
+.project-branch-head.current:has([aria-expanded='false']) {
+  color: #5143c8;
+  background: var(--pale);
+}
+.project-branch-name {
+  flex: 1;
+  min-height: 36px;
+  gap: 6px;
+  padding: 0 3px 0 6px;
+  text-align: left;
+  font-size: 13px;
+  letter-spacing: -0.01em;
+  font-weight: 535;
+  border-radius: 7px;
+}
+.project-branch-name b {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  overflow: hidden;
+  border-radius: 5px;
+  color: white;
+  font-size: 12px;
+  font-weight: 680;
+  box-shadow: inset 0 0 0 1px #1828540b;
+  background-image: linear-gradient(160deg, transparent, #171b4024);
+}
+.project-branch-action {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: #747e95;
+}
+.project-branch-action:hover {
+  background: #e2e5f0;
+  color: var(--ink);
+}
+.project-branch-toggle svg {
+  transition: transform 150ms ease;
+}
+.project-branch-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.project-modules {
+  list-style: none;
+  padding: 0 0 0 5px;
+  margin: 0 0 5px 15px;
+  border-left: 1px solid #e0e3ee;
+}
+.project-modules li {
+  border-radius: 6px;
+  margin-block: 1px;
+  padding-right: 2px;
+  color: #545e76;
+}
+.project-modules a {
+  flex: 1;
+  gap: 7px;
+  padding: 4px 2px 4px 8px;
+  min-height: 28px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 470;
+  font-size: 12px;
+  letter-spacing: -0.01em;
+}
+.project-modules a::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #929bb3;
+}
+.project-modules a span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-modules li:has([aria-current]) {
+  background: #ececfe;
+  color: #292c50;
+}
+.project-modules a[aria-current] {
+  font-weight: 575;
+}
+.project-modules a[aria-current]::before {
+  background: var(--accent);
+}
+.project-modules a:focus-visible {
+  outline: 2px solid var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .project-modules li {
+    position: relative;
+  }
+  .project-modules li:not(:hover, :focus-within) .project-branch-action {
+    position: absolute;
+    right: 2px;
+    opacity: 0;
+  }
+}
+@media (pointer: coarse), (max-width: 1050px) {
+  .project-branch-action {
+    width: 32px;
+    height: 32px;
+  }
+  .project-branch-name {
+    min-height: 42px;
+  }
+  .project-modules a {
+    min-height: 36px;
+  }
+}
+@media (min-width: 1051px) {
+  .collapsed .project-tree {
+    margin-inline: 0;
+  }
+  .collapsed .project-branch-head,
+  .collapsed .project-branch-name {
+    justify-content: center;
+    padding: 0;
+  }
+  .collapsed .project-branch-head.current {
+    background: var(--pale);
+  }
+  .collapsed .project-branch-name :is(span, svg),
+  .collapsed .project-branch-action,
+  .collapsed .project-modules {
+    display: none;
+  }
+}
