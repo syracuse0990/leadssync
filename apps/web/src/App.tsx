@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useState, type MouseEvent } from 'react'
+import { Activity as KeepView, lazy, Suspense, useEffect, useState, type MouseEvent } from 'react'
 import {
   Activity,
   Bell,
@@ -36,17 +36,8 @@ import { AdminPage } from './admin/AdminPage'
 import { Homepage } from './home/Homepage'
 import { VerificationNotice } from './account/Branding'
 import { SidebarNavigationGroup } from './SidebarNavigationGroup'
-import {
-  authRoutes,
-  isTool,
-  readRoute,
-  routePath,
-  tools,
-  type AppRoute,
-  type Route,
-  type Section,
-  type WorkspaceView,
-} from './routes'
+import { authRoutes, isTool, routePath, tools, type Section } from './routes'
+import { useAppRoute } from './useAppRoute'
 
 const AttendancePage = lazy(async () => ({
   default: (await import('./attendance/AttendancePage')).AttendancePage,
@@ -79,42 +70,11 @@ const projectIcons: Record<string, typeof Globe> = {
   launch: Megaphone,
 }
 
-function currentRoute(): AppRoute {
-  return readRoute(new URL(location.href), history.state?.view)
-}
-
 export function App() {
   const store = useWorkspace()
-  const [route, setRoute] = useState(currentRoute)
-  const page = route.page === 'demo/users' && store.data && !store.demo ? 'users' : route.page
-  useLayoutEffect(() => {
-    // Keep one-time credentials in this page's memory only, never in history.state.
-    const path = routePath(page)
-    if (location.pathname !== path || location.hash || location.search) {
-      history.replaceState(history.state, '', path)
-    }
-  }, [page, route])
-  useEffect(() => {
-    function change() {
-      setRoute(currentRoute())
-    }
-    function legacyLink() {
-      if (location.hash) change()
-    }
-    window.addEventListener('hashchange', legacyLink)
-    window.addEventListener('popstate', change)
-    return () => {
-      window.removeEventListener('hashchange', legacyLink)
-      window.removeEventListener('popstate', change)
-    }
-  }, [])
-  function change(page: Route, replace = false, view?: WorkspaceView) {
-    const next = routePath(page)
-    const state = view ? { view } : null
-    if (replace || route.token) history.replaceState(state, '', next)
-    else history.pushState(state, '', next)
-    setRoute({ page, view })
-  }
+  const router = useAppRoute(!!store.data && !store.demo)
+  const { route, change } = router
+  const page = route.page
   async function signOut() {
     await request('logout', 'POST', {})
     await store.refresh()
@@ -142,7 +102,7 @@ export function App() {
         }}
         onSuccess={async () => {
           await store.refresh()
-          change(isTool(page) ? page : 'app', true)
+          change(isTool(page) ? page : 'app', true, route.view, route.taskId)
         }}
       />
     )
@@ -181,53 +141,73 @@ export function App() {
   return (
     <Workspace
       key={store.data.workspace.id + '.' + store.data.user.id}
-      route={page === route.page ? route : { ...route, page }}
+      router={router}
       store={workspace}
       onSignOut={signOut}
-      change={change}
     />
   )
 }
 
 function Workspace({
-  route,
+  router,
   store,
   onSignOut,
-  change,
 }: {
-  route: AppRoute
+  router: ReturnType<typeof useAppRoute>
   store: WorkspaceStore
   onSignOut: () => Promise<void>
-  change: (page: Route, replace?: boolean, view?: WorkspaceView) => void
 }) {
+  const { route, change, closeTask, guard } = router
   const { data, demo, notify, refresh } = store
   const { user, members, projects, workspace } = data
   const pref = workspace.id + '.'
   const [lastProject, select] = useLocalState(pref + 'selected', projects[0]?.id ?? '')
-  const projectId = route.view?.projectId ?? lastProject
+  const task = route.taskId ? data.tasks.find((t) => t.id === route.taskId) : undefined
+  const taskProject = task && projects.find((p) => p.id === task.projectId)
+  const projectId = route.view?.projectId ?? taskProject?.id ?? lastProject
   const project = projects.find((p) => p.id === projectId) ?? projects[0]
   const tool = isTool(route.page) ? tools[route.page] : undefined
   const teamRoute = demo ? 'demo/users' : 'users'
-  const section = tool ?? route.view?.section ?? 'Projects'
+  const section = route.taskId ? 'Task' : (tool ?? route.view?.section ?? 'Projects')
   const canMaintain = !demo && user.role === 'owner'
   const [favorites, star] = useLocalState<string[]>(pref + 'favorites', demo ? ['web'] : [])
   const [mobile, drawer] = useState(false)
   const [collapsed, collapse] = useLocalState('leadssync.sidebar.collapsed.' + user.id, false)
   const [panel, setPanel] = useState<Panel>()
   const [editingProjectId, setEditingProjectId] = useState<string>()
-  const [editor, edit] = useState<{ task?: Task; project: Project; defaults: Partial<TaskInput> }>()
+  const [creation, edit] = useState<{ project: Project; defaults: Partial<TaskInput> }>()
+  const editorProject = route.taskId
+    ? taskProject
+    : creation && projects.find((p) => p.id === creation.project.id)
   // A workspace refresh can revoke access while an editor is open.
-  if (editor && !projects.some((p) => p.id === editor.project.id)) edit(undefined)
+  if (creation && (route.taskId || !editorProject)) edit(undefined)
   if (panel === 'project' && editingProjectId !== project?.id) setPanel(undefined)
   const [seen, markRead] = useLocalState(pref + 'seen', '')
   const unread = [...data.activities, ...data.comments].some(
     (e) => e.authorId !== user.id && e.createdAt > seen,
   )
   const page = section === 'Projects' && !project ? 'Dashboard' : section
-  const title = page === 'Projects' ? project.name : page
+  const title =
+    page === 'Task'
+      ? (taskProject?.name ?? 'Task unavailable')
+      : page === 'Projects'
+        ? project.name
+        : page
   const visible = page === 'Projects'
+  const workspaceRoute = demo ? 'demo' : 'app'
+  function leave(action: () => void) {
+    if (guard.current) guard.current(action)
+    else action()
+  }
+  function closeEditor() {
+    if (route.taskId) closeTask(taskProject?.id)
+    else edit(undefined)
+  }
   function navigate(section: Section, id = project?.id) {
-    change(tool ? (demo ? 'demo' : 'app') : route.page, !tool, { section, projectId: id })
+    leave(() => {
+      if (section === 'Projects') select(id ?? '')
+      change(workspaceRoute, !tool && !route.taskId, { section, projectId: id })
+    })
     drawer(false)
   }
   function openTool(target: keyof typeof tools, event?: MouseEvent<HTMLAnchorElement>) {
@@ -240,7 +220,7 @@ function Workspace({
     // Preserve the current board or dashboard when following a tool link.
     if (!route.view && (page === 'Dashboard' || page === 'Activity' || page === 'Projects'))
       navigate(page)
-    if (target !== route.page) change(target)
+    if (target !== route.page) leave(() => change(target))
     drawer(false)
   }
   function show(next?: Panel) {
@@ -250,7 +230,7 @@ function Workspace({
       return
     }
     if (next === 'login' || next === 'register') {
-      change(next === 'login' ? 'login' : 'signup')
+      leave(() => change(next === 'login' ? 'login' : 'signup'))
       return
     }
     if (next === 'notifications') markRead(new Date().toISOString())
@@ -258,13 +238,20 @@ function Workspace({
     setPanel(next)
   }
   function go(p?: Project) {
-    select(p?.id ?? '')
     navigate('Projects', p?.id ?? '')
   }
-  function open(task: Task) {
-    const parent = projects.find((p) => p.id === task.projectId)
-    if (parent) edit({ task, project: parent, defaults: {} })
+  function open(target: Task) {
     show()
+    if (target.id === route.taskId || !projects.some((p) => p.id === target.projectId)) return
+    if (!route.view && (page === 'Dashboard' || page === 'Activity' || visible)) navigate(page)
+    leave(() =>
+      change(
+        workspaceRoute,
+        !!route.taskId,
+        route.view ?? { section: 'Projects', projectId: project?.id },
+        target.id,
+      ),
+    )
   }
   function create(defaults: Partial<TaskInput> = {}) {
     if (project) edit({ project, defaults })
@@ -278,10 +265,10 @@ function Workspace({
     }
   }
   useEffect(() => {
-    document.title = title + ' · LeadsSync'
+    document.title = (task ? task.title + ' · ' : '') + title + ' · LeadsSync'
     function shortcuts(e: KeyboardEvent) {
       if (e.key === 'Escape') drawer(false)
-      if (panel || editor || document.querySelector('dialog[open]')) return
+      if (panel || creation || document.querySelector('dialog[open]')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPanel('search')
@@ -299,7 +286,7 @@ function Workspace({
     }
     document.addEventListener('keydown', shortcuts)
     return () => document.removeEventListener('keydown', shortcuts)
-  }, [panel, editor, title, visible, project])
+  }, [panel, creation, title, visible, project, task])
 
   const profileActions = (close: () => void) => (
     <>
@@ -328,7 +315,7 @@ function Workspace({
         <button
           onClick={() => {
             close()
-            void signOut()
+            leave(() => void signOut())
           }}
         >
           <LogOut /> Sign out
@@ -348,7 +335,7 @@ function Workspace({
             className="workspace-brand"
             aria-label="LeadsSync"
             title={demo ? 'Back to LeadsSync' : 'Dashboard'}
-            onClick={() => (demo ? change('home') : navigate('Dashboard'))}
+            onClick={() => (demo ? leave(() => change('home')) : navigate('Dashboard'))}
           >
             <img src="/logo.svg" width="30" alt="" />
             <span>LeadsSync</span>
@@ -444,7 +431,9 @@ function Workspace({
                   key={p.id}
                   title={p.name}
                   aria-current={visible && project.id === p.id ? 'page' : undefined}
-                  className={visible && project.id === p.id ? 'selected' : ''}
+                  className={
+                    (visible && project.id === p.id) || taskProject?.id === p.id ? 'selected' : ''
+                  }
                   onClick={() => go(p)}
                 >
                   <Icon color={p.color} />
@@ -486,7 +475,7 @@ function Workspace({
             </button>
           )}
           <div className="crumbs">
-            {visible && (
+            {(visible || taskProject) && (
               <>
                 <button onClick={() => navigate('Dashboard')}>
                   <FolderClosed size={16} />
@@ -558,27 +547,74 @@ function Workspace({
               </button>
             </div>
           ))}
-        {visible && (
-          <ProjectPage
-            key={project.id}
-            project={project}
-            data={data}
-            show={show}
-            open={open}
-            create={create}
-            update={store.update}
-            saveColumn={store.saveColumn}
-            deleteColumn={store.deleteColumn}
-            notify={notify}
-            favorites={favorites}
-            toggleFavorite={() =>
-              star(
-                favorites.includes(project.id)
-                  ? favorites.filter((id) => id !== project.id)
-                  : [...favorites, project.id],
-              )
+        {route.taskId && !editorProject && (
+          <section className="section-area flow">
+            <h1>Task unavailable</h1>
+            <p>This task was deleted or you don’t have access to it.</p>
+            <button className="text-link" onClick={closeEditor}>
+              Back to workspace
+            </button>
+          </section>
+        )}
+        {editorProject && (
+          <Suspense
+            fallback={
+              <div className="section-area" role="status">
+                Opening task…
+              </div>
             }
-          />
+          >
+            <TaskEditor
+              key={task?.id ?? 'new'}
+              task={task}
+              defaults={creation?.defaults ?? {}}
+              guard={route.taskId ? guard : undefined}
+              notify={notify}
+              project={editorProject}
+              projectTasks={data.tasks.filter((t) => t.projectId === editorProject.id)}
+              files={store}
+              user={user}
+              members={members}
+              comments={data.comments}
+              activities={data.activities}
+              onClose={closeEditor}
+              onDelete={async (id) => {
+                await store.destroy(id)
+                closeEditor()
+                notify('Task deleted')
+              }}
+              onComment={store.comment}
+              onSave={store.saveTask}
+              onSaved={() => {
+                closeEditor()
+                notify(task ? 'Changes saved' : 'Task created')
+              }}
+            />
+          </Suspense>
+        )}
+        {project && (visible || (route.taskId && route.view?.section === 'Projects')) && (
+          <KeepView mode={visible ? 'visible' : 'hidden'}>
+            <ProjectPage
+              key={project.id}
+              project={project}
+              data={data}
+              show={show}
+              open={open}
+              create={create}
+              update={store.update}
+              saveColumn={store.saveColumn}
+              deleteColumn={store.deleteColumn}
+              notify={notify}
+              favorites={favorites}
+              toggleFavorite={() =>
+                star(
+                  favorites.includes(project.id)
+                    ? favorites.filter((id) => id !== project.id)
+                    : [...favorites, project.id],
+                )
+              }
+            />
+          </KeepView>
         )}
         {page === 'Dashboard' && (
           <div className="section-area">
@@ -613,39 +649,6 @@ function Workspace({
       {panel === 'search' && <CommandSearch data={data} close={() => show()} go={go} open={open} />}
       {panel === 'invite' && <InviteMembers store={store} show={show} />}
       {panel === 'help' && <Help close={() => show()} />}
-      {editor && (
-        <Suspense
-          fallback={
-            <div className="toast" role="status">
-              Opening task…
-            </div>
-          }
-        >
-          <TaskEditor
-            key={editor.task?.id ?? 'new'}
-            {...editor}
-            project={projects.find((p) => p.id === editor.project.id) ?? editor.project}
-            projectTasks={data.tasks.filter((t) => t.projectId === editor.project.id)}
-            files={store}
-            user={user}
-            members={members}
-            comments={data.comments}
-            activities={data.activities}
-            onClose={() => edit(undefined)}
-            onDelete={async (id) => {
-              await store.destroy(id)
-              edit(undefined)
-              notify('Task deleted')
-            }}
-            onComment={store.comment}
-            onSave={store.saveTask}
-            onSaved={() => {
-              edit(undefined)
-              notify(editor.task ? 'Changes saved' : 'Task created')
-            }}
-          />
-        </Suspense>
-      )}
       {store.toast && (
         <div className="toast" role="status">
           {store.toast}

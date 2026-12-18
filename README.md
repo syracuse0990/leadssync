@@ -31,6 +31,7 @@ Only the Account Holder sees **Pending** and **Invites** in [Team](docs/saas-api
 
 Use **Ctrl K** or **⌘ K** to find a task across projects. Press **C** inside a project to add one. In **Board**, drag a card or use its actions menu. Choose **Manual order** to rank cards.
 
+- **New task** opens a wide dialog. Select an existing task to open its own page. Use **Copy link** to share the URL with people who have project access. The browser Back button returns to your previous view. The demo uses browser-local data, so links to tasks you create in the demo work only in that browser.
 - **List** groups top-level tasks by status. Expand a row to see its subtasks. Each subtask keeps its own status, assignee, priority and due date. Edit these fields inline and check **Created by** for the author. Select multiple rows to change their status or assignee together.
 - Drag a row onto another task to nest it. Drop it on a status header to make it a top-level task in that status. In the task form, use **Parent** to choose a task in the same project or select **Top-level task**. Deleting a parent promotes its direct children.
 - Choose **Add column** to track project-specific details such as a budget, review date or approval status. Pick a field type, preview it and decide whether new tasks require a value. Edit values in the list or task form. Select a column heading to edit its definition. Removing a column deletes its saved values.

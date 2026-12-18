@@ -9,6 +9,11 @@ const reviews = [
 const block = (description: Locator, index: number) => description.locator('.te-image-block').nth(index)
 const field = (row: Locator, name: string) => row.getByRole('textbox', { name, exact: true })
 
+async function expectTaskClosed(page: Page) {
+  await expect(page.getByLabel('Task title', { exact: true })).toHaveCount(0)
+  await expect(page).toHaveURL(/\/(?:app|demo)$/)
+}
+
 function descriptionText(description: Locator) {
   return description.evaluate((el) => {
     const copy = el.cloneNode(true) as HTMLElement
@@ -116,7 +121,7 @@ test('paste media into a new task, retry an interrupted file, reopen and remove'
   await expect(page.getByRole('alert')).toContainText('Storage offline')
   expect((await snapshot()).tasks[0].attachments).toHaveLength(1)
   await button('Save changes').click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expectTaskClosed(page)
   const saved = await snapshot()
   expect(saved.tasks).toHaveLength(1)
   expect(saved.tasks[0].attachments?.map((file) => file.name)).toEqual([
@@ -134,6 +139,7 @@ test('paste media into a new task, retry an interrupted file, reopen and remove'
   expect(saved.tasks[0].descriptionImages).toEqual(expectedImages)
   await page.reload()
   await button('Open Review media').click()
+  await expect(page).toHaveURL('/app/tasks/' + saved.tasks[0].id)
   await expectReviews(description)
   await button('Preview mockup.webp').click()
   await expect
@@ -160,7 +166,7 @@ test('paste media into a new task, retry an interrupted file, reopen and remove'
   await expectReviews(description)
   await button('Remove copy notes.txt').click()
   await button('Save changes').click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expectTaskClosed(page)
   const updated = (await snapshot()).tasks[0]
   expect(updated.descriptionImages).toEqual(expectedImages)
   expect(updated.attachments?.map((file) => file.name)).toEqual([
@@ -180,7 +186,7 @@ test('demo preserves two-column image notes and removes them with their attachme
   await open()
   await pasteAtCaret(page)
   await button('Save changes').click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expectTaskClosed(page)
   await page.reload()
   await open()
   await expectReviews(description)
@@ -198,7 +204,7 @@ test('demo preserves two-column image notes and removes them with their attachme
   await button('Remove revised.webp').click()
   await expect(description.locator('.te-image-block')).toHaveCount(0)
   await button('Save changes').click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expectTaskClosed(page)
   await page.reload()
   await open()
   await expect(description).toHaveText('Keep this updated final text')
@@ -221,7 +227,7 @@ test('paste two images together and type before and after the pair', async ({ pa
   await text.last().click()
   await page.keyboard.type('Conclusion')
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expectTaskClosed(page)
   await expect(page.getByText('Overview Conclusion', { exact: true })).toBeVisible()
   await page.reload()
   await open.click()
@@ -254,7 +260,7 @@ test('narrow screens show notes below the preview and keep multiline edits', asy
   await page.keyboard.press('Enter')
   await page.keyboard.type('Missing label')
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expectTaskClosed(page)
   await page.reload()
   await open.click()
   await expect(concern).toHaveValue('Menu\nMissing label')
@@ -294,7 +300,7 @@ test('plain descriptions open as text and pasted HTML cannot insert unsafe eleme
   await open.click()
   await expect(description).toHaveText(original)
   await description.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expectTaskClosed(page)
 })
 
 test('insert image supports undo, redo, removal before upload and keyboard save', async ({ page }) => {
@@ -321,7 +327,7 @@ test('insert image supports undo, redo, removal before upload and keyboard save'
   await expect(image).toHaveCount(0)
   await page.keyboard.type('After')
   await description.press('Control+Enter')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expectTaskClosed(page)
   await page.reload()
   await button('Open Undo image').click()
   expect(await description.textContent()).toBe('Before\nAfter')
@@ -338,7 +344,7 @@ test('local demo stores a selected file in the browser and keeps a cancelled rem
     .getByLabel('Choose files')
     .setInputFiles({ name: 'references.txt', buffer: Buffer.from('refs'), mimeType: 'text/plain' })
   await button('Save changes').click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expectTaskClosed(page)
   await page.reload()
   await button('Open Homepage hero concepts').click()
   await expect(page.getByRole('link', { name: 'Download references.txt' })).toBeVisible()

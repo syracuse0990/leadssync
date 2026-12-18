@@ -25,7 +25,7 @@ export function Dialog({ title, children, onDismiss, confirmation, fileHandlers 
   return (
     <dialog
       {...fileHandlers}
-      className={confirmation ? 'te-dialog te-confirm' : 'te-dialog'}
+      className={confirmation ? 'te-editor te-dialog te-confirm' : 'te-editor te-dialog'}
       aria-label={title}
       ref={ref}
       onCancel={(event) => {

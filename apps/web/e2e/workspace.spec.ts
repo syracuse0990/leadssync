@@ -10,6 +10,7 @@ test('an owner can create a project and recover its tasks after signing back in'
   const owner = 'Jordan Avery'
   const project = 'Product launch'
   const title = 'Review launch checklist'
+  let taskUrl = ''
   const card = page.getByRole('button', { name: 'Open ' + title, exact: true })
 
   await context.route('**/*', (route) =>
@@ -73,8 +74,9 @@ test('an owner can create a project and recover its tasks after signing back in'
   await test.step('Reload and verify saved fields', async () => {
     await page.reload()
     await card.click()
-    const detail = page.getByRole('dialog', { name: 'Edit task PRO-1' })
+    const detail = page.getByRole('region', { name: 'Edit task PRO-1' })
     await expect(detail.getByLabel('Task title')).toHaveValue(title)
+    taskUrl = page.url()
     await expect(detail.getByRole('button', { name: 'landscape cover', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -82,7 +84,8 @@ test('an owner can create a project and recover its tasks after signing back in'
     await expect(detail.getByLabel('Assignee').locator('option:checked')).toHaveText(owner)
     await expect(detail.getByLabel('Priority')).toHaveValue('high')
     await expect(detail.getByLabel('Checklist item 1', { exact: true })).toHaveValue('Check copy')
-    await detail.getByRole('button', { name: 'Close task' }).click()
+    await detail.getByRole('button', { name: 'Back to project' }).click()
+    await expect(page).toHaveURL('/app')
   })
 
   await test.step('Manage the workspace through Maintenance', async () => {
@@ -115,9 +118,14 @@ test('an owner can create a project and recover its tasks after signing back in'
     await logIn.click()
     await expect(page).toHaveURL('/login')
     await expect(card).toHaveCount(0)
+    await page.goto(taskUrl)
+    await expect(page.getByLabel('Task title')).toHaveCount(0)
     await page.getByLabel('Email', { exact: true }).fill(email)
     await page.getByLabel('Password', { exact: true }).fill(password)
     await submit('login', page.getByRole('button', { name: 'Sign in', exact: true }))
+    await expect(page).toHaveURL(taskUrl)
+    await expect(page.getByLabel('Task title')).toHaveValue(title)
+    await page.getByRole('button', { name: 'Back to project' }).click()
     await expect(card).toBeVisible()
   })
 })

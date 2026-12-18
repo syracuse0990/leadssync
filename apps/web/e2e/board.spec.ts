@@ -109,7 +109,7 @@ test('invite a new team member and share comments between accounts', async ({
   await page.getByRole('button', { name: 'Open Prepare delivery' }).click()
   await expect(page.getByText('Ready to review')).toBeVisible()
   await test.step('Only the account holder can suspend and restore a team member', async () => {
-    await page.getByRole('button', { name: 'Close task' }).click()
+    await page.getByRole('button', { name: 'Back to project' }).click()
     await page.getByRole('button', { name: 'View team members' }).click()
     await expect(page).toHaveURL('/users')
     const actions = page.getByRole('button', { name: 'Actions for New member' })
